@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#090a0f"><meta name="description" content="A zero-dependency liquid mercury toggle, rendered with WebGL2 metaballs and a 2D fallback.">
+<title>水银开关</title>
+<style>
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{
+    display:grid;place-items:center;overflow:hidden;
+    background:
+      radial-gradient(70% 55% at 50% 42%,rgba(120,140,190,.10),transparent 70%),
+      radial-gradient(100% 90% at 50% 35%,#141823 0%,#090a0f 72%);
+    color:#8a92a3;
+    font:13px/1.6 system-ui,-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  main{display:grid;justify-items:center;gap:64px;padding:24px;text-align:center}
+  liquid-toggle{--lt-width:min(320px,72vw)}
+  .state{display:grid;gap:10px;justify-items:center}
+  .state b{font-weight:500;font-size:12px;letter-spacing:.42em;padding-left:.42em;color:#6f7787;
+    transition:color .6s,text-shadow .6s}
+  .state b.on{color:#7ff3dc;text-shadow:0 0 18px rgba(56,232,198,.55)}
+  .state small{font-size:12px;color:#4d5463;letter-spacing:.08em}
+</style>
+</head>
+<body>
+<main>
+  <liquid-toggle id="t" aria-label="示例开关"></liquid-toggle>
+  <div class="state"><b id="s">OFF</b><small>点击 或 左右拖动</small></div>
+</main>
+
+<script src="./liquid-toggle.js?v=1.0.0"></script>
+<script>
+  const t = document.getElementById('t'), s = document.getElementById('s');
+  const paint = () => { s.textContent = t.checked ? 'ON' : 'OFF'; s.classList.toggle('on', t.checked); };
+  t.addEventListener('change', event => {
+    paint();
+    if (window.parent !== window) {
+      const target = (() => { try { return new URL(document.referrer).origin; } catch (_) { return '*'; } })();
+      window.parent.postMessage({ type: 'gongshui:liquid-toggle:change', checked: event.detail.checked }, target);
+    }
+  });
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || !event.data) return;
+    const message = event.data;
+    if (message.type === 'gongshui:embed:ping') {
+      const target = (() => { try { return new URL(document.referrer).origin; } catch (_) { return '*'; } })();
+      window.parent.postMessage({ type: 'gongshui:liquid-toggle:ready' }, target);
+    } else if (message.type === 'gongshui:liquid-toggle:set') {
+      t.checked = !!message.checked;
+      paint();
+    } else if (message.type === 'gongshui:liquid-toggle:glow' && typeof message.color === 'string') {
+      t.setAttribute('glow', message.color);
+    } else if (message.type === 'gongshui:liquid-toggle:disabled') {
+      t.disabled = !!message.disabled;
+    } else if (message.type === 'gongshui:liquid-toggle:toggle') {
+      t.toggle();
+    }
+  });
+  paint();
+  if (window.parent !== window) {
+    const target = (() => { try { return new URL(document.referrer).origin; } catch (_) { return '*'; } })();
+    window.parent.postMessage({ type: 'gongshui:liquid-toggle:ready' }, target);
+  }
+</script>
+</body>
+</html>
