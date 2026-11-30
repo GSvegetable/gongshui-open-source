@@ -1,6 +1,6 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **Math 2.0.2 / Math 3.1.0 / Original 1.7.3**
+Version: **Math 2.0.3 / Math 3.1.0 / Original 1.7.3**
 
 Three independent versions are available: the untouched original 1.7.3, the preserved mathematical 3.1.0, and the new mathematical 2.0.0 engine. The original renderer, capsule geometry, spring-driven main body, metaball surface, trail, splash appearance, pointer interaction and accessibility behavior form the base of the math engine.
 
@@ -65,4 +65,4 @@ This project retains the author's copyright. No separate reuse license is grante
 
 The 2.0 component exposes `getPhysicsDiagnostics()` for development inspection. It reports translational and rotational kinetic energy, gravitational and capillary potential, stored spring energy, accumulated air/viscous/wall/collision dissipation, angular momentum, bead count, and the adaptive substep ceiling. These are scene-scale diagnostic estimates, not a laboratory-calibrated energy-conservation proof. The integrator uses adaptive substeps capped at eight per 120 Hz tick; this reduces tunnelling risk but is not a full analytic continuous-collision solver.
 
-Standalone preview: `math2.html`. Math 2.0.2 refines the high-contrast studio environment, black reflector flags, conductor response, motion-driven capillary waves and fallback silver appearance.
+Standalone preview: `math2.html`. Math 2.0.3 reworks the reflection environment and liquid surface shading: broad softbox and strip-light reflections, deliberate negative fill, restrained motion-advection, curvature-aware reflection softness, a quieter meniscus and a more dimensional fallback renderer.
