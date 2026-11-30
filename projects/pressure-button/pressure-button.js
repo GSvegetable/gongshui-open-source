@@ -26,7 +26,7 @@
         <style>
           :host{display:block;width:100%;height:100%;--travel:0;--impact:0;--charge:0;touch-action:manipulation;user-select:none;-webkit-user-select:none}
           *{box-sizing:border-box}
-          .assembly{position:relative;width:100%;height:100%;display:grid;place-items:center;outline:none;cursor:pointer;isolation:isolate;touch-action:manipulation}
+          .assembly{appearance:none;-webkit-appearance:none;display:grid;place-items:center;position:relative;width:100%;height:100%;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font:inherit;line-height:normal;outline:none;cursor:pointer;isolation:isolate;touch-action:manipulation}
           .assembly:focus-visible .housing{outline:2px solid rgba(236,190,111,.8);outline-offset:7px}
           .housing{position:absolute;inset:3.4%;border-radius:50%;background:linear-gradient(145deg,#747b80 0%,#333a40 12%,#151a1f 34%,#080b0e 56%,#4b5256 78%,#171c20 100%);box-shadow:inset 0 1px 1px rgba(255,255,255,.58),inset 0 -2px 5px rgba(0,0,0,.95),0 22px 38px rgba(0,0,0,.56),0 4px 8px rgba(0,0,0,.9)}
           .housing:before{content:"";position:absolute;inset:2.2%;border-radius:50%;background:repeating-conic-gradient(from -2deg,rgba(255,255,255,.24) 0deg .32deg,transparent .32deg 3deg);mask:radial-gradient(circle,transparent 0 78%,#000 78.4% 80.2%,transparent 80.6%);opacity:.48}
