@@ -1,12 +1,12 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **1.6.2**
+Version: **1.7.0**
 
 A tactile, liquid-metal switch built as a zero-dependency Web Component. Its primary renderer uses WebGL2 metaballs, conductor-style studio-reflection shading and a spring-based physics system; browsers without WebGL2 fall back to Canvas 2D.
 
 ## Highlights
 - Mercury-like deformation, elastic drag, impact compression and detached droplets.
-- Three selectable physical modes: automatic return, detached droplets that travel along their impact direction and settle on a flat plane, and device orientation that moves only droplets outside the capsule.
+- Three selectable physical modes: automatic return, pulse-driven liquid inertia on every toggle, and device orientation that moves only droplets outside the capsule.
 - Click, pointer drag, touch and keyboard interaction.
 - Reusable `<liquid-toggle>` custom element; no framework or runtime dependency.
 - Neutral silver chrome by default, with a restrained one-third-strength grazing-angle edge response and a fuller front-facing silver surface; rectangular softbox and strip-light reflections with controlled dark-card contrast, optional custom accent color and configurable width.
@@ -26,20 +26,20 @@ https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/
 <liquid-toggle checked aria-label="Night mode" name="night-mode" value="on"></liquid-toggle>
 ```
 
-Attributes: `checked`, `disabled`, `glow`, `name`, `value`. Set `--lt-width` for width and `--lt-glow` for the CSS accent color. The element exposes `checked`, `disabled`, `value`, `mode`, `setMode('return' | 'settle' | 'gyro')`, `enableGyro()`, `disableGyro()` and `toggle()`. Modes are `return` (detached droplets flow back), `settle` (droplets travel in their impact direction according to impact strength, then stop and merge without falling), and `gyro` (device tilt affects only detached droplets outside the capsule; the switch body remains independent). Call `enableGyro()` directly from a user gesture; browsers that require sensor permission will prompt at that point. User changes emit bubbling, composed `input` and `change` events with `event.detail.checked`.
+Attributes: `checked`, `disabled`, `glow`, `name`, `value`. Set `--lt-width` for width and `--lt-glow` for the CSS accent color. The element exposes `checked`, `disabled`, `value`, `mode`, `setMode('return' | 'pulse' | 'gyro')`, `enableGyro()`, `disableGyro()` and `toggle()`. Modes are `return` (detached droplets flow back), `pulse` (each toggle injects a damped inertial impulse into the mercury body, creating a forward surge, compression and rebound with a restrained fine spray), and `gyro` (device tilt affects only detached droplets outside the capsule; the switch body remains independent). Call `enableGyro()` directly from a user gesture; browsers that require sensor permission will prompt at that point. User changes emit bubbling, composed `input` and `change` events with `event.detail.checked`.
 
 ## Embed as an isolated preview
 
 ```html
 <div id="mercury-toggle" style="width:100%;aspect-ratio:2.14"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.6.1" data-target="mercury-toggle"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.7.0" data-target="mercury-toggle"></script>
 ```
 
-The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setGlow('#ff7a59')`, `setDisabled(false)`, `setMode('settle')`, `onChange(callback)` or `destroy()`. The standalone iframe preview includes all three mode controls; gyro permission is requested only after the user taps the gyro control. The iframe validates both `event.source` and `event.origin` for incoming messages. It does not read host-page globals, storage, or DOM.
+The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setGlow('#ff7a59')`, `setDisabled(false)`, `setMode('pulse')`, `onChange(callback)` or `destroy()`. The standalone preview renders detached droplets across the full viewport while keeping the switch itself at its original size; embedded previews keep particles inside the iframe boundary so they cannot spill over the host page. The preview includes all three mode controls; gyro permission is requested only after the user taps the gyro control. The iframe validates both `event.source` and `event.origin` for incoming messages. It does not read host-page globals, storage, or DOM.
 
 ## Rendering and performance
 
-The main path uses one fullscreen WebGL2 triangle and a bounded metaball field. Mercury is shaded as an opaque reflective conductor: the old glass-like edge rim and artificial center darkening are removed, while rectangular softbox and strip-light reflections shape the curved surface, with controlled dark reflectors for metallic contrast. Physics advances at a fixed 120 Hz step, while rendering is demand-driven and stops after the switch and droplets settle. Render resolution is capped and can step down when sustained frame time is high. The 2D fallback preserves switch interaction with a simplified metallic appearance.
+The main path uses one WebGL2 triangle and a bounded metaball field. In the standalone preview, a viewport-sized transparent canvas expands detached-droplet simulation and rendering bounds to the visible screen; embedded instances retain local bounds. Mercury is shaded as an opaque reflective conductor: the old glass-like edge rim and artificial center darkening are removed, while rectangular softbox and strip-light reflections shape the curved surface, with controlled dark reflectors for metallic contrast. Physics advances at a fixed 120 Hz step, while rendering is demand-driven and stops after the switch and droplets settle. Render resolution is capped and can step down when sustained frame time is high. The 2D fallback preserves switch interaction with a simplified metallic appearance.
 
 No external images, fonts, libraries, APIs, or build step are required.
 
