@@ -95,21 +95,21 @@ float sdTrackD(vec2 p){ vec2 g; return sdTrack(p, g); }
 // 摄影棚环境反射:亮天空 + 地平线 + 暗地面 + 柔光箱 + 灯条
 vec3 env(vec3 r){
   float z = r.z;
-  vec3 sky = mix(vec3(0.90, 0.94, 1.00), vec3(0.52, 0.57, 0.68), smoothstep(0.0, 0.95, z));
+  vec3 sky = mix(vec3(0.94), vec3(0.50), smoothstep(0.0, 0.95, z));
   float gd = clamp(-z, 0.0, 1.0);
-  vec3 gnd = mix(vec3(0.10, 0.11, 0.14), vec3(0.012, 0.014, 0.020), smoothstep(0.0, 0.8, gd));
+  vec3 gnd = mix(vec3(0.11), vec3(0.012), smoothstep(0.0, 0.8, gd));
   // Keep the reflection environment neutral silver; no state-tinted ground light.
   vec3 c = mix(gnd, sky, smoothstep(-0.10, 0.12, z));
   vec3 kd = normalize(vec3(-0.50, -0.60, 0.62));
   float kk = dot(r, kd);
-  c += vec3(1.55, 1.50, 1.44) * smoothstep(0.915, 0.975, kk);
-  c += vec3(0.30, 0.34, 0.42) * smoothstep(0.60, 0.95, kk);
+  c += vec3(1.52) * smoothstep(0.915, 0.975, kk);
+  c += vec3(0.32) * smoothstep(0.60, 0.95, kk);
   vec3 sd = normalize(vec3(0.78, 0.52, 0.30));
   float ss = dot(r, sd);
-  c += vec3(0.38, 0.62, 0.85) * smoothstep(0.945, 0.985, ss);
-  c += vec3(0.10, 0.14, 0.20) * smoothstep(0.70, 0.95, ss);
+  c += vec3(0.52) * smoothstep(0.945, 0.985, ss);
+  c += vec3(0.12) * smoothstep(0.70, 0.95, ss);
   vec3 wd = normalize(vec3(-0.70, 0.60, 0.25));
-  c += vec3(0.90, 0.55, 0.35) * smoothstep(0.955, 0.99, dot(r, wd)) * 0.35;
+  c += vec3(0.62) * smoothstep(0.955, 0.99, dot(r, wd)) * 0.35;
   return c;
 }
 
@@ -210,9 +210,9 @@ void main(){
       vec3 n = vec3(nxy, nz);
       vec3 R = vec3(2.0 * nz * nxy, 2.0 * nz * nz - 1.0);
 
-      vec3 mc = env(R) * vec3(0.93, 0.96, 1.0);
+      vec3 mc = env(R) * vec3(0.96);
       float fr = pow(1.0 - nz, 4.0);
-      mc = mc * (0.86 + 0.14 * fr) + fr * 0.20 * mix(vec3(0.75, 0.86, 1.0), uGlow, uOn * 0.7);
+      mc = mc * (0.86 + 0.14 * fr) + fr * 0.20 * mix(vec3(0.84), uGlow, uOn * 0.7);
       vec3 L = normalize(vec3(-0.50, -0.60, 0.62));
       vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
       mc += vec3(pow(max(dot(n, H), 0.0), 240.0) * 1.4);
