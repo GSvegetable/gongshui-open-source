@@ -1,12 +1,12 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **1.5.2**
+Version: **1.5.3**
 
 A tactile, liquid-metal switch built as a zero-dependency Web Component. Its primary renderer uses WebGL2 metaballs, environment-reflection shading and a spring-based physics system; browsers without WebGL2 fall back to Canvas 2D.
 
 ## Highlights
 - Mercury-like deformation, elastic drag, impact compression and detached droplets.
-- Three selectable physical modes: automatic return, detached droplets that settle and merge, and device-orientation-driven gravity.
+- Three selectable physical modes: automatic return, detached droplets that travel along their impact direction and settle on a flat plane, and device orientation that moves only droplets outside the capsule.
 - Click, pointer drag, touch and keyboard interaction.
 - Reusable `<liquid-toggle>` custom element; no framework or runtime dependency.
 - Neutral silver chrome by default, with controlled studio reflections, restrained edge shading, optional custom accent color and configurable width.
@@ -26,13 +26,13 @@ https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/
 <liquid-toggle checked aria-label="Night mode" name="night-mode" value="on"></liquid-toggle>
 ```
 
-Attributes: `checked`, `disabled`, `glow`, `name`, `value`. Set `--lt-width` for width and `--lt-glow` for the CSS accent color. The element exposes `checked`, `disabled`, `value`, `mode`, `setMode('return' | 'settle' | 'gyro')`, `enableGyro()`, `disableGyro()` and `toggle()`. Modes are `return` (detached droplets flow back), `settle` (droplets remain outside, collide and merge), and `gyro` (device tilt controls the gravity vector). Call `enableGyro()` directly from a user gesture; browsers that require sensor permission will prompt at that point. User changes emit bubbling, composed `input` and `change` events with `event.detail.checked`.
+Attributes: `checked`, `disabled`, `glow`, `name`, `value`. Set `--lt-width` for width and `--lt-glow` for the CSS accent color. The element exposes `checked`, `disabled`, `value`, `mode`, `setMode('return' | 'settle' | 'gyro')`, `enableGyro()`, `disableGyro()` and `toggle()`. Modes are `return` (detached droplets flow back), `settle` (droplets travel in their impact direction according to impact strength, then stop and merge without falling), and `gyro` (device tilt affects only detached droplets outside the capsule; the switch body remains independent). Call `enableGyro()` directly from a user gesture; browsers that require sensor permission will prompt at that point. User changes emit bubbling, composed `input` and `change` events with `event.detail.checked`.
 
 ## Embed as an isolated preview
 
 ```html
 <div id="mercury-toggle" style="width:100%;aspect-ratio:2.14"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.5.2" data-target="mercury-toggle"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.5.3" data-target="mercury-toggle"></script>
 ```
 
 The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setGlow('#ff7a59')`, `setDisabled(false)`, `setMode('settle')`, `onChange(callback)` or `destroy()`. The standalone iframe preview includes all three mode controls; gyro permission is requested only after the user taps the gyro control. The iframe validates both `event.source` and `event.origin` for incoming messages. It does not read host-page globals, storage, or DOM.
