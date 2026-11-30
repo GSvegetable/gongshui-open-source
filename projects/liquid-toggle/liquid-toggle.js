@@ -299,6 +299,7 @@ canvas{
       if (this._initialChecked === null) this._initialChecked = this.checked;
       if (!this.hasAttribute('role')) this.setAttribute('role', 'switch');
       this._syncDisabled();
+      this.setMode(this.getAttribute('mode') || 'return');
       this._readGlow();
       this._initRenderer();
       this._syncState(true);
