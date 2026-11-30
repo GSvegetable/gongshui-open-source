@@ -1,8 +1,8 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **1.7.3**
+Version: **2.0.0**
 
-A tactile, liquid-metal switch built as a zero-dependency Web Component. Its primary renderer uses WebGL2 metaballs, conductor-style studio-reflection shading and a spring-based physics system; browsers without WebGL2 fall back to Canvas 2D.
+A tactile liquid-metal switch with two selectable engines. Version 2.0.0 uses a Position Based Fluids (PBF) particle solver with density constraints, pressure correction, viscosity and cohesion approximating surface tension; a WebGL2 metaball conductor renderer turns the particle field into a continuous reflective mercury surface. The archived 1.7.3 engine remains available as the original spring-and-trail implementation.
 
 ## Highlights
 - Mercury-like deformation, elastic drag, impact compression and detached droplets.
@@ -18,6 +18,8 @@ A tactile, liquid-metal switch built as a zero-dependency Web Component. Its pri
 
 Open `index.html`. Hosted demo:
 https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/
+
+The portfolio embed defaults to the 2.0.0 particle-fluid engine. Its detail panel can switch to the preserved 1.7.3 engine. The exact original files are archived in `versions/1.7.3/`.
 
 ## Use as a Web Component
 
@@ -39,7 +41,7 @@ The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(
 
 ## Rendering and performance
 
-The main path uses one WebGL2 triangle and a bounded metaball field. In the standalone preview, a viewport-sized transparent canvas expands detached-droplet simulation and rendering bounds to the visible screen; embedded instances retain local bounds. Mercury is shaded as an opaque reflective conductor: the old glass-like edge rim and artificial center darkening are removed, while rectangular softbox and strip-light reflections shape the curved surface, with controlled dark reflectors for metallic contrast. Physics advances at a fixed 120 Hz step, while rendering is demand-driven and stops after the switch and droplets settle. Render resolution is capped and can step down when sustained frame time is high. The 2D fallback preserves switch interaction with a simplified metallic appearance.
+The 2.0.0 solver advances at a fixed 120 Hz step and performs four PBF constraint iterations per step. Particle density constraints preserve volume, artificial pressure correction reduces particle clumping, XSPH viscosity smooths local velocity differences, and a weak cohesion term approximates surface tension. The WebGL2 renderer evaluates a bounded particle metaball field and shades its continuous surface with reflected rectangular studio lights. Browsers without WebGL2 retain interaction through a Canvas 2D fallback, with a simpler metallic appearance. This is a real-time physically-based approximation, not a fully validated scientific mercury simulation.
 
 No external images, fonts, libraries, APIs, or build step are required.
 
