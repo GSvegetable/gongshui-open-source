@@ -1,6 +1,6 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **1.7.1**
+Version: **1.7.2**
 
 A tactile, liquid-metal switch built as a zero-dependency Web Component. Its primary renderer uses WebGL2 metaballs, conductor-style studio-reflection shading and a spring-based physics system; browsers without WebGL2 fall back to Canvas 2D.
 
@@ -32,7 +32,7 @@ Attributes: `checked`, `disabled`, `glow`, `name`, `value`. Set `--lt-width` for
 
 ```html
 <div id="mercury-toggle" style="width:100%;aspect-ratio:2.14"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.7.1" data-target="mercury-toggle"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.7.2" data-target="mercury-toggle"></script>
 ```
 
 The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setGlow('#ff7a59')`, `setDisabled(false)`, `setMode('pulse')`, `onChange(callback)` or `destroy()`. The standalone preview renders detached droplets across the full viewport in every direction, with enough travel time to reach distant screen edges, while keeping the switch itself at its original size; embedded previews keep particles inside the iframe boundary so they cannot spill over the host page. The preview includes all three mode controls; gyro permission is requested only after the user taps the gyro control. The iframe validates both `event.source` and `event.origin` for incoming messages. It does not read host-page globals, storage, or DOM.
