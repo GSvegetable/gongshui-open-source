@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.1
+- Refine mobile column defaults and center single-sample embeds.
+- Preserve configurable monochrome/accent icon color modes in the public API.
+
+
 ## 2.0.0
 - Rebuild the entire showcase around a refined instrument-panel visual language.
 - Replace all 24 icons with a consistent, carefully composed line-icon family.
