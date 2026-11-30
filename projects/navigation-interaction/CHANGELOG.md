@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1
+- Fix white icon rendering by forcing a consistent high-contrast monochrome treatment across every SVG.
+- Brighten the top face and bevel of the recurring second tile in each four-button color cycle.
+
+
 ## 1.6.0
 - Redesign all 24 symbols as distinct, detailed white pixel-art pictograms.
 - Replace ambiguous geometric placeholders with recognizable navigation and utility imagery.
