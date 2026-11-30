@@ -91,3 +91,12 @@ test('standalone controller script parses and registers all three mode buttons',
   assert.match(controller[1], /setMode\(mode\)/);
   assert.doesNotMatch(controller[1], /\n    }\n    }\n  }\);/);
 });
+
+
+test('mercury material reads as opaque reflective metal, not a transparent shell', () => {
+  assert.match(component, /opaque conductor/);
+  assert.match(component, /broad and tight highlights/);
+  assert.match(component, /smoothstep\(0\.68, 0\.94, key\)/);
+  assert.doesNotMatch(component, /fr \* 0\.12 \* mix\(vec3\(0\.88\), uGlow/);
+  assert.doesNotMatch(component, /mc \*= 0\.80 \+ 0\.20 \* smoothstep/);
+});
