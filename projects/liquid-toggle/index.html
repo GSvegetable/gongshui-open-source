@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark"><meta name="theme-color" content="#090a0f"><meta name="description" content="A zero-dependency liquid mercury toggle, rendered with WebGL2 metaballs and a 2D fallback.">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#090909"><meta name="description" content="A zero-dependency liquid mercury toggle, rendered with WebGL2 metaballs and a 2D fallback.">
 <title>水银开关</title>
 <style>
   *{box-sizing:border-box}
@@ -11,8 +11,8 @@
   body{
     display:grid;place-items:center;overflow:hidden;
     background:
-      radial-gradient(70% 55% at 50% 42%,rgba(120,140,190,.10),transparent 70%),
-      radial-gradient(100% 90% at 50% 35%,#141823 0%,#090a0f 72%);
+      radial-gradient(80% 70% at 50% 42%,rgba(255,255,255,.035),transparent 72%),
+      #090909;
     color:#8a92a3;
     font:13px/1.6 system-ui,-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
     -webkit-font-smoothing:antialiased;
@@ -25,7 +25,7 @@
   .state{display:grid;gap:10px;justify-items:center}
   .state b{font-weight:500;font-size:12px;letter-spacing:.42em;padding-left:.42em;color:#6f7787;
     transition:color .6s,text-shadow .6s}
-  .state b.on{color:#7ff3dc;text-shadow:0 0 18px rgba(56,232,198,.55)}
+  .state b.on{color:#e4e8ee;text-shadow:0 0 12px rgba(220,228,240,.18)}
   .state small{font-size:12px;color:#4d5463;letter-spacing:.08em}
 </style>
 </head>
@@ -35,7 +35,7 @@
   <div class="state"><b id="s">OFF</b><small>点击 或 左右拖动</small></div>
 </main>
 
-<script src="./liquid-toggle.js?v=1.0.0"></script>
+<script src="./liquid-toggle.js?v=1.1.0"></script>
 <script>
   if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
   const t = document.getElementById('t'), s = document.getElementById('s');
