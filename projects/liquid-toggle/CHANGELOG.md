@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.2 — 2026-11-30
+- Corrected Pulse deformation: the impulse now scales the mercury droplet uniformly instead of narrowing it horizontally while stretching it vertically.
+- Preserved the existing velocity-based horizontal fluid stretch and compression behavior independently of Pulse.
+
+
 ## 1.7.1 — 2026-11-30
 - Corrected the initial mode guidance so it no longer describes the removed settle behavior.
 - Made Pulse launch droplets radially in all directions, with substantially longer travel time, lower damping and viewport-spanning launch speed so the full screen is meaningfully used.
