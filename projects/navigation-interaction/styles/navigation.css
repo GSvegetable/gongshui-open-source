@@ -83,7 +83,7 @@
 .nav-showcase-button::before {
   content:"";
   position:absolute;
-  z-index:-1;
+  z-index:0;
   top:4px;left:5px;
   width:7px;height:3px;
   background:rgba(255,248,202,.72);
@@ -93,7 +93,7 @@
 .nav-showcase-button::after {
   content:"";
   position:absolute;
-  z-index:-1;
+  z-index:0;
   right:4px;bottom:4px;
   width:4px;height:4px;
   background:rgba(91,48,19,.22);
@@ -101,6 +101,7 @@
   pointer-events:none;
 }
 .nav-showcase-button svg {
+  position:relative;z-index:1;
   width:68%;height:68%;
   overflow:visible;
   filter:drop-shadow(1px 2px 0 rgba(39,25,15,.28));
