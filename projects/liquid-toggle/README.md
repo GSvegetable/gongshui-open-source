@@ -1,6 +1,6 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **1.7.2**
+Version: **1.7.3**
 
 A tactile, liquid-metal switch built as a zero-dependency Web Component. Its primary renderer uses WebGL2 metaballs, conductor-style studio-reflection shading and a spring-based physics system; browsers without WebGL2 fall back to Canvas 2D.
 
@@ -46,3 +46,6 @@ No external images, fonts, libraries, APIs, or build step are required.
 ## License
 
 This project retains the author's copyright. No separate reuse license is granted by this directory; check with the author before redistributing or incorporating the source into another product.
+
+
+In embedded mode, the preview hides its internal mode selector and status copy so host pages can place those controls in their own detail UI. The host can change modes through the embed API; the standalone preview keeps its full controls.
