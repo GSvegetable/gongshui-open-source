@@ -583,8 +583,8 @@ canvas{
             continue;
           }
           const xa = -PAD + b.r + 4, xb = W + PAD - b.r - 4, ya = -PAD + b.r + 4, yb = H + PAD - b.r - 4;
-          if (b.x < xa) { b.x = xa; b.vx = Math.abs(b.vx) * 0.3; } else if (b.x > xb) { b.x = xb; b.vx = -Math.abs(b.vx) * 0.3; }
-          if (b.y < ya) { b.y = ya; b.vy = Math.abs(b.vy) * 0.3; } else if (b.y > yb) { b.y = yb; b.vy = -Math.abs(b.vy) * 0.3; }
+          if (b.x < xa) { b.x = xa; b.vx = Math.abs(b.vx) > 25 ? Math.abs(b.vx) * 0.18 : 0; } else if (b.x > xb) { b.x = xb; b.vx = Math.abs(b.vx) > 25 ? -Math.abs(b.vx) * 0.18 : 0; }
+          if (b.y < ya) { b.y = ya; b.vy = Math.abs(b.vy) > 25 ? Math.abs(b.vy) * 0.18 : 0; } else if (b.y > yb) { b.y = yb; b.vy = Math.abs(b.vy) > 25 ? -Math.abs(b.vy) * 0.18 : 0; }
           if (this._mode === 'return' && b.age >= b.hold) { b.mode = 1; b.rt = 0; }
         } else {
           // 回流阶段:越流越快,进入主体后缩小并被吸收
