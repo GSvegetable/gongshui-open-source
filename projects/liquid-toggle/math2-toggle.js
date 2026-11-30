@@ -111,29 +111,35 @@ float studioCard(vec3 r, vec3 direction, float halfWidth, float halfHeight, floa
 }
 
 vec3 env(vec3 r){
-  // High-contrast black-chrome studio: mercury reflects its room.
-  float horizon = smoothstep(-0.22,0.16,r.z);
-  vec3 ceiling = mix(vec3(0.075,0.082,0.095),vec3(0.19,0.205,0.225),smoothstep(0.0,0.95,r.z));
-  vec3 floorTone = mix(vec3(0.025,0.029,0.036),vec3(0.095,0.105,0.12),smoothstep(0.0,0.9,-r.z));
-  vec3 c = mix(floorTone,ceiling,horizon);
-  // Long softboxes create recognizable curved reflections.
-  float key = studioCard(r,vec3(-0.48,-0.55,0.68),0.23,0.66,0.075);
-  float strip = studioCard(r,vec3(0.78,0.40,0.48),0.060,0.82,0.035);
-  float top = studioCard(r,vec3(-0.82,0.18,0.54),0.105,0.31,0.045);
-  float low = studioCard(r,vec3(0.12,-0.94,0.31),0.34,0.12,0.055);
-  c += vec3(1.18,1.22,1.28)*key;
-  c += vec3(0.92,0.97,1.04)*strip;
-  c += vec3(0.62,0.67,0.74)*top;
-  c += vec3(0.34,0.37,0.42)*low;
-  // Black flags are as important as the lights: they give silver its dark mirror bands.
-  float flagA = studioCard(r,vec3(0.08,0.72,0.68),0.115,0.58,0.035);
-  float flagB = studioCard(r,vec3(-0.92,-0.12,0.37),0.075,0.72,0.028);
-  float flagC = studioCard(r,vec3(0.24,-0.28,0.93),0.46,0.075,0.035);
-  c *= 1.0-0.84*flagA;
-  c *= 1.0-0.72*flagB;
-  c *= 1.0-0.55*flagC;
-  float grazing = pow(1.0-clamp(r.z,0.0,1.0),3.2);
-  c += vec3(0.12,0.14,0.17)*grazing;
+  // A quiet black-chrome cyclorama with broad, deliberately shaped reflection cards.
+  // The silver reads from alternating bright and dark studio geometry, not painted gradients.
+  float h = smoothstep(-0.10,0.16,r.z);
+  vec3 ceiling = mix(vec3(0.075,0.080,0.088),vec3(0.22,0.23,0.25),smoothstep(0.02,0.96,r.z));
+  vec3 floorTone = mix(vec3(0.018,0.021,0.026),vec3(0.075,0.082,0.092),smoothstep(0.0,0.92,-r.z));
+  vec3 c = mix(floorTone,ceiling,h);
+
+  // Main overhead softbox: wide enough to create a continuous liquid highlight.
+  float softbox = studioCard(r,vec3(-0.42,-0.48,0.77),0.34,0.82,0.12);
+  // Narrow vertical strip gives the characteristic bright-to-dark roll on curved metal.
+  float verticalStrip = studioCard(r,vec3(0.78,0.43,0.46),0.052,0.88,0.045);
+  // A secondary, lower card creates a softer reflected band rather than a white outline.
+  float lowerCard = studioCard(r,vec3(-0.12,-0.94,0.32),0.42,0.105,0.075);
+  float edgeCard = studioCard(r,vec3(-0.86,0.12,0.50),0.085,0.42,0.055);
+  c += vec3(1.08,1.11,1.16)*softbox;
+  c += vec3(0.82,0.86,0.92)*verticalStrip;
+  c += vec3(0.42,0.45,0.50)*lowerCard;
+  c += vec3(0.48,0.51,0.56)*edgeCard;
+
+  // Negative fill cards are essential to a convincing chrome reflection.
+  float flagWide = studioCard(r,vec3(0.10,0.72,0.68),0.16,0.66,0.045);
+  float flagNarrow = studioCard(r,vec3(-0.94,-0.10,0.32),0.065,0.78,0.035);
+  float flagTop = studioCard(r,vec3(0.18,-0.22,0.96),0.54,0.060,0.035);
+  c *= 1.0-0.78*flagWide;
+  c *= 1.0-0.68*flagNarrow;
+  c *= 1.0-0.46*flagTop;
+
+  // A subtle grazing reflection keeps the silhouette metallic without a fake rim.
+  c += vec3(0.055,0.062,0.072)*pow(1.0-clamp(r.z,0.0,1.0),2.6);
   return clamp(c,0.0,1.0);
 }
 
@@ -223,52 +229,65 @@ void main(){
     col = over(vec4(0.0, 0.0, 0.0, shA), col);
 
     if (d < px) {
-      float reff = SR / S;
-      vec2 dir = SG / max(length(SG), 1e-4);
-      float m = pow(clamp(1.0 + d / reff, 0.0, 1.0), 1.5);
-      vec2 wv = vec2(sin(p.x * 0.44 + uT * 11.0), cos(p.y * 0.39 - uT * 9.0)) * 0.05 * uAg;
-      // Fine, velocity-coupled surface undulation: restrained at rest, alive under impact.
-      float motionAmp = clamp(length(uMotion), 0.0, 1.0);
-      float phase = dot(p - uHead.xy, normalize(uMotion + vec2(0.001, 0.0))) * 0.105 - uT * 5.2;
-      float rippleA = sin(phase + sin(p.y * 0.17 + uT * 2.4)) * (0.010 + 0.018 * motionAmp);
-      float rippleB = sin(p.x * 0.31 - p.y * 0.23 + uT * 3.1) * (0.003 + 0.008 * uAg);
-      // Low-amplitude capillary waves radiate from the moving main mass and bend reflections.
-      vec2 bodyQ = (p - uHead.xy) / max(uHead.zw, vec2(1.0));
+      float reff = max(SR / S,1.0);
+      vec2 dir = SG / max(length(SG),1e-4);
+      // The implicit field supplies the broad shape; curvature is strongest at the meniscus.
+      float m = pow(clamp(1.0 + d / reff,0.0,1.0),1.22);
+      float motionAmp = clamp(length(uMotion),0.0,1.0);
+      vec2 bodyQ = (p-uHead.xy)/max(uHead.zw,vec2(1.0));
       float bodyR = length(bodyQ);
-      float capillaryPhase = bodyR * 17.0 - uT * (5.0 + 3.0 * motionAmp);
-      float capillaryWave = cos(capillaryPhase) * exp(-bodyR * 1.35) * motionAmp;
-      vec2 capillaryNormal = normalize(bodyQ + vec2(1e-4)) * capillaryWave * 0.032;
-      vec2 nxy = (dir + wv + capillaryNormal) * m + vec2(rippleA + rippleB, rippleB - rippleA * 0.62) * m;
+
+      // Surface motion is advected from the moving body. At rest it nearly disappears:
+      // no arbitrary sine texture crawling over an otherwise motionless metal surface.
+      vec2 flowDir = normalize(uMotion+vec2(0.0001,0.0));
+      float advected = dot(p-uHead.xy,flowDir)*0.082-uT*3.8;
+      float wake = sin(advected+sin(p.y*0.105+uT*1.2))*exp(-bodyR*0.62);
+      float capillaryPhase = bodyR*20.0-uT*(4.0+4.0*motionAmp);
+      float capillary = cos(capillaryPhase)*exp(-bodyR*1.65)*motionAmp;
+      float microWave = sin(p.x*0.21+p.y*0.16-uT*1.4)*0.0025*motionAmp;
+      vec2 radial = normalize(bodyQ+vec2(1e-4));
+      vec2 nxy = dir*m
+        + radial*(capillary*0.020)
+        + vec2(wake,-wake*0.58)*(0.006+0.012*motionAmp)*m
+        + vec2(microWave,-microWave*0.7);
+
+      // Slightly flatten the central surface and sharpen the transition at the edge.
+      float edge = 1.0-smoothstep(0.48,0.98,bodyR);
+      nxy *= mix(0.92,1.0,edge);
       float nl = length(nxy);
-      nxy *= min(1.0, 0.997 / max(nl, 1e-4));
-      float nz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
-      vec3 n = vec3(nxy, nz);
-      vec3 R = vec3(2.0 * nz * nxy, 2.0 * nz * nz - 1.0);
-      // A tiny multi-frequency normal breakup keeps reflections from looking airbrushed.
-      float grain = sin(p.x * 1.7 + p.y * 0.83 + uT * 0.7) * sin(p.y * 1.31 - uT * 0.53);
-      R.xy += vec2(grain, -grain) * (0.004 + 0.006 * uAg);
-      R = normalize(R);
+      nxy *= min(1.0,0.998/max(nl,1e-4));
+      float nz = sqrt(max(1.0-dot(nxy,nxy),0.0));
+      vec3 n = vec3(nxy,nz);
+      vec3 R = normalize(vec3(2.0*nz*nxy,2.0*nz*nz-1.0));
 
-      // Mercury is an opaque conductor: its contour comes from reflected studio light,
-      // not a transparent dielectric rim or a second glass-like shell.
-      vec3 mc = env(R);
-      // Silver is a conductor: strong reflectance at every angle, not glass-like refraction.
-      float fr = pow(1.0 - nz, 5.0);
-      vec3 conductorF0 = vec3(0.82,0.85,0.90);
-      mc *= mix(conductorF0,vec3(1.0),fr);
-      // Slightly broaden the environment response without washing out the mirror bands.
-      vec3 broadReflection = (env(normalize(R+vec3(0.012,0.0,0.0))) + env(normalize(R-vec3(0.012,0.0,0.0))))*0.5;
-      mc = mix(mc,broadReflection,0.075+0.035*(1.0-nz));
+      // Opaque silver conductor. Reflection remains the dominant source of brightness.
+      vec3 sharpReflection = env(R);
+      // A small, curvature-dependent reflection footprint gives the surface body,
+      // while preserving crisp studio-card edges on the calmer central area.
+      vec3 blurReflection =
+        env(normalize(R+vec3(0.018,0.0,0.0)))*0.28+
+        env(normalize(R-vec3(0.018,0.0,0.0)))*0.28+
+        env(normalize(R+vec3(0.0,0.018,0.0)))*0.22+
+        env(normalize(R-vec3(0.0,0.018,0.0)))*0.22;
+      float roughness = clamp(0.035+0.075*motionAmp+0.035*(1.0-edge),0.025,0.15);
+      vec3 mc = mix(sharpReflection,blurReflection,roughness);
 
-      // Tight glints sit on top of the reflected studio cards.
-      vec3 L = normalize(vec3(-0.50,-0.58,0.64));
+      // Silver has high, neutral reflectance; avoid the tinted plastic look.
+      mc *= vec3(0.91,0.93,0.96);
+      float grazing = pow(1.0-nz,4.0);
+      mc = mix(mc,mc*vec3(1.025,1.03,1.04),grazing*0.22);
+
+      // A single restrained specular glint follows the reflected key light.
+      vec3 L = normalize(vec3(-0.42,-0.48,0.77));
       vec3 H = normalize(L+vec3(0.0,0.0,1.0));
       float nh = max(dot(n,H),0.0);
-      mc += vec3(pow(nh,180.0)*0.13);
-      mc += uGlow*(pow(nh,150.0)*uOn*0.012);
-      float meniscus = exp(-abs(d)/max(0.85*px,0.65));
-      mc += vec3(0.12,0.14,0.17)*meniscus*(0.035+0.045*uAg);
-      mc = clamp(mc, 0.0, 1.0);
+      mc += vec3(pow(nh,220.0)*0.095);
+      mc += uGlow*(pow(nh,190.0)*uOn*0.008);
+
+      // Thin liquid edge: a soft meniscus transition, not a bright drawn contour.
+      float meniscus = exp(-abs(d)/max(1.35*px,0.9));
+      mc += vec3(0.045,0.052,0.060)*meniscus*(0.22+0.18*motionAmp);
+      mc = clamp(mc,0.0,1.0);
 
       float aa = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
       col = over(vec4(mc * aa, aa), col);
@@ -990,11 +1009,23 @@ canvas{
       c.clearRect(this._view ? -ox : -PAD, this._view ? -oy : -PAD, this._view ? this._view.width / this._view.scale : W + 2 * PAD, this._view ? this._view.height / this._view.scale : H + 2 * PAD);
       c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 8 * k; c.shadowOffsetY = 6 * k;
       const blob = (x, y, rx, ry) => {
-        const gr = c.createRadialGradient(x - rx * 0.3, y - ry * 0.4, 1, x, y, Math.max(rx, ry));
-        gr.addColorStop(0, '#f5f8fc'); gr.addColorStop(0.12, '#d8e0ea');
-        gr.addColorStop(0.28, '#778394'); gr.addColorStop(0.43, '#e3e9f0');
-        gr.addColorStop(0.56, '#303947'); gr.addColorStop(0.76, '#10151d'); gr.addColorStop(1, '#05070b');
-        c.fillStyle = gr; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 6.2832); c.fill();
+        c.save();
+        c.shadowColor = 'rgba(0,0,0,.22)'; c.shadowBlur = 3*k; c.shadowOffsetX = 1*k; c.shadowOffsetY = 2*k;
+        const gr = c.createRadialGradient(x-rx*0.34,y-ry*0.42,Math.max(1,rx*0.025),x+rx*0.04,y+ry*0.05,Math.max(rx,ry)*1.12);
+        gr.addColorStop(0,'#f8fafc');
+        gr.addColorStop(0.075,'#e7edf4');
+        gr.addColorStop(0.19,'#aab5c3');
+        gr.addColorStop(0.31,'#303a48');
+        gr.addColorStop(0.43,'#dce3eb');
+        gr.addColorStop(0.52,'#f4f7fa');
+        gr.addColorStop(0.62,'#596575');
+        gr.addColorStop(0.77,'#171d27');
+        gr.addColorStop(0.91,'#8793a2');
+        gr.addColorStop(1,'#242c37');
+        c.fillStyle=gr; c.beginPath(); c.ellipse(x,y,rx,ry,0,0,6.2832); c.fill();
+        c.shadowColor='transparent'; c.lineWidth=Math.max(0.55,0.8/k);
+        c.strokeStyle='rgba(245,249,255,.34)'; c.stroke();
+        c.restore();
       };
       for (let i = 0; i < this._n; i++) blob(this._A[i * 4], this._A[i * 4 + 1], this._Rr[i], this._Rr[i]);
       blob(s.x, CY, sh.a, sh.b);
