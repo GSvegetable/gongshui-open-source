@@ -46,12 +46,12 @@
   <div class="mode-note" id="mode-note" role="status" aria-live="polite">飞溅液滴会在短暂停留后回到主体</div>
 </main>
 
-<script src="./liquid-toggle.js?v=1.5.2"></script>
+<script src="./liquid-toggle.js?v=1.5.3"></script>
 <script>
   if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
   const t = document.getElementById('t'), s = document.getElementById('s');
   const modeNote = document.getElementById('mode-note');
-  const modeCopy = { return: '飞溅液滴会在短暂停留后回到主体', settle: '液滴受重力与阻尼影响，碰撞后融合并留在外部', gyro: '倾斜设备改变重力方向；请在真实手机或平板上体验' };
+  const modeCopy = { return: '飞溅液滴会在短暂停留后回到主体', settle: '液滴沿碰撞受力方向飞出，按力度滑行后停留并融合', gyro: '倾斜设备只会改变胶囊外独立液滴的运动；开关主体不受影响' };
   document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', async () => {
     const mode = button.dataset.mode;
     if (mode === 'gyro') {
