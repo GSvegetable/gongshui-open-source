@@ -43,10 +43,10 @@
     <button type="button" data-mode="pulse" aria-pressed="false">脉冲</button>
     <button type="button" data-mode="gyro" aria-pressed="false">陀螺仪</button>
   </nav>
-  <div class="mode-note" id="mode-note" role="status" aria-live="polite">飞溅液滴会在短暂停留后回到主体</div>
+  <div class="mode-note" id="mode-note" role="status" aria-live="polite">脉冲模式：液滴向屏幕四周飞散，随后回流</div>
 </main>
 
-<script src="./liquid-toggle.js?v=1.7.0"></script>
+<script src="./liquid-toggle.js?v=1.7.1"></script>
 <script>
   if (new URLSearchParams(location.search).get('embed') === '1') {
     document.body.classList.add('embed');
@@ -54,7 +54,7 @@
   }
   const t = document.getElementById('t'), s = document.getElementById('s');
   const modeNote = document.getElementById('mode-note');
-  const modeCopy = { return: '飞溅液滴短暂停留后自动回流', pulse: '每次切换都会让水银产生一次惯性脉冲：涌动、挤压、回弹', gyro: '倾斜设备只会改变胶囊外独立液滴的运动；开关主体不受影响' };
+  const modeCopy = { return: '飞溅液滴短暂停留后自动回流', pulse: '每次切换都会注入惯性冲击，水银向屏幕四周飞散并在边缘回弹后回流', gyro: '倾斜设备只会改变胶囊外独立液滴的运动；开关主体不受影响' };
   document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', async () => {
     const mode = button.dataset.mode;
     if (mode === 'gyro') {
