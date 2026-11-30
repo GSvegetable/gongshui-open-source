@@ -55,7 +55,7 @@ jobs:
       - name: Validate Liquid Mercury Toggle
         run: |
           node --check projects/liquid-toggle/liquid-toggle.js
-          node --check projects/liquid-toggle/sph-toggle.js
+          node --check projects/liquid-toggle/math-toggle.js
           node --check projects/liquid-toggle/embed.js
           node --test projects/liquid-toggle/tests/quality.test.mjs
 
@@ -94,7 +94,9 @@ jobs:
           test -s _site/contributors-globe/assets/earth/night-sky.jpg
           test -s _site/3-sy/index.html
           test -s _site/liquid-toggle/index.html
-          test -s _site/liquid-toggle/liquid-toggle.js
+          test -s _site/liquid-toggle/math-toggle.js
+          test -s _site/liquid-toggle/math.html
+          test -s _site/liquid-toggle/versions/1.7.3/liquid-toggle.js
           test -s _site/liquid-toggle/embed.js
           test -n "$(ls _site/3-sy/assets/*.js 2>/dev/null)"
 
