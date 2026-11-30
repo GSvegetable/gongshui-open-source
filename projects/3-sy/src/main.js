@@ -66,6 +66,11 @@ const START_PRESET = EMBED ? 2 : INITIAL_PRESET;
 
 const state = {
   layout: null,
+  hostScaleWidth: 0,
+  hostFitWidth: Infinity,
+  hostFrameHeight: 0,
+  hostGap: 0,
+  lastReportedIndex: -1,
   presetIndex: START_PRESET,
   transition: null,
   scrub: null,
@@ -111,7 +116,12 @@ const state = {
 function measure() {
   const vw = stage.clientWidth;
   const vh = stage.clientHeight;
-  const layout = createLayout(vw, vh);
+  const layout = createLayout(
+    vw,
+    vh,
+    EMBED && state.hostScaleWidth > 0 ? state.hostScaleWidth : vw,
+    EMBED && Number.isFinite(state.hostFitWidth) ? state.hostFitWidth : Infinity,
+  );
   layout.frontHeight = Math.max(1, state.frontOrder.length * layout.step);
   layout.backHeight = Math.max(1, state.backOrder.length * layout.step);
   state.layout = layout;
@@ -164,21 +174,45 @@ function setPreset(next) {
 
   // 状态切换只保留轨道本身的空间运动，不再叠加光圈或波纹。
   updateStatus();
-  reportState();
 }
 
 /**
  * 把当前状态报给宿主。
  * 宿主用它的高光标记当前按钮，所以每切一次状态都要报一次。
  */
+function measureFrameBounds() {
+  if (!state.layout) return null;
+  const stageRect = stage.getBoundingClientRect();
+  const frameH = state.hostFrameHeight || stageRect.height / 3;
+  const gap = state.hostGap || 0;
+  const bands = {
+    top: [0, frameH],
+    bottom: [2 * (frameH + gap), 2 * (frameH + gap) + frameH],
+  };
+  const result = {};
+  for (const [name, [top, bottom]] of Object.entries(bands)) {
+    let left = Infinity;
+    let right = -Infinity;
+    stage.querySelectorAll('.card').forEach(card => {
+      const rect = card.getBoundingClientRect();
+      const opacity = Number.parseFloat(getComputedStyle(card.querySelector('.face') || card).opacity);
+      if (rect.width <= 0 || rect.height <= 0 || (Number.isFinite(opacity) && opacity < 0.04)) return;
+      const y1 = rect.top - stageRect.top;
+      const y2 = rect.bottom - stageRect.top;
+      if (y2 <= top || y1 >= bottom) return;
+      left = Math.min(left, rect.left - stageRect.left);
+      right = Math.max(right, rect.right - stageRect.left);
+    });
+    if (Number.isFinite(left) && Number.isFinite(right)) {
+      result[name] = { left, right, width: right - left, center: (left + right) / 2 };
+    }
+  }
+  return result.top || result.bottom ? result : null;
+}
+
 function reportState() {
   if (!EMBED) return;
   const preset = PRESETS[state.presetIndex];
-  // 卡片窗口只跟随轨道整体位移的一部分：第一态作为基准，
-  // 后两态窗口逐步跟随，但轨道仍能明显越出窗口，保留三态构图差异。
-  const frameShiftPx = state.layout
-    ? (peakPx(preset.peak) - peakPx(PRESETS[0].peak)) * 0.35
-    : 0;
   try {
     window.parent.postMessage({
       type: '3sy:state',
@@ -187,8 +221,9 @@ function reportState() {
       peak: preset.peak,
       curve: preset.curve,
       tilt: preset.tilt,
-      frameShiftPx,
+      frameBounds: measureFrameBounds(),
     }, '*');
+    state.lastReportedIndex = state.presetIndex;
   } catch (_) { /* 宿主不在了就算了 */ }
 }
 
@@ -386,6 +421,26 @@ if (EMBED) {
     const data = event.data;
     if (!data || typeof data.type !== 'string') return;
 
+    // 宿主提供可视宽度与单格尺寸：长舞台只增加可移动空间，不改变轨道原始比例。
+    if (data.type === '3sy:viewport') {
+      const width = Number(data.width);
+      const fitWidth = Number(data.fitWidth);
+      const frameHeight = Number(data.frameHeight);
+      const gap = Number(data.gap);
+      if (width > 0 && fitWidth > 0 && frameHeight > 0) {
+        const changed = Math.abs(state.hostScaleWidth - width) > 1
+          || Math.abs(state.hostFitWidth - fitWidth) > 1
+          || Math.abs(state.hostFrameHeight - frameHeight) > 1
+          || Math.abs(state.hostGap - gap) > 1;
+        state.hostScaleWidth = width;
+        state.hostFitWidth = fitWidth;
+        state.hostFrameHeight = frameHeight;
+        state.hostGap = Math.max(0, gap || 0);
+        if (changed) resize();
+      }
+      return;
+    }
+
     // 宿主直接点名某个状态（宿主的按钮就是这么切的）。
     if (data.type === '3sy:preset') {
       const index = Number(data.index);
@@ -568,6 +623,17 @@ function frame(now) {
 
   scene.stepFlips(fs);
   scene.apply(buildView());
+
+  // 只在状态动画完全落定后测量真实轨道边界，避免用预设数值猜框的位置。
+  if (
+    EMBED &&
+    state.transition === null &&
+    state.scrub === null &&
+    state.trackMotion == null &&
+    state.lastReportedIndex !== state.presetIndex
+  ) {
+    reportState();
+  }
 
   state.raf = requestAnimationFrame(frame);
 }
