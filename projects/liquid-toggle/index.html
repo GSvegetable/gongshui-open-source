@@ -46,7 +46,7 @@
   <div class="mode-note" id="mode-note" role="status" aria-live="polite">飞溅液滴会在短暂停留后回到主体</div>
 </main>
 
-<script src="./liquid-toggle.js?v=1.5.1"></script>
+<script src="./liquid-toggle.js?v=1.5.2"></script>
 <script>
   if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
   const t = document.getElementById('t'), s = document.getElementById('s');
@@ -84,7 +84,6 @@
       t.toggle();
     } else if (message.type === 'gongshui:liquid-toggle:mode' && ['return','settle','gyro'].includes(message.mode)) {
       if (message.mode === 'gyro') t.enableGyro(); else { t.disableGyro(); t.setMode(message.mode); }
-    }
     }
   });
   paint();
