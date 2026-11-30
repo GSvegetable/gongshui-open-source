@@ -3,14 +3,14 @@
  * 继承原版 1.7.3 的视觉与交互，增加质量/动量/碰撞/阻力/表面张力数值模型
  *
  * 用法:
- *   <script src="/liquid-toggle.js"></script>
- *   <liquid-toggle checked aria-label="夜间模式"></liquid-toggle>
+ *   <script src="/math-toggle.js"></script>
+ *   <liquid-toggle-math checked aria-label="夜间模式"></liquid-toggle-math>
  *
  * 属性:  checked  disabled  glow="#dce2eb"  name  value
  * 事件:  input / change   (e.detail.checked)
  * 方法:  el.toggle()      属性: el.checked / el.disabled
- * 尺寸:  liquid-toggle { --lt-width: 280px }   高度按比例自动
- * 颜色:  glow="#ff7a59"  或  liquid-toggle { --lt-glow: #ff7a59 }
+ * 尺寸:  liquid-toggle-math { --lt-width: 280px }   高度按比例自动
+ * 颜色:  glow="#ff7a59"  或  liquid-toggle-math { --lt-glow: #ff7a59 }
  *
  * 注意: 普通组件实例的水珠活动范围受组件画布约束；独立预览可通过 splash-viewport 扩展到整个可视屏幕。
  */
@@ -28,8 +28,7 @@
   const DT = 1 / 120;
 
   // Physics-enhanced legacy model. Length is in scene pixels; mass is proportional to area.
-  const PHYS = Object.freeze({ bodyMass:R0*R0*0.65, maxDetachedFraction:0.46, gravity:55, airDensity:0.0012, dragCoefficient:0.47, dynamicViscosity:0.006, surfaceTension:18, capillaryRange:12, bulkModulus:22, pressureScale:0.018, restitution:0.34, friction:0.16, mergeSpeed:42 });                                // 物理步长
-  const HOLD_MIN = 1.0, HOLD_MAX = 1.2;              // 残留水珠停留时间(秒),之后自己流回去
+  const PHYS = Object.freeze({ bodyMass:R0*R0*0.65, maxDetachedFraction:0.46, gravity:9.81, airDensity:0.0012, dragCoefficient:0.47, dynamicViscosity:0.006, surfaceTension:1200, capillaryRange:12, bulkModulus:22, pressureScale:0.003, restitution:0.34, friction:0.16, mergeSpeed:42 });                                // 物理步长
   const VIEWPORT_SPLASH = 'splash-viewport';
   const MAX_BEADS = MAXN - TAIL - 1;
 
