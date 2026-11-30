@@ -217,7 +217,7 @@ void main(){
     if (d < px) {
       float reff = SR / S;
       vec2 dir = SG / max(length(SG), 1e-4);
-      float m = clamp(1.0 + d / reff, 0.0, 1.0);
+      float m = pow(clamp(1.0 + d / reff, 0.0, 1.0), 1.5);
       vec2 wv = vec2(sin(p.x * 0.44 + uT * 11.0), cos(p.y * 0.39 - uT * 9.0)) * 0.05 * uAg;
       vec2 nxy = (dir + wv) * m;
       float nl = length(nxy);
@@ -230,7 +230,7 @@ void main(){
       // not a transparent dielectric rim or a second glass-like shell.
       vec3 mc = env(R) * vec3(0.97);
       float fr = pow(1.0 - nz, 5.0);
-      mc *= 0.985 + 0.015 * fr;
+      mc *= 0.995 + 0.005 * fr; // One-third of the previous grazing-angle edge contribution.
 
       // Keep only a restrained micro-glint; the visible light shapes come from
       // the reflected rectangular studio cards above, not a synthetic white hotspot.
