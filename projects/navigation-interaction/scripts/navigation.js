@@ -24,7 +24,7 @@
     showcase.classList.toggle('is-single-sample', buttons.length === 1);
   }
   const parentOrigin = (() => { try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (_) { return ''; } })();
-  const config = { iconColor: 'black', animations: true, clickBehavior: 'rebound', reboundDelay: 360, groupBehavior: 'exclusive' };
+  const config = { iconColor: 'color', animations: true, clickBehavior: 'rebound', reboundDelay: 360, groupBehavior: 'exclusive' };
   const timers = new Map();
   let selectedIndex = -1;
   const sendSelection = index => {
@@ -51,9 +51,12 @@
     if (!next || typeof next !== 'object') return;
     const previousBehavior = config.clickBehavior;
     const previousGroup = config.groupBehavior;
-    if (next.iconColor === 'black' || next.iconColor === 'white') {
+    if (['black', 'white', 'color'].includes(next.iconColor)) {
       config.iconColor = next.iconColor;
-      if (showcase) showcase.classList.toggle('is-icon-white', config.iconColor === 'white');
+      if (showcase) {
+        showcase.classList.toggle('is-icon-white', config.iconColor === 'white');
+        showcase.classList.toggle('is-icon-black', config.iconColor === 'black');
+      }
     }
     if (typeof next.animations === 'boolean') {
       config.animations = next.animations;
