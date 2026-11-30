@@ -129,7 +129,8 @@
 .nav-showcase-button:nth-child(4n+2) { --face:#f4d064;--side:#a77b20; }
 .nav-showcase-button:nth-child(4n+3) { --face:#eaa04b;--side:#984b26; }
 .nav-showcase-button:nth-child(4n) { --face:#d8b75d;--side:#8c6827; }
-.nav-showcase.is-icon-white .nav-showcase-button svg { filter:drop-shadow(1px 2px 0 rgba(39,25,15,.38)); }
+.nav-showcase.is-icon-black .nav-showcase-button svg { filter:brightness(0) drop-shadow(1px 2px 0 rgba(39,25,15,.38)); }
+.nav-showcase.is-icon-white .nav-showcase-button svg { filter:brightness(0) invert(1) drop-shadow(1px 2px 0 rgba(39,25,15,.38)); }
 @media(max-width:520px) {
   .nav-showcase { padding:13px 11px; }
   .nav-showcase-grid { gap:10px 7px; }
