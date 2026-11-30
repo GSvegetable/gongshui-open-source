@@ -1,0 +1,103 @@
+/* Liquid Mercury Toggle — isolated iframe embed loader. */
+(() => {
+  'use strict';
+  const script = document.currentScript;
+  if (!script) return;
+  const baseUrl = new URL('./', script.src);
+  const targetId = script.getAttribute('data-target');
+  let slot = targetId ? document.getElementById(targetId) : script.previousElementSibling;
+  let ownsSlot = false;
+  if (!slot || (!targetId && !slot.hasAttribute('data-liquid-toggle-embed'))) {
+    slot = document.createElement('div');
+    slot.setAttribute('data-liquid-toggle-embed', '');
+    ownsSlot = true;
+    const insert = () => {
+      if (script.parentNode && script.parentNode !== document.head) script.parentNode.insertBefore(slot, script);
+      else (document.body || document.documentElement).appendChild(slot);
+    };
+    if (document.body) insert();
+    else document.addEventListener('DOMContentLoaded', insert, { once: true });
+  }
+  const previousStyle = slot.getAttribute('style');
+  const previousKind = slot.getAttribute('data-gongshui-embed');
+  const previousChildren = [...slot.childNodes];
+  slot.setAttribute('data-gongshui-embed', 'liquid-toggle');
+  slot.style.display = slot.style.display || 'block';
+  slot.style.width = script.getAttribute('data-width') || slot.style.width || '100%';
+  if (script.hasAttribute('data-height')) slot.style.height = script.getAttribute('data-height');
+  else if (!slot.hasAttribute('data-embed-fill') && !slot.style.height) {
+    slot.style.aspectRatio = '240 / 112';
+    slot.style.minHeight = '112px';
+  }
+  if (!slot.hasAttribute('data-embed-fill') && !slot.style.position) slot.style.position = 'relative';
+  slot.style.overflow = 'hidden';
+  const frameUrl = new URL('index.html', baseUrl);
+  frameUrl.searchParams.set('embed', '1');
+  frameUrl.searchParams.set('v', script.getAttribute('data-version') || '1.7.3');
+  const lang = script.getAttribute('data-lang') || document.documentElement.lang;
+  if (lang) frameUrl.searchParams.set('lang', lang);
+  const frame = document.createElement('iframe');
+  frame.src = frameUrl.href;
+  frame.title = script.getAttribute('data-label') || 'Liquid Mercury Toggle · 水银液态开关';
+  frame.loading = script.getAttribute('data-loading') || 'eager';
+  frame.referrerPolicy = 'strict-origin-when-cross-origin';
+  frame.style.cssText = 'display:block;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;';
+  const frameOrigin = new URL(frame.src).origin;
+  const listeners = new Set();
+  const pending = [];
+  let frameReady = false;
+  let destroyed = false;
+  let resolveReady;
+  const ready = new Promise(resolve => { resolveReady = resolve; });
+  const send = message => {
+    if (destroyed || !frame.contentWindow) return;
+    if (!frameReady) pending.push(message);
+    else frame.contentWindow.postMessage(message, frameOrigin);
+  };
+  const onLoad = () => {
+    frameReady = true;
+    resolveReady(true);
+    while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
+  };
+  const onMessage = event => {
+    if (event.source !== frame.contentWindow || event.origin !== frameOrigin || !event.data) return;
+    if (event.data.type !== 'gongshui:liquid-toggle:change') return;
+    const detail = { checked: !!event.data.checked };
+    listeners.forEach(listener => listener(detail));
+    slot.dispatchEvent(new CustomEvent('gongshui:liquid-toggle:change', { detail }));
+  };
+  frame.addEventListener('load', onLoad);
+  window.addEventListener('message', onMessage);
+  slot.replaceChildren(frame);
+  const api = {
+    element: slot, iframe: frame, ready,
+    setChecked(checked) { send({ type: 'gongshui:liquid-toggle:set', checked: !!checked }); },
+    setGlow(color) { send({ type: 'gongshui:liquid-toggle:glow', color: String(color || '') }); },
+    setDisabled(disabled) { send({ type: 'gongshui:liquid-toggle:disabled', disabled: !!disabled }); },
+    setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
+    toggle() { send({ type: 'gongshui:liquid-toggle:toggle' }); },
+    onChange(listener) {
+      if (typeof listener !== 'function') return () => {};
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true; resolveReady(false); listeners.clear(); pending.length = 0;
+      frame.removeEventListener('load', onLoad);
+      window.removeEventListener('message', onMessage);
+      frame.remove();
+      if (ownsSlot) slot.remove();
+      else {
+        slot.replaceChildren(...previousChildren);
+        if (previousStyle === null) slot.removeAttribute('style'); else slot.setAttribute('style', previousStyle);
+        if (previousKind === null) slot.removeAttribute('data-gongshui-embed'); else slot.setAttribute('data-gongshui-embed', previousKind);
+        delete slot.gongshuiEmbed;
+      }
+    }
+  };
+  slot.gongshuiEmbed = api;
+  window.dispatchEvent(new CustomEvent('gongshui:embed:ready', {
+    detail: { kind: 'liquid-toggle', element: slot, iframe: frame, api }
+  }));
+})();
