@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.0 — 2026-11-30
+- Replaced the redundant planar-settle mode with Pulse: each toggle injects a damped impulse into the mercury body, producing a surge, compression and rebound with a restrained fine spray that returns to the main body.
+- Expanded the standalone preview's particle simulation and transparent render surface to the full viewport while preserving the switch's original size and position; iframe embeds remain contained within their own frame.
+- Updated the component API, embed mode validation, preview controls, documentation and regression tests.
+
+
 ## 1.6.2 — 2026-11-30
 - Reduced the remaining grazing-angle edge/rim contribution to one-third of its previous strength without removing the liquid surface transition.
 - Expanded the front-facing silver area by tightening the surface-normal falloff, so the mercury fills more of the existing droplet silhouette instead of reading as a smaller core inside a thick outer band.
