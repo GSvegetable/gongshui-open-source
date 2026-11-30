@@ -4,6 +4,7 @@
 html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text)}
 body{font-family:var(--sans);-webkit-font-smoothing:antialiased}
 button{font:inherit}
+[hidden]{display:none!important}
 .nav-app{width:min(1080px,calc(100% - 64px));margin:0 auto;padding:27px 0 24px}
 .nav-header{height:44px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:16px}
 .wordmark{display:flex;align-items:center;gap:10px;color:var(--text);font:500 11px var(--mono);letter-spacing:.12em;text-decoration:none}
@@ -34,6 +35,9 @@ h1 em{font-style:normal;color:#8ca1ad}
 .nav-button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
 .nav-button svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;overflow:visible;transition:color .2s ease,transform .24s ease;will-change:transform}
 .nav-button:hover svg{color:var(--accent)}
+.nav-showcase.is-icon-white .nav-button svg{color:#f4faf8}
+.nav-showcase.is-icon-black .nav-button svg{color:#111b25}
+.nav-showcase.is-icon-color .nav-button svg{color:var(--accent)}
 .button-index{position:absolute;top:10px;left:11px;color:#52616c;font:9px var(--mono);letter-spacing:.02em}
 .button-name{color:#91a1ab;font:8px var(--mono);letter-spacing:.11em;white-space:nowrap}
 .button-state{position:absolute;right:11px;top:13px;width:4px;height:4px;border-radius:50%;background:transparent;transition:background .2s,box-shadow .2s}
@@ -103,8 +107,10 @@ html[data-embed="true"] .nav-header,html[data-embed="true"] .intro,html[data-emb
 html[data-embed="true"] .collection{width:100%;height:100%;max-height:100%;display:flex;align-items:center;justify-content:center;border:0;padding:clamp(8px,2.4vw,24px)}
 html[data-embed="true"] .nav-showcase{width:min(100%,760px);padding:0}
 html[data-embed="true"] .nav-showcase-grid{grid-template-columns:repeat(6,minmax(0,1fr));gap:clamp(7px,1.7vw,15px)}
-html[data-embed="true"] .nav-button{aspect-ratio:1/1;border-radius:clamp(9px,1.4vw,14px);padding:5px;gap:0}
+html[data-embed="true"] .nav-button{width:clamp(44px,7.2vw,68px);height:clamp(44px,7.2vw,68px);aspect-ratio:auto;justify-self:center;border-radius:clamp(9px,1.4vw,14px);padding:5px;gap:0}
 html[data-embed="true"] .nav-button svg{width:clamp(20px,3.4vw,29px);height:clamp(20px,3.4vw,29px)}
 html[data-embed="true"] .button-index,html[data-embed="true"] .button-name{display:none}
+html[data-embed="true"] .nav-showcase-grid:has(.nav-button:nth-child(1):last-child){grid-template-columns:1fr!important;justify-items:center}
+html[data-embed="true"] .nav-showcase-grid:has(.nav-button:nth-child(1):last-child) .nav-button{width:clamp(56px,12vw,84px);height:clamp(56px,12vw,84px)}
 @media(max-width:520px){html[data-embed="true"] .nav-showcase-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(7px,2.2vw,12px)}html[data-embed="true"] .nav-button svg{width:clamp(21px,5.4vw,29px);height:clamp(21px,5.4vw,29px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
