@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0 — 2026-11-30
+- Increased the preview and embedded switch size slightly.
+- Enlarged the mercury body from a 42-unit to 44-unit radius and refined the track wall from 13 to 11 units, letting the liquid nearly fill the capsule opening while retaining a narrow clearance.
+- Kept the switch's overall proportions, interaction physics and splash behavior intact.
+
+
 ## 1.2.0 — 2026-11-30
 - Softened the detached-droplet shadow and lifted the virtual studio's dark-ground reflection to reduce the overly uniform black rim around the mercury.
 - Preserved Fresnel edge reflections, metallic contrast, droplet physics and the neutral silver palette.
