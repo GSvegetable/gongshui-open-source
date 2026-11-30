@@ -33,13 +33,13 @@
   slot.style.overflow = 'hidden';
   const frameUrl = new URL('index.html', baseUrl);
   frameUrl.searchParams.set('embed', '1');
-  frameUrl.searchParams.set('v', script.getAttribute('data-version') || '1.5.0');
+  frameUrl.searchParams.set('v', script.getAttribute('data-version') || '1.5.1');
   const lang = script.getAttribute('data-lang') || document.documentElement.lang;
   if (lang) frameUrl.searchParams.set('lang', lang);
   const frame = document.createElement('iframe');
   frame.src = frameUrl.href;
   frame.title = script.getAttribute('data-label') || 'Liquid Mercury Toggle · 水银液态开关';
-  frame.loading = script.getAttribute('data-loading') || 'lazy';
+  frame.loading = script.getAttribute('data-loading') || 'eager';
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
   frame.style.cssText = 'display:block;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;';
   const frameOrigin = new URL(frame.src).origin;
