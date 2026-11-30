@@ -338,7 +338,7 @@ canvas{
       this._mode = next;
       for (const b of this._s.beads) {
         if (next === 'return') { b.mode = 1; b.rt = 0; }
-        else { b.mode = 0; b.age = 0; b.hold = Infinity; }
+        else { b.mode = 0; b.age = 0; b.hold = Infinity; b.k = 1; }
       }
       this._wake();
       this.dispatchEvent(new CustomEvent('modechange', { bubbles: true, composed: true, detail: { mode: next } }));
@@ -540,7 +540,7 @@ canvas{
       const B = this._s.beads;
       if (B.length >= MAX_BEADS - 4 && this._mode === 'return') { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
       if (B.length >= MAX_BEADS) return;
-      B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'return' ? rnd(HOLD_MIN, HOLD_MAX) : Infinity, mode: 0, rt: 0, ph: Math.random() * 6.283, k: 1, dead: false });
+      B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'return' ? rnd(HOLD_MIN, HOLD_MAX) : Infinity, mode: 0, rt: 0, separated: false, ph: Math.random() * 6.283, k: 1, dead: false });
       this._s.massDetached += r * r;
     }
     _emitTrail(sp) {
@@ -574,6 +574,14 @@ canvas{
           const gravityY = this._mode === 'gyro' ? s.gy * 270 : 55;
           b.vx = b.vx * f + gravityX * dt; b.vy = b.vy * f + gravityY * dt;
           b.x += b.vx * dt; b.y += b.vy * dt;
+          const bodyDistance = Math.hypot(b.x - s.x, b.y - CY);
+          if (!b.separated && bodyDistance > a + b.r + 4) b.separated = true;
+          else if (b.separated && bodyDistance < a + b.r * 0.72) {
+            b.dead = true;
+            s.massDetached = Math.max(0, s.massDetached - b.r * b.r);
+            s.bulV += 0.028 * b.r * b.r;
+            continue;
+          }
           const xa = -PAD + b.r + 4, xb = W + PAD - b.r - 4, ya = -PAD + b.r + 4, yb = H + PAD - b.r - 4;
           if (b.x < xa) { b.x = xa; b.vx = Math.abs(b.vx) * 0.3; } else if (b.x > xb) { b.x = xb; b.vx = -Math.abs(b.vx) * 0.3; }
           if (b.y < ya) { b.y = ya; b.vy = Math.abs(b.vy) * 0.3; } else if (b.y > yb) { b.y = yb; b.vy = -Math.abs(b.vy) * 0.3; }
@@ -597,7 +605,18 @@ canvas{
         for (let j = i + 1; j < B.length; j++) {
           const q = B[j];
           if (q.dead || q.mode || q.age < 0.25) continue;
-          if (Math.hypot(p.x - q.x, p.y - q.y) < 0.6 * (p.r + q.r)) {
+          const dx = q.x - p.x, dy = q.y - p.y, distance = Math.hypot(dx, dy) || 1;
+          const contact = 0.72 * (p.r + q.r);
+          if (distance < contact) {
+            const nx = dx / distance, ny = dy / distance;
+            const relativeNormal = (q.vx - p.vx) * nx + (q.vy - p.vy) * ny;
+            if (relativeNormal < 0) {
+              const impulse = -(1.18 * relativeNormal) * 0.5;
+              p.vx -= nx * impulse; p.vy -= ny * impulse;
+              q.vx += nx * impulse; q.vy += ny * impulse;
+            }
+            const relativeSpeed = Math.hypot(q.vx - p.vx, q.vy - p.vy);
+            if (relativeSpeed > 175) continue;
             const a1 = p.r * p.r, a2 = q.r * q.r, t = a2 / (a1 + a2);
             p.x += (q.x - p.x) * t; p.y += (q.y - p.y) * t;
             p.vx += (q.vx - p.vx) * t; p.vy += (q.vy - p.vy) * t;
