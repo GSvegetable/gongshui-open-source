@@ -37,7 +37,7 @@
     const page = version === 'legacy' ? 'versions/1.7.3/index.html' : version === 'math2' ? 'math2.html' : 'math.html';
     const url = new URL(page, baseUrl);
     url.searchParams.set('embed', '1');
-    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : version === 'math2' ? '2.0.1' : '3.1.0');
+    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : version === 'math2' ? '2.0.2' : '3.1.0');
     return url;
   };
   const frameUrl = makeFrameUrl(currentVersion);
