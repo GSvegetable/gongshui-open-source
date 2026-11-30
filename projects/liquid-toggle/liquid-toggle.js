@@ -580,7 +580,7 @@ canvas{
       const B = this._s.beads;
       if (B.length >= MAX_BEADS - 4 && (this._mode === 'return' || this._mode === 'pulse')) { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
       if (B.length >= MAX_BEADS) return;
-      B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'gyro' ? Infinity : rnd(HOLD_MIN, HOLD_MAX), mode: 0, rt: 0, separated: false, ph: Math.random() * 6.283, k: 1, dead: false });
+      B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'gyro' ? Infinity : this._mode === 'pulse' ? rnd(2.8, 3.8) : rnd(HOLD_MIN, HOLD_MAX), mode: 0, rt: 0, separated: false, ph: Math.random() * 6.283, k: 1, dead: false });
       this._s.massDetached += r * r;
     }
     _emitTrail(sp) {
@@ -595,11 +595,13 @@ canvas{
       const s = this._s, sf = clamp((Math.abs(vin) - 170) / 520, 0, 1);
       const n = Math.round((this._mode === 'pulse' ? 3 : 7) + sf * (this._mode === 'pulse' ? 3 : 9));
       for (let i = 0; i < n; i++) {
-        const ang = rnd(-1.15, 1.15), t = Math.random();
+        const ang = this._mode === 'pulse' ? rnd(0, Math.PI * 2) : rnd(-1.15, 1.15), t = Math.random();
         const r = this._mode === 'pulse' ? (t < 0.82 ? rnd(1.4, 2.6) : rnd(2.7, 4.0)) : t < 0.68 ? rnd(1.8, 3.4) : t < 0.93 ? rnd(3.6, 5.6) : rnd(5.8, 7.6);
-        const spd = lerp(130, 640, sf) * rnd(0.88, 1.08) * Math.pow(3.6 / r, 0.35);
-        this._addBead(s.x + dir * (28 + rnd(0, 4)), CY + Math.sin(ang) * rnd(6, 22),
-          dir * Math.cos(ang) * spd, Math.sin(ang) * spd, r, 5.2);
+        const spd = (this._mode === 'pulse' ? lerp(650, 1450, sf) : lerp(130, 640, sf)) * rnd(0.92, 1.08) * Math.pow(3.6 / r, 0.35);
+        const dx = this._mode === 'pulse' ? Math.cos(ang) : dir * Math.cos(ang);
+        const dy = Math.sin(ang);
+        this._addBead(s.x + (this._mode === 'pulse' ? dx : dir) * (28 + rnd(0, 4)), CY + (this._mode === 'pulse' ? dy * 12 : dy * rnd(6, 22)),
+          dx * spd, dy * spd, r, 5.2);
       }
       s.bulV += 0.25 * sf;
     }
@@ -615,7 +617,7 @@ canvas{
         b.age += dt;
         if (b.mode === 0) {
           // 停留阶段:带摩擦的滑行,然后静止
-          const damping = this._mode === 'gyro' ? 1.8 : this._mode === 'pulse' ? 1.8 : b.fr;
+          const damping = this._mode === 'gyro' ? 1.8 : this._mode === 'pulse' ? 0.72 : b.fr;
           const f = Math.exp(-dt * damping);
           // Gyro affects only droplets that have fully detached from the capsule.
           const detached = b.separated;
