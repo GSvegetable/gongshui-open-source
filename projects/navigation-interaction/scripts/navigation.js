@@ -57,7 +57,14 @@
     if (!next || typeof next !== 'object') return;
     const previousBehavior = config.clickBehavior;
     const previousGroup = config.groupBehavior;
-    if (['black', 'white', 'color'].includes(next.iconColor)) config.iconColor = next.iconColor;
+    if (['black', 'white', 'color'].includes(next.iconColor)) {
+      config.iconColor = next.iconColor;
+      if (showcase) {
+        showcase.classList.toggle('is-icon-black', config.iconColor === 'black');
+        showcase.classList.toggle('is-icon-white', config.iconColor === 'white');
+        showcase.classList.toggle('is-icon-color', config.iconColor === 'color');
+      }
+    }
     if (typeof next.animations === 'boolean') {
       config.animations = next.animations;
       if (!config.animations) allButtons.forEach(button => button.classList.remove('is-animating'));
