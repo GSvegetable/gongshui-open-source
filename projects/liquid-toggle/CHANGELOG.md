@@ -1,3 +1,10 @@
+## 2.0.0 — 2026-12-01
+- Added a Position Based Fluids particle solver with density constraints, pressure correction, XSPH viscosity and cohesion approximating surface tension.
+- Replaced the spring-only motion model in the primary preview with a particle-driven fluid body; user drag and toggle impulses now move the particle mass through the capsule with inertia and boundary response.
+- Added a GPU metaball conductor renderer that shades the continuous particle surface with studio-card reflections.
+- Preserved the exact 1.7.3 JavaScript engine, standalone page and embed loader under `versions/1.7.3/`.
+- Added live engine switching to the embed API so portfolio details can select the original spring engine or the new particle-fluid engine.
+
 ## 1.7.3
 
 - Hide the mode selector and mode-note text inside embedded previews; standalone preview controls remain visible.
