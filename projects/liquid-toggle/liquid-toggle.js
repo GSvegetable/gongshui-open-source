@@ -92,27 +92,40 @@ float sdTrack(vec2 p, out vec2 g){
 }
 float sdTrackD(vec2 p){ vec2 g; return sdTrack(p, g); }
 
-// 中性摄影棚环境：宽柔光箱、窄条灯与石墨地面，全部作为金属表面反射
+// Rectangular studio cards reflected by an opaque liquid-metal surface.
+float studioCard(vec3 r, vec3 direction, float halfWidth, float halfHeight, float feather){
+  vec3 center = normalize(direction);
+  vec3 right = normalize(cross(vec3(0.0, 0.0, 1.0), center));
+  vec3 up = normalize(cross(center, right));
+  float depth = dot(r, center);
+  float x = abs(dot(r, right) / max(depth, 1e-3));
+  float y = abs(dot(r, up) / max(depth, 1e-3));
+  float face = smoothstep(0.02, 0.22, depth);
+  float sx = 1.0 - smoothstep(halfWidth, halfWidth + feather, x);
+  float sy = 1.0 - smoothstep(halfHeight, halfHeight + feather, y);
+  return face * sx * sy;
+}
+
 vec3 env(vec3 r){
   float z = r.z;
-  vec3 sky = mix(vec3(0.88), vec3(0.48), smoothstep(-0.04, 0.96, z));
-  float gd = clamp(-z, 0.0, 1.0);
-  vec3 gnd = mix(vec3(0.22), vec3(0.115), smoothstep(0.0, 0.88, gd));
-  vec3 c = mix(gnd, sky, smoothstep(-0.18, 0.20, z));
+  vec3 sky = mix(vec3(0.78), vec3(0.39), smoothstep(-0.06, 0.98, z));
+  float ground = clamp(-z, 0.0, 1.0);
+  vec3 graphite = mix(vec3(0.19), vec3(0.085), smoothstep(0.0, 0.92, ground));
+  vec3 c = mix(graphite, sky, smoothstep(-0.16, 0.18, z));
 
-  // Large softbox: broad reflection with a brighter central core.
-  float key = dot(r, normalize(vec3(-0.50, -0.58, 0.64)));
-  c += vec3(0.82) * smoothstep(0.68, 0.94, key);
-  c += vec3(0.30) * smoothstep(0.91, 0.985, key);
+  // Broad rectangular softbox: a recognizable studio reflection, not a circular glow.
+  float key = studioCard(r, vec3(-0.50, -0.58, 0.64), 0.30, 0.48, 0.13);
+  c += vec3(0.88, 0.89, 0.91) * key;
 
-  // Long strip light: gives the liquid metal a readable curved highlight.
-  float strip = dot(r, normalize(vec3(0.78, 0.48, 0.34)));
-  c += vec3(0.42) * smoothstep(0.78, 0.965, strip);
-  c += vec3(0.20) * smoothstep(0.945, 0.992, strip);
+  // Tall strip light gives the curved mercury a long, clean highlight.
+  float strip = studioCard(r, vec3(0.78, 0.48, 0.34), 0.105, 0.58, 0.075);
+  c += vec3(0.66, 0.68, 0.72) * strip;
 
-  // A dim fill card keeps the lower hemisphere reflective, not transparent-looking.
-  float fill = dot(r, normalize(vec3(-0.72, 0.62, 0.22)));
-  c += vec3(0.24) * smoothstep(0.78, 0.97, fill);
+  // A smaller overhead card and a restrained dark reflector add shape and contrast.
+  float topCard = studioCard(r, vec3(-0.78, 0.15, 0.60), 0.12, 0.30, 0.10);
+  c += vec3(0.34, 0.35, 0.38) * topCard;
+  float darkCard = studioCard(r, vec3(0.10, -0.94, 0.30), 0.23, 0.52, 0.12);
+  c *= 1.0 - 0.20 * darkCard;
   return c;
 }
 
@@ -219,12 +232,13 @@ void main(){
       float fr = pow(1.0 - nz, 5.0);
       mc *= 0.985 + 0.015 * fr;
 
-      // Layered broad and tight highlights emulate polished liquid metal at two scales.
+      // Keep only a restrained micro-glint; the visible light shapes come from
+      // the reflected rectangular studio cards above, not a synthetic white hotspot.
       vec3 L = normalize(vec3(-0.50, -0.58, 0.64));
       vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
       float nh = max(dot(n, H), 0.0);
-      mc += vec3(pow(nh, 72.0) * 0.22 + pow(nh, 210.0) * 0.62);
-      mc += uGlow * (pow(nh, 150.0) * uOn * 0.035);
+      mc += vec3(pow(nh, 190.0) * 0.18);
+      mc += uGlow * (pow(nh, 170.0) * uOn * 0.025);
       mc = clamp(mc, 0.0, 1.0);
 
       float aa = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
