@@ -3,7 +3,7 @@
  * 继承原版 1.7.3 的视觉与交互，增加质量/动量/碰撞/阻力/表面张力数值模型
  *
  * 用法:
- *   <script src="/math-toggle.js"></script>
+ *   <script src="/math2-toggle.js"></script>
  *   <liquid-toggle-math2 checked aria-label="夜间模式"></liquid-toggle-math2>
  *
  * 属性:  checked  disabled  glow="#dce2eb"  name  value
