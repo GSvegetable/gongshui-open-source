@@ -114,11 +114,11 @@
       this._button.setAttribute('aria-checked', String(this._checked));
       this._button.setAttribute('aria-label', this.getAttribute('aria-label') || (this._checked ? '关闭压力按钮' : '开启压力按钮'));
       this._button.setAttribute('aria-pressed', String(this._checked));
-      this.toggleAttribute('checked', this._checked);
     }
     _setChecked(value, emit) {
       if (this._checked === value) return;
       this._checked = value;
+      if (this.hasAttribute('checked') !== value) this.toggleAttribute('checked', value);
       this._sync();
       this._impact = 1;
       this._velocity -= .12;
