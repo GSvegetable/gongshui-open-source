@@ -46,6 +46,12 @@ jobs:
           npm ci
           npm run build
 
+      - name: Validate Liquid Mercury Toggle
+        run: |
+          node --check projects/liquid-toggle/liquid-toggle.js
+          node --check projects/liquid-toggle/embed.js
+          node --test projects/liquid-toggle/tests/quality.test.mjs
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
