@@ -122,7 +122,8 @@
       send({ type: 'gongshui:navigation-interaction:reset' });
     },
     setIconColor(color) {
-      const normalized = String(color || '').toLowerCase() === 'white' ? 'white' : 'black';
+      const requested = String(color || '').toLowerCase();
+      const normalized = ['white', 'black', 'color'].includes(requested) ? requested : 'black';
       send({ type: 'gongshui:navigation-interaction:config', config: { iconColor: normalized } });
       return normalized;
     },
