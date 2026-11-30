@@ -26,10 +26,12 @@ const EMBED = typeof location !== 'undefined'
   && new URLSearchParams(location.search).get('embed') === '1';
 
 /** 依据视口计算整套轨道度量。 */
-export function createLayout(vw, vh) {
-  // 手机上 1dp ≈ 1css px；宽屏按平板的比例整体放大（参考视频约 1000dp × 675dp 的画面）。
+export function createLayout(vw, vh, scaleBasisWidth = vw, maxTrackWidth = Infinity) {
+  // 嵌入首页时，vw 是可横向移动的长舞台宽度；尺寸基准必须使用宿主可视宽度，
+  // 否则舞台变宽会错误地把整套轨道同比放大。
+  const embedFitScale = Number.isFinite(maxTrackWidth) ? maxTrackWidth / 420 : 1.7;
   const u = EMBED
-    ? clamp(Math.min(vw / 1000, vh / 675), 0.34, 1.7)
+    ? clamp(Math.min(scaleBasisWidth / 1000, vh / 675, embedFitScale), 0.34, 1.7)
     : vw < 620 ? 1 : clamp(Math.min(vw / 1000, vh / 675), 1, 1.7);
 
   const cardW = DP.CARD_W * u;
