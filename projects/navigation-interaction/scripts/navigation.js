@@ -21,7 +21,10 @@
   const showcase = grid.closest('.nav-showcase');
   const isEmbed = params.get('embed') === '1';
   document.documentElement.dataset.embed = String(isEmbed);
-  if (showcase) showcase.classList.toggle('is-filtered', !!allowed);
+  if (showcase) {
+    showcase.classList.toggle('is-filtered', !!allowed);
+    showcase.classList.toggle('is-single-sample', buttons.length === 1);
+  }
   const parentOrigin = (() => { try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (_) { return ''; } })();
   const config = { iconColor: 'color', animations: true, clickBehavior: 'rebound', reboundDelay: 420, groupBehavior: 'exclusive' };
   const timers = new Map();
