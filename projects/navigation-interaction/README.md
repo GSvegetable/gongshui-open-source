@@ -1,80 +1,64 @@
 # Navigation Interaction System / 导航交互系统
 
-Version: **1.6.1**
+Version: **2.0.0**
 
-24 种马里奥世界观启发的原创像素美术按钮交互样本，包含统一高对比白色图标与更有层次的实体方块质感。可以一次展示完整样本墙，也可以只取其中一个按钮，或选择任意几个样本组合。它不会接管你的网站路由；按钮点击只向你的代码发送选中事件。
+A complete visual redesign of the 24-button navigation interaction collection. The new direction uses restrained instrument-panel surfaces, consistent precision line icons, quiet typography, responsive layouts, and 24 individually tuned micro-interactions.
 
-## 最快开始：只取一个按钮，一行代码
+## Quick start
 
-例如只需要第 8 个样本（索引从 0 开始）：
-
-```html
-<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-sample="7"></script>
-```
-
-需要多个按钮：
+Embed all 24 buttons:
 
 ```html
-<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-samples="0,2,7,14" data-columns="4"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-version="2.0.0"></script>
 ```
 
-需要完整 24 个样本：
+Embed a single sample (zero-based index):
 
 ```html
-<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-sample="7" data-version="2.0.0"></script>
 ```
 
-也可以提前创建容器并控制大小：
+Embed selected samples:
 
 ```html
-<div id="my-buttons" style="width:240px"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-target="my-buttons" data-sample="7"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-samples="0,2,7,14" data-columns="4" data-version="2.0.0"></script>
 ```
 
-## 样本选择
+## Samples
 
-`data-sample` 指定单个样本；`data-samples` 指定逗号分隔的索引。索引范围为 `0–23`。不传筛选属性时显示全部 24 个。
+The 24 stable indices remain unchanged: Home, Direction, Favorite, Compass, List, Verified, Expand, Globe, Window, Note, Calendar, Alert, Medical, Switch, Bookmark, Layout, Location, Layers, Focus, Align, Time, Signal, Image, Terminal.
 
-| 属性 | 默认值 | 作用 |
-|---|---:|---|
-| `data-sample` | 无 | 只显示一个按钮，例如 `7` |
-| `data-samples` | 无 | 只显示指定按钮，例如 `0,7,14` |
-| `data-columns` | 自动 | 网格列数 |
-| `data-gap` | 样式默认 | 按钮间距（像素，0–48） |
-| `data-button-size` | 自适应 | 单个按钮尺寸（像素，24–128） |
-| `data-width` | `100%` | 容器宽度 |
-| `data-height` | 自动 | 容器高度 |
-| `data-ratio` | `1.6439` | 自动高度时的宽高比 |
-| `data-lang` | 页面语言 | `zh`、`en`、`ja` |
+## Embed options
+
+| Attribute | Description |
+|---|---|
+| `data-sample` | Show one sample (0–23) |
+| `data-samples` | Comma-separated sample indices |
+| `data-columns` | Grid columns |
+| `data-gap` | Grid gap in pixels (0–48) |
+| `data-button-size` | Button size in pixels (24–128) |
+| `data-width` / `data-height` | Mount dimensions |
+| `data-version` | Document cache version |
 
 ## API
 
 ```js
-const buttons = document.querySelector('[data-gongshui-embed="navigation-interaction"]').gongshuiEmbed;
-await buttons.ready;
-buttons.select(7); // 使用原始 0–23 索引，不是筛选后的序号
-buttons.onSelect(({ index, label }) => {
-  // 在这里执行自己的路由或业务逻辑
-  console.log(index, label);
+const embed = document.querySelector('[data-gongshui-embed="navigation-interaction"]').gongshuiEmbed;
+await embed.ready;
+embed.select(7);
+embed.onSelect(({ index, label }) => console.log(index, label));
+embed.configure({
+  animations: true,
+  clickBehavior: 'rebound', // none | hold | rebound
+  reboundDelay: 420,
+  groupBehavior: 'exclusive' // independent | exclusive
 });
-buttons.reset();
-buttons.destroy();
+embed.reset();
+embed.destroy();
 ```
 
-每个按钮都是真实的 `button`，支持键盘焦点、`aria-pressed` 状态和点击事件。
+The component keeps its own iframe boundary and does not take over host-page routing. The original 0–23 sample indices and public selection API are preserved.
 
-## 许可
+## License
 
-本目录的原创源代码与交互样式按本目录 `LICENSE`（MIT）授权。
-
-## English quick start
-
-Embed one sample with a single script tag (sample indices are zero-based):
-
-```html
-<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-sample="7"></script>
-```
-
-Embed a subset with `data-samples="0,2,7,14"`, or omit the filter to show all 24 samples. A single-sample embed defaults to a compact 84 × 84 px mount; set `data-width`, `data-height`, or `data-button-size` to customize it. Filtered embeds remove the showcase heading/footer so the buttons work as standalone UI components. Await `api.ready`, use `api.select(index)`, subscribe with `api.onSelect(callback)`, and call `api.reset()` or `api.destroy()` as needed. Configuration supports `iconColor` (`color`, `black`, `white`), `animations`, `clickBehavior` (`none`, `hold`, `rebound`), `reboundDelay`, and `groupBehavior` (`independent`, `exclusive`).
-
-The project-level MIT license covers the original component source, sample markup, and authored styles.
+MIT. See `LICENSE`.
