@@ -27,6 +27,7 @@
   const TAIL_RATE = [30, 21, 15, 11, 8];             // 拖尾各节跟随速度,越小越滞后
   const DT = 1 / 120;                                // 物理步长
   const HOLD_MIN = 1.0, HOLD_MAX = 1.2;              // 残留水珠停留时间(秒),之后自己流回去
+  const VIEWPORT_SPLASH = 'splash-viewport';
   const MAX_BEADS = MAXN - TAIL - 1;
 
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -58,7 +59,7 @@ out vec4 oc;
 
 uniform vec2  uRes;
 uniform vec2  uSize;
-uniform float uPad;
+uniform vec2  uPad;
 uniform float uPx;
 uniform vec2  uTrack;
 uniform float uBz;
@@ -274,10 +275,11 @@ canvas{
   box-shadow:inset 0 6px 14px rgba(0,0,0,.85),0 12px 28px rgba(0,0,0,.55),
     0 0 calc(var(--on,0) * 18px) rgba(220,228,240,calc(var(--on,0) * .16))}
 :host(.is-fallback) .fb{display:block}
+:host([splash-viewport]) canvas{position:fixed;left:0;top:0;width:100vw;height:100vh;z-index:9999}
 `;
 
   class LiquidToggle extends HTMLElement {
-    static get observedAttributes() { return ['checked', 'disabled', 'glow', 'value', 'mode']; }
+    static get observedAttributes() { return ['checked', 'disabled', 'glow', 'value', 'mode', 'splash-viewport']; }
     static get formAssociated() { return true; }
 
     constructor() {
@@ -300,11 +302,13 @@ canvas{
         x: XL, v: 0, on: false, aim: XL,
         drag: false, moved: false, pid: -1, startPx: 0, startX: XL, dragTarget: XL,
         press: 0, pressT: 0, comp: 0, compV: 0, bul: 0, bulV: 0, ag: 0,
-        hit: 0, emit: 0, t: 0, gx: 0, gy: 0, massDetached: 0, beads: [],
+        hit: 0, emit: 0, t: 0, gx: 0, gy: 0, pulse: 0, pulseV: 0, massDetached: 0, beads: [],
         tail: Array.from({ length: TAIL }, () => ({ x: XL, y: CY }))
       };
       this._frame = this._frame.bind(this);
       this._orientation = this._onOrientation.bind(this);
+      this._onViewportResize = () => this._resize();
+      this._view = null;
       this._makeCanvas();
 
       this.addEventListener('pointerdown', e => this._down(e));
@@ -326,6 +330,7 @@ canvas{
       this._readGlow();
       this._initRenderer();
       this._syncState(true);
+      window.addEventListener('resize', this._onViewportResize, { passive: true });
       this._ro = new ResizeObserver(() => this._resize());
       this._ro.observe(this);
       this._ready = true;
@@ -333,6 +338,7 @@ canvas{
     }
     disconnectedCallback() {
       if (this._ro) this._ro.disconnect();
+      window.removeEventListener('resize', this._onViewportResize);
       this.disableGyro();
       cancelAnimationFrame(this._raf);
       this._running = false;
@@ -344,6 +350,7 @@ canvas{
       else if (name === 'glow') { this._readGlow(); this._render(); }
       else if (name === 'value') this._syncFormValue();
       else if (name === 'mode') this.setMode(newV || 'return');
+      else if (name === VIEWPORT_SPLASH) this._resize();
     }
 
     get checked() { return this.hasAttribute('checked'); }
@@ -360,13 +367,13 @@ canvas{
     toggle() { if (!this.disabled) this._commit(!this.checked); }
 
     setMode(mode) {
-      const next = ['return', 'settle', 'gyro'].includes(mode) ? mode : 'return';
+      const next = ['return', 'pulse', 'gyro'].includes(mode) ? mode : 'return';
       if (next === this._mode) return this;
       const previous = this._mode;
       this._mode = next;
       if (previous === 'gyro' && next !== 'gyro') { this._s.gx = 0; this._s.gy = 0; }
       for (const b of this._s.beads) {
-        if (next === 'return') { b.mode = 1; b.rt = 0; }
+        if (next === 'return' || next === 'pulse') { b.mode = 1; b.rt = 0; }
         else { b.mode = 0; b.age = 0; b.hold = Infinity; b.k = 1; }
       }
       this._wake();
@@ -449,6 +456,7 @@ canvas{
     _commit(on) {
       if (on === this.checked) return;
       this.toggleAttribute('checked', on);
+      if (this._mode === 'pulse') { this._s.pulseV += on ? 5.2 : -5.2; this._s.compV += 12; this._wake(); }
       const detail = { checked: on };
       this.dispatchEvent(new CustomEvent('input', { bubbles: true, composed: true, detail }));
       this.dispatchEvent(new CustomEvent('change', { bubbles: true, composed: true, detail }));
@@ -500,8 +508,9 @@ canvas{
       const pr = s.press * 0.06;                                                // 按下时鼓起
       const bl = 1 + s.bul;
       const massScale = Math.sqrt(Math.max(0.72, 1 - s.massDetached / (R0 * R0 * 0.65)));
-      const a = R0 * bl * massScale * (1 + st - sq + pr * 0.8);
-      const b = Math.min(R0 * bl * massScale * (1 + pr * 0.2) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 47);
+      const pulse = this._mode === 'pulse' ? s.pulse : 0;
+      const a = R0 * bl * massScale * (1 + st - sq + pr * 0.8 + pulse * 0.12);
+      const b = Math.min(R0 * bl * massScale * (1 + pr * 0.2 - pulse * 0.055) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 47);
       return { a, b };
     }
 
@@ -540,12 +549,15 @@ canvas{
       s.compV += (520 * (compT - s.comp) - 15 * s.compV) * dt; s.comp += s.compV * dt;
       s.bulV += (260 * -s.bul - 9 * s.bulV) * dt; s.bulV = clamp(s.bulV, -1.2, 1.2);
       s.bul = clamp(s.bul + s.bulV * dt, -0.08, 0.16);
+      s.pulseV += (-s.pulse * 190 - s.pulseV * 20) * dt;
+      s.pulse = clamp(s.pulse + s.pulseV * dt, -0.34, 0.34);
       s.press += (s.pressT - s.press) * (1 - Math.exp(-dt * 18));
-      s.ag += (clamp(Math.abs(s.v) / 500, 0, 1) - s.ag) * (1 - Math.exp(-dt * 8));
+      const agitation = Math.max(clamp(Math.abs(s.v) / 500, 0, 1), this._mode === 'pulse' ? Math.abs(s.pulse) * 2.2 : 0);
+      s.ag += (agitation - s.ag) * (1 - Math.exp(-dt * 8));
 
       // 拖尾:逐节弹性跟随,速度越快拉得越长
       let px = s.x, py = CY;
-      const wig = Math.min(Math.abs(s.v) / 520, 1) * 2.2;
+      const wig = Math.min(Math.abs(s.v) / 520, 1) * 2.2 + (this._mode === 'pulse' ? Math.abs(s.pulse) * 8 : 0);
       for (let i = 0; i < TAIL; i++) {
         const n = s.tail[i], f = 1 - Math.exp(-dt * TAIL_RATE[i]);
         n.x += (px - n.x) * f;
@@ -566,9 +578,9 @@ canvas{
 
     _addBead(x, y, vx, vy, r, fr) {
       const B = this._s.beads;
-      if (B.length >= MAX_BEADS - 4 && this._mode === 'return') { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
+      if (B.length >= MAX_BEADS - 4 && (this._mode === 'return' || this._mode === 'pulse')) { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
       if (B.length >= MAX_BEADS) return;
-      B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'return' ? rnd(HOLD_MIN, HOLD_MAX) : Infinity, mode: 0, rt: 0, separated: false, ph: Math.random() * 6.283, k: 1, dead: false });
+      B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'gyro' ? Infinity : rnd(HOLD_MIN, HOLD_MAX), mode: 0, rt: 0, separated: false, ph: Math.random() * 6.283, k: 1, dead: false });
       this._s.massDetached += r * r;
     }
     _emitTrail(sp) {
@@ -581,28 +593,34 @@ canvas{
     _splash(dir, vin) {
       if (this._rm) return;
       const s = this._s, sf = clamp((Math.abs(vin) - 170) / 520, 0, 1);
-      const n = Math.round(7 + sf * 9);
+      const n = Math.round((this._mode === 'pulse' ? 3 : 7) + sf * (this._mode === 'pulse' ? 3 : 9));
       for (let i = 0; i < n; i++) {
         const ang = rnd(-1.15, 1.15), t = Math.random();
-        const r = t < 0.68 ? rnd(1.8, 3.4) : t < 0.93 ? rnd(3.6, 5.6) : rnd(5.8, 7.6);
+        const r = this._mode === 'pulse' ? (t < 0.82 ? rnd(1.4, 2.6) : rnd(2.7, 4.0)) : t < 0.68 ? rnd(1.8, 3.4) : t < 0.93 ? rnd(3.6, 5.6) : rnd(5.8, 7.6);
         const spd = lerp(130, 640, sf) * rnd(0.88, 1.08) * Math.pow(3.6 / r, 0.35);
         this._addBead(s.x + dir * (28 + rnd(0, 4)), CY + Math.sin(ang) * rnd(6, 22),
           dir * Math.cos(ang) * spd, Math.sin(ang) * spd, r, 5.2);
       }
       s.bulV += 0.25 * sf;
     }
+    _particleBounds() {
+      if (!this.hasAttribute(VIEWPORT_SPLASH) || !this._view) return { left: -PAD, top: -PAD, right: W + PAD, bottom: H + PAD };
+      const v = this._view;
+      return { left: -v.left / v.scale, top: -v.top / v.scale, right: (v.width - v.left) / v.scale, bottom: (v.height - v.top) / v.scale };
+    }
+
     _stepBeads(dt, sh) {
       const s = this._s, B = s.beads, a = sh.a;
       for (const b of B) {
         b.age += dt;
         if (b.mode === 0) {
           // 停留阶段:带摩擦的滑行,然后静止
-          const damping = this._mode === 'gyro' ? 1.8 : this._mode === 'settle' ? 2.0 : b.fr;
+          const damping = this._mode === 'gyro' ? 1.8 : this._mode === 'pulse' ? 1.8 : b.fr;
           const f = Math.exp(-dt * damping);
           // Gyro affects only droplets that have fully detached from the capsule.
           const detached = b.separated;
           const gravityX = this._mode === 'gyro' && detached ? s.gx * 270 : 0;
-          const gravityY = this._mode === 'gyro' ? (detached ? s.gy * 270 : 0) : this._mode === 'settle' ? 0 : 55;
+          const gravityY = this._mode === 'gyro' ? (detached ? s.gy * 270 : 0) : 55;
           b.vx = b.vx * f + gravityX * dt; b.vy = b.vy * f + gravityY * dt;
           b.x += b.vx * dt; b.y += b.vy * dt;
           const bodyDistance = Math.hypot(b.x - s.x, b.y - CY);
@@ -613,10 +631,11 @@ canvas{
             s.bulV += 0.028 * b.r * b.r;
             continue;
           }
-          const xa = -PAD + b.r + 4, xb = W + PAD - b.r - 4, ya = -PAD + b.r + 4, yb = H + PAD - b.r - 4;
+          const bounds = this._particleBounds();
+          const xa = bounds.left + b.r + 4, xb = bounds.right - b.r - 4, ya = bounds.top + b.r + 4, yb = bounds.bottom - b.r - 4;
           if (b.x < xa) { b.x = xa; b.vx = Math.abs(b.vx) > 25 ? Math.abs(b.vx) * 0.18 : 0; } else if (b.x > xb) { b.x = xb; b.vx = Math.abs(b.vx) > 25 ? -Math.abs(b.vx) * 0.18 : 0; }
           if (b.y < ya) { b.y = ya; b.vy = Math.abs(b.vy) > 25 ? Math.abs(b.vy) * 0.18 : 0; } else if (b.y > yb) { b.y = yb; b.vy = Math.abs(b.vy) > 25 ? -Math.abs(b.vy) * 0.18 : 0; }
-          if (this._mode === 'return' && b.age >= b.hold) { b.mode = 1; b.rt = 0; }
+          if ((this._mode === 'return' || this._mode === 'pulse') && b.age >= b.hold) { b.mode = 1; b.rt = 0; }
         } else {
           // 回流阶段:越流越快,进入主体后缩小并被吸收
           b.rt += dt;
@@ -665,7 +684,7 @@ canvas{
       const rest = s.on ? XR : XL;
       return Math.abs(s.v) < 1.5 && Math.abs(s.x - rest) < 0.2 && Math.abs(s.comp) < 0.04 &&
         Math.abs(s.compV) < 0.4 && Math.abs(s.bul) < 0.002 && Math.abs(s.bulV) < 0.03 &&
-        Math.abs(s.press - s.pressT) < 0.01 && s.ag < 0.01 &&
+        Math.abs(s.press - s.pressT) < 0.01 && Math.abs(s.pulse) < 0.002 && Math.abs(s.pulseV) < 0.03 && s.ag < 0.01 &&
         s.tail.every(n => Math.abs(n.x - s.x) < 0.4 && Math.abs(n.y - CY) < 0.4) &&
         s.beads.every(b => b.mode === 0 && Math.hypot(b.vx, b.vy) < 0.35);
     }
@@ -736,7 +755,7 @@ canvas{
       ['uRes', 'uSize', 'uPad', 'uPx', 'uTrack', 'uBz', 'uHead', 'uN', 'uA', 'uR', 'uBox', 'uOn', 'uAg', 'uT', 'uGlow', 'uRest']
         .forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
       gl.uniform2f(U.uSize, W + 2 * PAD, H + 2 * PAD);
-      gl.uniform1f(U.uPad, PAD);
+      gl.uniform2f(U.uPad, PAD, PAD);
       gl.uniform2f(U.uTrack, W, H);
       gl.uniform1f(U.uBz, BZ);
       gl.uniform2f(U.uRest, XL, XR);
@@ -749,9 +768,25 @@ canvas{
       const r = this.getBoundingClientRect();
       if (!r.width) return;
       const dpr = Math.min(window.devicePixelRatio || 1, 2.5) * this._q;
-      const sc = r.width / W * dpr;
-      const cw = Math.max(2, Math.round((W + 2 * PAD) * sc)), ch = Math.max(2, Math.round((H + 2 * PAD) * sc));
-      if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+      if (this.hasAttribute(VIEWPORT_SPLASH)) {
+        const scale = r.width / W, width = window.innerWidth, height = window.innerHeight;
+        const cw = Math.max(2, Math.round(width * dpr)), ch = Math.max(2, Math.round(height * dpr));
+        if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+        this._view = { width, height, left: r.left, top: r.top, scale, dpr };
+        if (this._gl) {
+          this._gl.uniform2f(this._U.uSize, width / scale, height / scale);
+          this._gl.uniform2f(this._U.uPad, r.left / scale, r.top / scale);
+        }
+      } else {
+        const sc = r.width / W * dpr;
+        const cw = Math.max(2, Math.round((W + 2 * PAD) * sc)), ch = Math.max(2, Math.round((H + 2 * PAD) * sc));
+        if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+        this._view = null;
+        if (this._gl) {
+          this._gl.uniform2f(this._U.uSize, W + 2 * PAD, H + 2 * PAD);
+          this._gl.uniform2f(this._U.uPad, PAD, PAD);
+        }
+      }
       this._fb.style.setProperty('--u', (this.offsetWidth / W).toFixed(4));
       this._render();
     }
@@ -790,7 +825,7 @@ canvas{
       const gl = this._gl, U = this._U, cv = this._cv, s = this._s, sh = this._sh, g = this._glow, bx = this._box;
       gl.viewport(0, 0, cv.width, cv.height);
       gl.uniform2f(U.uRes, cv.width, cv.height);
-      gl.uniform1f(U.uPx, (W + 2 * PAD) / cv.width);
+      gl.uniform1f(U.uPx, this._view ? 1 / (this._view.scale * this._view.dpr) : (W + 2 * PAD) / cv.width);
       gl.uniform4f(U.uHead, s.x, CY, sh.a, sh.b);
       gl.uniform1i(U.uN, this._n);
       gl.uniform4fv(U.uA, this._A);
@@ -803,9 +838,12 @@ canvas{
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     _draw2d(on) {
-      const c = this._ctx2d, cv = this._cv, k = cv.width / (W + 2 * PAD), s = this._s, sh = this._sh;
-      c.setTransform(k, 0, 0, k, PAD * k, PAD * k);
-      c.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD);
+      const c = this._ctx2d, cv = this._cv, s = this._s, sh = this._sh;
+      const k = this._view ? this._view.scale * this._view.dpr : cv.width / (W + 2 * PAD);
+      const ox = this._view ? this._view.left / this._view.scale : -PAD;
+      const oy = this._view ? this._view.top / this._view.scale : -PAD;
+      c.setTransform(k, 0, 0, k, this._view ? this._view.left * this._view.dpr : PAD * k, this._view ? this._view.top * this._view.dpr : PAD * k);
+      c.clearRect(this._view ? -ox : -PAD, this._view ? -oy : -PAD, this._view ? this._view.width / this._view.scale : W + 2 * PAD, this._view ? this._view.height / this._view.scale : H + 2 * PAD);
       c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 8 * k; c.shadowOffsetY = 6 * k;
       const blob = (x, y, rx, ry) => {
         const gr = c.createRadialGradient(x - rx * 0.3, y - ry * 0.4, 1, x, y, Math.max(rx, ry));
