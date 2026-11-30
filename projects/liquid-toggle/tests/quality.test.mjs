@@ -50,3 +50,19 @@ test('standalone preview supports the host readiness handshake', () => {
   assert.match(page, /gongshui:embed:ping/);
   assert.match(page, /gongshui:liquid-toggle:ready/);
 });
+
+test('component exposes three physical modes and permission-gated device orientation', () => {
+  assert.match(component, /setMode\(mode\)/);
+  assert.match(component, /enableGyro\(\)/);
+  assert.match(component, /DeviceOrientationEvent\.requestPermission/);
+  assert.match(component, /gravityX/);
+  assert.match(component, /massDetached/);
+  assert.match(component, /p\.r = Math\.sqrt\(a1 \+ a2\)/);
+});
+
+test('standalone preview exposes all three mode controls', () => {
+  assert.match(page, /data-mode="return"/);
+  assert.match(page, /data-mode="settle"/);
+  assert.match(page, /data-mode="gyro"/);
+  assert.match(page, /enableGyro\(\)/);
+});
