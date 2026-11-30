@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.2 — 2026-11-30
+- Fixed an extra closing brace in the standalone page message listener that caused a syntax error in the entire inline controller script. Mode-button click handlers and the iframe ready handshake now execute normally.
+
+
 ## 1.5.1 — 2026-11-30
 - Fixed device-orientation listener binding and cleanup so permission-approved gyro mode can receive sensor events.
 - Made the physical mode attribute observable and exposed the current mode consistently through the component API.
