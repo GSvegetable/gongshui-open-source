@@ -75,6 +75,7 @@ uniform float uAg;
 uniform float uT;
 uniform vec3  uGlow;
 uniform vec2  uRest;
+uniform vec2  uMotion;
 
 float hash(vec2 p){
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -127,8 +128,13 @@ vec3 env(vec3 r){
   // A smaller overhead card and a restrained dark reflector add shape and contrast.
   float topCard = studioCard(r, vec3(-0.78, 0.15, 0.60), 0.12, 0.30, 0.10);
   c += vec3(0.34, 0.35, 0.38) * topCard;
+  // A narrow rim strip and a broad low-energy fill create layered metal reflections.
+  float rim = studioCard(r, vec3(-0.08, 0.88, 0.46), 0.055, 0.72, 0.055);
+  c += vec3(0.48, 0.51, 0.57) * rim;
+  float fill = studioCard(r, vec3(0.34, -0.10, 0.93), 0.56, 0.22, 0.22);
+  c += vec3(0.12, 0.13, 0.15) * fill;
   float darkCard = studioCard(r, vec3(0.10, -0.94, 0.30), 0.23, 0.52, 0.12);
-  c *= 1.0 - 0.20 * darkCard;
+  c *= 1.0 - 0.24 * darkCard;
   return c;
 }
 
@@ -222,26 +228,44 @@ void main(){
       vec2 dir = SG / max(length(SG), 1e-4);
       float m = pow(clamp(1.0 + d / reff, 0.0, 1.0), 1.5);
       vec2 wv = vec2(sin(p.x * 0.44 + uT * 11.0), cos(p.y * 0.39 - uT * 9.0)) * 0.05 * uAg;
-      vec2 nxy = (dir + wv) * m;
+      // Fine, velocity-coupled surface undulation: restrained at rest, alive under impact.
+      float motionAmp = clamp(length(uMotion), 0.0, 1.0);
+      float phase = dot(p - uHead.xy, normalize(uMotion + vec2(0.001, 0.0))) * 0.105 - uT * 5.2;
+      float rippleA = sin(phase + sin(p.y * 0.17 + uT * 2.4)) * (0.010 + 0.018 * motionAmp);
+      float rippleB = sin(p.x * 0.31 - p.y * 0.23 + uT * 3.1) * (0.003 + 0.008 * uAg);
+      vec2 nxy = (dir + wv) * m + vec2(rippleA + rippleB, rippleB - rippleA * 0.62) * m;
       float nl = length(nxy);
       nxy *= min(1.0, 0.997 / max(nl, 1e-4));
       float nz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
       vec3 n = vec3(nxy, nz);
       vec3 R = vec3(2.0 * nz * nxy, 2.0 * nz * nz - 1.0);
+      // A tiny multi-frequency normal breakup keeps reflections from looking airbrushed.
+      float grain = sin(p.x * 1.7 + p.y * 0.83 + uT * 0.7) * sin(p.y * 1.31 - uT * 0.53);
+      R.xy += vec2(grain, -grain) * (0.004 + 0.006 * uAg);
+      R = normalize(R);
 
       // Mercury is an opaque conductor: its contour comes from reflected studio light,
       // not a transparent dielectric rim or a second glass-like shell.
       vec3 mc = env(R) * vec3(0.97);
       float fr = pow(1.0 - nz, 5.0);
-      mc *= 0.995 + 0.005 * fr; // One-third of the previous grazing-angle edge contribution.
+      mc *= 0.91 + 0.09 * fr;
+      // Curved edge catches a cool silver rim; the center keeps deep graphite contrast.
+      vec3 edgeReflection = env(normalize(R + vec3(nxy * 0.32, 0.0)));
+      mc = mix(mc, edgeReflection * vec3(0.92, 0.95, 1.0), smoothstep(0.52, 0.96, 1.0 - nz) * 0.42);
 
       // Keep only a restrained micro-glint; the visible light shapes come from
       // the reflected rectangular studio cards above, not a synthetic white hotspot.
       vec3 L = normalize(vec3(-0.50, -0.58, 0.64));
       vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
       float nh = max(dot(n, H), 0.0);
-      mc += vec3(pow(nh, 190.0) * 0.18);
-      mc += uGlow * (pow(nh, 170.0) * uOn * 0.025);
+      // Two specular lobes: a broad satin reflection and a tight polished glint.
+      mc += vec3(pow(nh, 54.0) * (0.035 + 0.045 * uAg));
+      mc += vec3(pow(nh, 210.0) * 0.22);
+      mc += uGlow * (pow(nh, 170.0) * uOn * 0.018);
+      // Thin, irregular liquid meniscus highlight follows the metaball boundary.
+      float meniscus = exp(-abs(d) / max(1.1 * px, 0.75));
+      float edgeBreak = 0.78 + 0.22 * sin(p.x * 0.42 + p.y * 0.31 + uT * 1.4);
+      mc += vec3(0.20, 0.22, 0.25) * meniscus * edgeBreak * (0.10 + 0.08 * uAg);
       mc = clamp(mc, 0.0, 1.0);
 
       float aa = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
@@ -868,13 +892,14 @@ canvas{
       if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
       gl.useProgram(pr);
       const U = {};
-      ['uRes', 'uSize', 'uPad', 'uPx', 'uTrack', 'uBz', 'uHead', 'uN', 'uA', 'uR', 'uBox', 'uOn', 'uAg', 'uT', 'uGlow', 'uRest']
+      ['uRes', 'uSize', 'uPad', 'uPx', 'uTrack', 'uBz', 'uHead', 'uN', 'uA', 'uR', 'uBox', 'uOn', 'uAg', 'uT', 'uGlow', 'uRest', 'uMotion']
         .forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
       gl.uniform2f(U.uSize, W + 2 * PAD, H + 2 * PAD);
       gl.uniform2f(U.uPad, PAD, PAD);
       gl.uniform2f(U.uTrack, W, H);
       gl.uniform1f(U.uBz, BZ);
       gl.uniform2f(U.uRest, XL, XR);
+      gl.uniform2f(U.uMotion, 0, 0);
       this._gl = gl; this._U = U;
       return true;
     }
@@ -951,6 +976,7 @@ canvas{
       gl.uniform1f(U.uAg, s.ag);
       gl.uniform1f(U.uT, s.t % 1000);
       gl.uniform3f(U.uGlow, g[0], g[1], g[2]);
+      gl.uniform2f(U.uMotion, clamp(s.v / 900, -1, 1), clamp(s.ag, 0, 1));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
     }
     _draw2d(on) {
@@ -963,8 +989,8 @@ canvas{
       c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 8 * k; c.shadowOffsetY = 6 * k;
       const blob = (x, y, rx, ry) => {
         const gr = c.createRadialGradient(x - rx * 0.3, y - ry * 0.4, 1, x, y, Math.max(rx, ry));
-        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#c9d1de');
-        gr.addColorStop(0.8, '#5b6577'); gr.addColorStop(1, '#1b1f29');
+        gr.addColorStop(0, '#f8fbff'); gr.addColorStop(0.18, '#e2e8f0');
+        gr.addColorStop(0.42, '#9ca8b9'); gr.addColorStop(0.72, '#424b5a'); gr.addColorStop(1, '#11151d');
         c.fillStyle = gr; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 6.2832); c.fill();
       };
       for (let i = 0; i < this._n; i++) blob(this._A[i * 4], this._A[i * 4 + 1], this._Rr[i], this._Rr[i]);
