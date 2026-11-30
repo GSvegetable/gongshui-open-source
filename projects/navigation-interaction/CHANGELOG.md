@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0
+- Rebuild the entire showcase around a refined instrument-panel visual language.
+- Replace all 24 icons with a consistent, carefully composed line-icon family.
+- Redesign responsive layout, typography, surfaces, hover/pressed states, and individual micro-interactions.
+- Preserve stable sample indices, iframe embedding, selection events, and the public API.
+
+
 ## 1.6.1
 - Fix white icon rendering by forcing a consistent high-contrast monochrome treatment across every SVG.
 - Brighten the top face and bevel of the recurring second tile in each four-button color cycle.
