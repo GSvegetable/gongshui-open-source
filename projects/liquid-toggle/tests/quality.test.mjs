@@ -75,6 +75,10 @@ test('mode switching, gyro binding, and settled detached droplets have regressio
   assert.match(component, /this\._mode === 'pulse' \? Math\.abs\(s\.pulse\) \* 2\.2 : 0/);
   assert.match(component, /this\._mode === 'pulse' \? 3 : 7/);
   assert.match(component, /lerp\(130, 640, sf\)/);
+  assert.match(component, /this\._mode === 'pulse' \? rnd\(2\.8, 3\.8\)/);
+  assert.match(component, /this\._mode === 'pulse' \? 0\.72/);
+  assert.match(component, /this\._mode === 'pulse' \? rnd\(0, Math\.PI \* 2\)/);
+  assert.match(component, /lerp\(650, 1450, sf\)/);
   assert.match(component, /this\._mode === 'gyro' && detached \? s\.gx \* 270 : 0/);
   assert.match(component, /this\._mode === 'gyro' \? \(detached \? s\.gy \* 270 : 0\)/);
   assert.doesNotMatch(component, /this\._mode === 'gyro' \? lerp\(XL, XR/);
@@ -110,6 +114,8 @@ test('standalone droplets use viewport-wide bounds while embeds remain locally c
   assert.match(component, /_particleBounds\(\)/);
   assert.match(component, /window\.innerWidth/);
   assert.match(page, /splash-viewport/);
+  assert.match(page, /脉冲模式：液滴向屏幕四周飞散/);
+  assert.doesNotMatch(page, /飞溅液滴会在短暂停留后回到主体/);
   assert.match(page, /removeAttribute\('splash-viewport'\)/);
-  assert.match(embed, /1\.7\.0/);
+  assert.match(embed, /1\.7\.1/);
 });
