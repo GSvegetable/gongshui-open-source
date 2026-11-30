@@ -166,10 +166,8 @@
       this._wake();
     }
     _wake() {
-      if (this._raf || this._reduced) {
-        if (this._reduced) this._render(0);
-        return;
-      }
+      if (this._reduced) { this._position = this._pressed ? 1 : 0; this._velocity = 0; this._impact = 0; this._render(0); return; }
+      if (this._raf) return;
       this._lastTime = 0;
       this._raf = requestAnimationFrame(t => this._tick(t));
     }
