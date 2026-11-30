@@ -6,7 +6,7 @@
  *   <script src="/liquid-toggle.js"></script>
  *   <liquid-toggle checked aria-label="夜间模式"></liquid-toggle>
  *
- * 属性:  checked  disabled  glow="#38e8c6"  name  value
+ * 属性:  checked  disabled  glow="#dce2eb"  name  value
  * 事件:  input / change   (e.detail.checked)
  * 方法:  el.toggle()      属性: el.checked / el.disabled
  * 尺寸:  liquid-toggle { --lt-width: 280px }   高度按比例自动
@@ -19,7 +19,7 @@
   if (window.customElements && customElements.get('liquid-toggle')) return;
 
   /* ================= 几何(逻辑单位,整体按宿主宽度等比缩放) ================= */
-  const W = 240, H = 112, BZ = 13, PAD = 66, R0 = 34, CY = H / 2;
+  const W = 240, H = 112, BZ = 13, PAD = 66, R0 = 42, CY = H / 2;
   const XL = BZ + R0 + 5, XR = W - BZ - R0 - 5;      // 水银静止时的圆心位置
   const WALL_L = BZ, WALL_R = W - BZ;                // 凹槽内壁
   const MAXN = 36, TAIL = 5;
@@ -98,7 +98,7 @@ vec3 env(vec3 r){
   vec3 sky = mix(vec3(0.90, 0.94, 1.00), vec3(0.52, 0.57, 0.68), smoothstep(0.0, 0.95, z));
   float gd = clamp(-z, 0.0, 1.0);
   vec3 gnd = mix(vec3(0.10, 0.11, 0.14), vec3(0.012, 0.014, 0.020), smoothstep(0.0, 0.8, gd));
-  gnd += uGlow * uOn * 0.5 * smoothstep(0.2, 1.0, gd);
+  // Keep the reflection environment neutral silver; no state-tinted ground light.
   vec3 c = mix(gnd, sky, smoothstep(-0.10, 0.12, z));
   vec3 kd = normalize(vec3(-0.50, -0.60, 0.62));
   float kk = dot(r, kd);
@@ -125,8 +125,7 @@ void main(){
   // 1) 外部投影 + 开启时的光晕
   float dsh = sdTrackD(p - vec2(2.0, 12.0));
   vec4 col = vec4(0.0, 0.0, 0.0, 0.60 * (1.0 - smoothstep(-10.0, 26.0, dsh)));
-  float halo = uOn * 0.42 * exp(-max(dt, 0.0) / 14.0);
-  col = over(vec4(uGlow * halo, halo), col);
+  // No colored outer halo: the metal is defined by reflected studio highlights.
 
   // 2) 开关本体:金属斜面边框 + 凹槽
   float cov = 1.0 - smoothstep(-0.7 * px, 0.7 * px, dt);
@@ -139,7 +138,7 @@ void main(){
     float bz = sqrt(max(1.0 - dot(bn, bn), 0.03));
     vec3 bR = vec3(2.0 * bz * bn, 2.0 * bz * bz - 1.0);
     vec3 bez = env(bR) * vec3(0.58, 0.61, 0.68) + 0.012;
-    bez += uGlow * uOn * 0.28 * smoothstep(0.62, 1.0, u);
+    bez += vec3(0.035) * uOn * smoothstep(0.62, 1.0, u);
     bez *= 0.965 + 0.07 * hash(fc);
 
     float dw = -dt - uBz;
@@ -151,7 +150,7 @@ void main(){
 
     vec2 hv = (p - uHead.xy) * vec2(0.62, 1.0);
     float glw = uOn * (0.20 + 1.0 * exp(-length(hv) / 58.0));
-    wc += uGlow * glw * 0.25 * (0.45 + 0.55 * (1.0 - 0.7 * ao));
+    wc += vec3(0.13) * glw * (0.45 + 0.55 * (1.0 - 0.7 * ao));
 
     // 凹刻标记:左边圆环(关),右边竖线(开)
     float mr = abs(length(p - vec2(uRest.x, cy)) - 8.5) - 1.3;
@@ -251,7 +250,7 @@ canvas{
     radial-gradient(120% 160% at 30% 10%,#1a2030,#080a0f 70%) padding-box,
     linear-gradient(160deg,#b4bccd,#4a5263 22%,#12151c 50%,#323a4b 78%,#b9c1d2) border-box;
   box-shadow:inset 0 6px 14px rgba(0,0,0,.85),0 12px 28px rgba(0,0,0,.55),
-    0 0 calc(var(--on,0) * 38px) rgba(56,232,198,calc(var(--on,0) * .5))}
+    0 0 calc(var(--on,0) * 18px) rgba(220,228,240,calc(var(--on,0) * .16))}
 :host(.is-fallback) .fb{display:block}
 `;
 
@@ -267,7 +266,7 @@ canvas{
       this._fb = root.querySelector('.fb');
       this._A = new Float32Array(MAXN * 4);
       this._Rr = new Float32Array(MAXN);
-      this._glow = [0.22, 0.91, 0.78];
+      this._glow = [0.86, 0.89, 0.94];
       this._initialChecked = null;
       this._formDisabled = false;
       this._q = 1; this._ft = 0.0167; this._warm = 0; this._acc = 0; this._last = 0;
@@ -422,7 +421,7 @@ canvas{
       const pr = s.press * 0.06;                                                // 按下时鼓起
       const bl = 1 + s.bul;
       const a = R0 * bl * (1 + st - sq + pr * 0.8);
-      const b = Math.min(R0 * bl * (1 + pr * 0.2) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 41);
+      const b = Math.min(R0 * bl * (1 + pr * 0.2) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 47);
       return { a, b };
     }
 
