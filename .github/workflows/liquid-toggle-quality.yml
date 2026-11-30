@@ -26,8 +26,8 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check projects/liquid-toggle/liquid-toggle.js
-          node --check projects/liquid-toggle/sph-toggle.js
           node --check projects/liquid-toggle/math-toggle.js
+          node --check projects/liquid-toggle/versions/1.7.3/liquid-toggle.js
           node --check projects/liquid-toggle/embed.js
       - name: Run source contract tests
         run: node --test projects/liquid-toggle/tests/quality.test.mjs
