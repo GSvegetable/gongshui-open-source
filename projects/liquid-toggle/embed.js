@@ -33,9 +33,9 @@
   slot.style.overflow = 'hidden';
   let currentVersion = script.getAttribute('data-engine') === 'legacy' ? 'legacy' : 'sph';
   const makeFrameUrl = version => {
-    const url = new URL(version === 'legacy' ? 'versions/1.7.3/index.html' : 'sph.html', baseUrl);
+    const url = new URL(version === 'legacy' ? 'versions/1.7.3/index.html' : version === 'math' ? 'math.html' : 'sph.html', baseUrl);
     url.searchParams.set('embed', '1');
-    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : '2.0.1');
+    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : version === 'math' ? '3.0.0' : '2.0.1');
     return url;
   };
   const frameUrl = makeFrameUrl(currentVersion);
@@ -85,7 +85,7 @@
     setDisabled(disabled) { send({ type: 'gongshui:liquid-toggle:disabled', disabled: !!disabled }); },
     setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
     setVersion(version) {
-      const next = version === 'legacy' ? 'legacy' : 'sph';
+      const next = version === 'legacy' ? 'legacy' : version === 'math' ? 'math' : 'sph';
       if (next === currentVersion || destroyed) return;
       currentVersion = next;
       frameReady = false;
