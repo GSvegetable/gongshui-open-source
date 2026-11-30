@@ -255,7 +255,7 @@ canvas{
 `;
 
   class LiquidToggle extends HTMLElement {
-    static get observedAttributes() { return ['checked', 'disabled', 'glow', 'value']; }
+    static get observedAttributes() { return ['checked', 'disabled', 'glow', 'value', 'mode']; }
     static get formAssociated() { return true; }
 
     constructor() {
@@ -282,6 +282,7 @@ canvas{
         tail: Array.from({ length: TAIL }, () => ({ x: XL, y: CY }))
       };
       this._frame = this._frame.bind(this);
+      this._orientation = this._onOrientation.bind(this);
       this._makeCanvas();
 
       this.addEventListener('pointerdown', e => this._down(e));
@@ -310,6 +311,7 @@ canvas{
     }
     disconnectedCallback() {
       if (this._ro) this._ro.disconnect();
+      this.disableGyro();
       cancelAnimationFrame(this._raf);
       this._running = false;
     }
@@ -319,6 +321,7 @@ canvas{
       else if (name === 'disabled') this._syncDisabled();
       else if (name === 'glow') { this._readGlow(); this._render(); }
       else if (name === 'value') this._syncFormValue();
+      else if (name === 'mode') this.setMode(newV || 'return');
     }
 
     get checked() { return this.hasAttribute('checked'); }
@@ -327,6 +330,8 @@ canvas{
     set disabled(v) { this.toggleAttribute('disabled', !!v); }
     get value() { return this.getAttribute('value') || 'on'; }
     set value(v) { this.setAttribute('value', String(v)); }
+    get mode() { return this._mode || 'return'; }
+    set mode(v) { this.setMode(v); }
     formDisabledCallback(disabled) { this._formDisabled = !!disabled; this._syncDisabled(); }
     formResetCallback() { if (this._initialChecked !== null) this.checked = this._initialChecked; }
     formStateRestoreCallback(state) { this.checked = state === 'checked'; }
@@ -335,7 +340,9 @@ canvas{
     setMode(mode) {
       const next = ['return', 'settle', 'gyro'].includes(mode) ? mode : 'return';
       if (next === this._mode) return this;
+      const previous = this._mode;
       this._mode = next;
+      if (previous === 'gyro' && next !== 'gyro') { this._s.gx = 0; this._s.gy = 0; }
       for (const b of this._s.beads) {
         if (next === 'return') { b.mode = 1; b.rt = 0; }
         else { b.mode = 0; b.age = 0; b.hold = Infinity; b.k = 1; }
@@ -574,9 +581,10 @@ canvas{
         b.age += dt;
         if (b.mode === 0) {
           // 停留阶段:带摩擦的滑行,然后静止
-          const f = Math.exp(-dt * (this._mode === 'gyro' ? 2.8 : b.fr));
+          const damping = this._mode === 'gyro' ? 1.8 : this._mode === 'settle' ? 1.8 : b.fr;
+          const f = Math.exp(-dt * damping);
           const gravityX = this._mode === 'gyro' ? s.gx * 270 : 0;
-          const gravityY = this._mode === 'gyro' ? s.gy * 270 : 55;
+          const gravityY = this._mode === 'gyro' ? s.gy * 270 : this._mode === 'settle' ? 165 : 55;
           b.vx = b.vx * f + gravityX * dt; b.vy = b.vy * f + gravityY * dt;
           b.x += b.vx * dt; b.y += b.vy * dt;
           const bodyDistance = Math.hypot(b.x - s.x, b.y - CY);
@@ -639,7 +647,7 @@ canvas{
       const rest = s.on ? XR : XL;
       return Math.abs(s.v) < 1.5 && Math.abs(s.x - rest) < 0.2 && Math.abs(s.comp) < 0.04 &&
         Math.abs(s.compV) < 0.4 && Math.abs(s.bul) < 0.002 && Math.abs(s.bulV) < 0.03 &&
-        Math.abs(s.press - s.pressT) < 0.01 && s.ag < 0.01 && !s.beads.length &&
+        Math.abs(s.press - s.pressT) < 0.01 && s.ag < 0.01 &&
         s.tail.every(n => Math.abs(n.x - s.x) < 0.4 && Math.abs(n.y - CY) < 0.4) &&
         s.beads.every(b => b.mode === 0 && Math.hypot(b.vx, b.vy) < 0.35);
     }
