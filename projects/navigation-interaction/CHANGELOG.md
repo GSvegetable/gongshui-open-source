@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0
+- Redesign all 24 symbols as distinct, detailed white pixel-art pictograms.
+- Replace ambiguous geometric placeholders with recognizable navigation and utility imagery.
+- Set white glyphs as the default while preserving configurable color modes and all existing sample indices and interactions.
+
+
 ## 1.5.0
 - Redraw all 24 symbols as individually composed, colorful pixel-art icons.
 - Refine the button blocks with layered highlights, bevels, darker side faces, and tactile pressed depth.
