@@ -142,7 +142,7 @@ test('embed API switches between the preserved 1.7.3 engine and SPH 2.0.0', () =
   assert.match(embed, /setVersion\(version\)/);
   assert.match(embed, /versions\/1\.7\.3\/index\.html/);
   assert.match(embed, /sph\.html/);
-  assert.match(sphPage, /sph-toggle\.js\?v=2\.0\.0/);
+  assert.match(sphPage, /sph-toggle\.js\?v=2\.0\.1/);
   assert.match(sphPage, /gongshui:embed:ping/);
   assert.match(sphPage, /gongshui:liquid-toggle:ready/);
 });
