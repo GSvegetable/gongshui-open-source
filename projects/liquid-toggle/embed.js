@@ -33,7 +33,7 @@
   slot.style.overflow = 'hidden';
   const frameUrl = new URL('index.html', baseUrl);
   frameUrl.searchParams.set('embed', '1');
-  frameUrl.searchParams.set('v', script.getAttribute('data-version') || '1.6.2');
+  frameUrl.searchParams.set('v', script.getAttribute('data-version') || '1.7.0');
   const lang = script.getAttribute('data-lang') || document.documentElement.lang;
   if (lang) frameUrl.searchParams.set('lang', lang);
   const frame = document.createElement('iframe');
@@ -74,7 +74,7 @@
     setChecked(checked) { send({ type: 'gongshui:liquid-toggle:set', checked: !!checked }); },
     setGlow(color) { send({ type: 'gongshui:liquid-toggle:glow', color: String(color || '') }); },
     setDisabled(disabled) { send({ type: 'gongshui:liquid-toggle:disabled', disabled: !!disabled }); },
-    setMode(mode) { if (['return', 'settle', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
+    setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
     toggle() { send({ type: 'gongshui:liquid-toggle:toggle' }); },
     onChange(listener) {
       if (typeof listener !== 'function') return () => {};
