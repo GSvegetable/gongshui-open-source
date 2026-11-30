@@ -19,6 +19,9 @@
   }
   main{display:grid;justify-items:center;gap:64px;padding:24px;text-align:center}
   liquid-toggle{--lt-width:min(320px,72vw)}
+  body.embed main{gap:0;padding:12px}
+  body.embed .state{display:none}
+  body.embed liquid-toggle{--lt-width:min(280px,86vw)}
   .state{display:grid;gap:10px;justify-items:center}
   .state b{font-weight:500;font-size:12px;letter-spacing:.42em;padding-left:.42em;color:#6f7787;
     transition:color .6s,text-shadow .6s}
@@ -34,6 +37,7 @@
 
 <script src="./liquid-toggle.js?v=1.0.0"></script>
 <script>
+  if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
   const t = document.getElementById('t'), s = document.getElementById('s');
   const paint = () => { s.textContent = t.checked ? 'ON' : 'OFF'; s.classList.toggle('on', t.checked); };
   t.addEventListener('change', event => {
