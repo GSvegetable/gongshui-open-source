@@ -79,10 +79,10 @@ test('mode switching, gyro binding, and settled detached droplets have regressio
 });
 
 test('standalone controller script parses and registers all three mode buttons', () => {
-  const controller = page.match(/<script>\\s*([\\s\\S]*?)<\\/script>/);
+  const controller = page.match(/<script>\s*([\s\S]*?)<\/script>/);
   assert.ok(controller, 'inline controller script exists');
-  assert.match(controller[1], /querySelectorAll\\('\[data-mode\\]'\\)\\.forEach/);
-  assert.match(controller[1], /enableGyro\\(\\)/);
-  assert.match(controller[1], /setMode\\(mode\\)/);
-  assert.doesNotMatch(controller[1], /\\n    }\\n    }\\n  }\\);/);
+  assert.match(controller[1], /querySelectorAll\('\[data-mode\]'\)\.forEach/);
+  assert.match(controller[1], /enableGyro\(\)/);
+  assert.match(controller[1], /setMode\(mode\)/);
+  assert.doesNotMatch(controller[1], /\n    }\n    }\n  }\);/);
 });
