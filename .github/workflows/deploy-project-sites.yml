@@ -9,6 +9,7 @@ on:
       - "projects/contributors-globe/**"
       - "projects/bookmark-hall/**"
       - "projects/navigation-interaction/**"
+      - "projects/pressure-button/**"
       - "projects/3-sy/**"
       - "projects/liquid-toggle/**"
       - ".github/workflows/deploy-project-sites.yml"
@@ -46,6 +47,11 @@ jobs:
           npm ci
           npm run build
 
+      - name: Validate PRESSURE Button
+        run: |
+          node --check projects/pressure-button/pressure-button.js
+          node --check projects/pressure-button/embed.js
+
       - name: Validate Liquid Mercury Toggle
         run: |
           node --check projects/liquid-toggle/liquid-toggle.js
@@ -60,12 +66,13 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/navigation-interaction _site/3-sy _site/liquid-toggle
+          mkdir -p _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/navigation-interaction _site/pressure-button _site/3-sy _site/liquid-toggle
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
           cp -a projects/contributors-globe/. _site/contributors-globe/
           cp -a projects/bookmark-hall/. _site/bookmark-hall/
           cp -a projects/navigation-interaction/. _site/navigation-interaction/
+          cp -a projects/pressure-button/. _site/pressure-button/
           cp -a projects/3-sy/dist/. _site/3-sy/
           cp -a projects/liquid-toggle/. _site/liquid-toggle/
           touch _site/.nojekyll
@@ -75,6 +82,9 @@ jobs:
           test -s _site/contributors-globe/index.html
           test -s _site/bookmark-hall/index.html
           test -s _site/navigation-interaction/index.html
+          test -s _site/pressure-button/index.html
+          test -s _site/pressure-button/pressure-button.js
+          test -s _site/pressure-button/embed.js
           test -s _site/contributors-globe/data/contributors.json
           test -s _site/contributors-globe/data/ne_110m_admin_0_countries.geojson
           test -s _site/contributors-globe/assets/earth/earth-blue-marble.jpg
