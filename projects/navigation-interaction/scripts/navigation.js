@@ -13,7 +13,8 @@
     button.hidden = !visible;
     return visible;
   });
-  const columns = Math.max(1, Math.min(buttons.length || 1, Number(params.get('columns')) || Math.min(6, buttons.length || 1)));
+  const responsiveColumns = window.matchMedia('(max-width: 520px)').matches ? 4 : 6;
+  const columns = Math.max(1, Math.min(buttons.length || 1, Number(params.get('columns')) || Math.min(responsiveColumns, buttons.length || 1)));
   grid.style.gridTemplateColumns = 'repeat(' + columns + ', minmax(0, 1fr))';
   if (params.has('gap')) grid.style.gap = Math.max(0, Math.min(48, Number(params.get('gap')) || 0)) + 'px';
   const buttonSize = Number(params.get('button-size'));
