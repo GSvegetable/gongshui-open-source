@@ -41,10 +41,10 @@ The mathematical engine uses a two-dimensional weakly-compressible SPH model. Wi
 - rho_i = sum_j m_j W(x_i - x_j, h)
 - p_i = (c0^2 rho0 / gamma) [(rho_i / rho0)^gamma - 1] (Tait equation of state; tensile pressure is clamped at zero for stability)
 - a_pressure = -sum_j m_j (p_i/rho_i^2 + p_j/rho_j^2) grad(W_ij)
-- a_viscosity = mu sum_j m_j (v_j-v_i)/rho_j laplacian(W_ij)
+- a_viscosity = mu sum_j m_j (v_j-v_i) × 0.5(1/rho_i + 1/rho_j) × laplacian(W_ij)
 - F_air = -0.5 rho_air Cd A |v| v
 
-Gravity and a continuum-surface-force approximation derived from color-field normals and curvature are also included. The solver uses a 1/240-second fixed step. It is a physically grounded 2D real-time approximation, not a validated 3D mercury CFD solver; its material constants are tuned for the small browser scene rather than measured laboratory mercury properties.
+Gravity, an actuator acceleration that moves the liquid between switch states, and a continuum-surface-force term derived from color-field normals and curvature are also included. The solver uses a 1/240-second fixed step. It is a physically grounded 2D real-time approximation, not a validated 3D mercury CFD solver; its material constants are tuned for the small browser scene rather than measured laboratory mercury properties.
 
 ## Embed in another page
 
