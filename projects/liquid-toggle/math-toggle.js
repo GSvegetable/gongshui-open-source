@@ -2,7 +2,7 @@
  * Density: rho_i=sum_j m_j W_ij
  * Tait EOS: p_i=(c0^2 rho0/gamma)[(rho_i/rho0)^gamma-1]
  * Pressure: aP_i=-sum_j m_j(p_i/rho_i^2+p_j/rho_j^2) grad W_ij
- * Viscosity: aV_i=mu sum_j m_j(v_j-v_i)/rho_j laplacian(W_ij)
+ * Viscosity: aV_i=mu sum_j m_j(v_j-v_i) [1/2(1/rho_i+1/rho_j)] laplacian(W_ij)
  * Surface tension: continuum-surface-force approximation from color-field normals.
  * Also gravity, quadratic air drag and restitution/friction at capsule walls.
  * A real-time 2D approximation; not a 3D or laboratory-grade CFD solver.
