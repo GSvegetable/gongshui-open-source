@@ -2,7 +2,7 @@
   'use strict';
   const grid = document.querySelector('.nav-showcase-grid');
   if (!grid) return;
-  const allButtons = [...grid.querySelectorAll('.nav-showcase-button')];
+  const allButtons = [...grid.querySelectorAll('.nav-button')];
   const params = new URLSearchParams(window.location.search);
   const rawSamples = params.get('samples');
   const requested = rawSamples ? rawSamples.split(',') : (params.has('sample') ? [params.get('sample')] : null);
@@ -19,12 +19,11 @@
   const buttonSize = Number(params.get('button-size'));
   if (Number.isFinite(buttonSize) && buttonSize > 0) grid.style.setProperty('--nav-button-size', Math.max(24, Math.min(128, buttonSize)) + 'px');
   const showcase = grid.closest('.nav-showcase');
-  if (showcase) {
-    showcase.classList.toggle('is-filtered', !!allowed);
-    showcase.classList.toggle('is-single-sample', buttons.length === 1);
-  }
+  const isEmbed = params.get('embed') === '1';
+  document.documentElement.dataset.embed = String(isEmbed);
+  if (showcase) showcase.classList.toggle('is-filtered', !!allowed);
   const parentOrigin = (() => { try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (_) { return ''; } })();
-  const config = { iconColor: 'white', animations: true, clickBehavior: 'rebound', reboundDelay: 360, groupBehavior: 'exclusive' };
+  const config = { iconColor: 'color', animations: true, clickBehavior: 'rebound', reboundDelay: 420, groupBehavior: 'exclusive' };
   const timers = new Map();
   let selectedIndex = -1;
   const sendSelection = index => {
@@ -43,21 +42,22 @@
     button.classList.remove('is-animating');
     void button.offsetWidth;
     button.classList.add('is-animating');
+    window.setTimeout(() => button.classList.remove('is-animating'), 680);
   };
   const clearOthers = except => allButtons.forEach((button, i) => {
     if (i !== except) { clearTimer(i); setPressed(button, false); }
   });
+  const resetSelection = () => {
+    timers.forEach(timer => clearTimeout(timer));
+    timers.clear();
+    selectedIndex = -1;
+    allButtons.forEach(button => setPressed(button, false));
+  };
   const applyConfig = next => {
     if (!next || typeof next !== 'object') return;
     const previousBehavior = config.clickBehavior;
     const previousGroup = config.groupBehavior;
-    if (['black', 'white', 'color'].includes(next.iconColor)) {
-      config.iconColor = next.iconColor;
-      if (showcase) {
-        showcase.classList.toggle('is-icon-white', config.iconColor === 'white');
-        showcase.classList.toggle('is-icon-black', config.iconColor === 'black');
-      }
-    }
+    if (['black', 'white', 'color'].includes(next.iconColor)) config.iconColor = next.iconColor;
     if (typeof next.animations === 'boolean') {
       config.animations = next.animations;
       if (!config.animations) allButtons.forEach(button => button.classList.remove('is-animating'));
@@ -65,24 +65,12 @@
     if (['none','hold','rebound'].includes(next.clickBehavior)) config.clickBehavior = next.clickBehavior;
     if (Number.isFinite(Number(next.reboundDelay))) config.reboundDelay = Math.max(0, Math.min(5000, Number(next.reboundDelay)));
     if (['independent','exclusive'].includes(next.groupBehavior)) config.groupBehavior = next.groupBehavior;
-
-    // Changing interaction modes resets transient state so no button can keep
-    // a pressed appearance that belongs to the previous mode.
     if (config.clickBehavior !== previousBehavior) resetSelection();
-
-    // Switching from independent to exclusive collapses any existing multi-
-    // selection to the most recently selected visible button.
     if (config.groupBehavior === 'exclusive' && previousGroup !== 'exclusive') {
       const active = allButtons.findIndex((button, index) => buttons.includes(button) && button.classList.contains('active') && index === selectedIndex);
       const keep = active >= 0 ? active : allButtons.findIndex(button => buttons.includes(button) && button.classList.contains('active'));
       if (keep >= 0) clearOthers(keep);
     }
-  };
-  const resetSelection = () => {
-    timers.forEach(timer => clearTimeout(timer));
-    timers.clear();
-    selectedIndex = -1;
-    allButtons.forEach(button => setPressed(button, false));
   };
   const applySelection = (index, notifyParent) => {
     const nextIndex = Number(index);
@@ -97,18 +85,14 @@
     if (config.clickBehavior === 'hold') {
       const wasPressed = button.classList.contains('active');
       setPressed(button, !wasPressed);
-      selectedIndex = wasPressed
-        ? allButtons.findIndex(item => item.classList.contains('active'))
-        : nextIndex;
+      selectedIndex = wasPressed ? allButtons.findIndex(item => item.classList.contains('active')) : nextIndex;
     } else {
       setPressed(button, true);
       clearTimer(nextIndex);
-      const timer = setTimeout(() => {
+      const timer = window.setTimeout(() => {
         setPressed(button, false);
         timers.delete(nextIndex);
-        if (selectedIndex === nextIndex) {
-          selectedIndex = allButtons.findIndex(item => item.classList.contains('active'));
-        }
+        if (selectedIndex === nextIndex) selectedIndex = allButtons.findIndex(item => item.classList.contains('active'));
       }, config.reboundDelay);
       timers.set(nextIndex, timer);
       selectedIndex = nextIndex;
@@ -117,9 +101,8 @@
     return true;
   };
   allButtons.forEach(button => button.setAttribute('aria-pressed', 'false'));
-  applyConfig(config);
   grid.addEventListener('click', event => {
-    const button = event.target.closest('.nav-showcase-button');
+    const button = event.target.closest('.nav-button');
     if (button && grid.contains(button)) applySelection(button.dataset.navSample, true);
   });
   window.addEventListener('message', event => {
@@ -133,7 +116,7 @@
   });
   window.NavigationInteraction = {
     select: index => applySelection(index, true),
-    setIconColor: color => applyConfig({ iconColor: ['white', 'black', 'color'].includes(String(color).toLowerCase()) ? String(color).toLowerCase() : 'black' }),
+    setIconColor: color => { applyConfig({ iconColor: ['white','black','color'].includes(String(color).toLowerCase()) ? String(color).toLowerCase() : 'color' }); return config.iconColor; },
     configure: applyConfig,
     reset: resetSelection,
     get selectedIndex() { return selectedIndex; },
@@ -141,4 +124,5 @@
     get visibleCount() { return buttons.length; },
     get config() { return { ...config }; }
   };
+  applyConfig(config);
 })();
