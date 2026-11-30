@@ -46,7 +46,7 @@ test('embed loader validates both iframe source and origin', () => {
 });
 
 test('standalone preview supports the host readiness handshake', () => {
-  assert.match(page, /event\.source !== window\.parent/);
+  assert.match(page, /event\.source\s*!==\s*window\.parent/);
   assert.match(page, /gongshui:embed:ping/);
   assert.match(page, /gongshui:liquid-toggle:ready/);
 });
