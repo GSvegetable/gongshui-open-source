@@ -153,3 +153,11 @@ test('legacy implementation is preserved independently from the new engine', () 
   assert.match(page, /data-mode="gyro"/);
   assert.match(component, /customElements\.define\('liquid-toggle'/);
 });
+
+
+test('particle fluid uses damped centroid control and bounded post-solve velocity', () => {
+  assert.match(sphComponent, /const ax=clamp\(\(this\.target-cx\)\*8-vx\*6/);
+  assert.match(sphComponent, /speed>250/);
+  assert.match(sphComponent, /XSPH viscosity is applied after reconstructing velocity/);
+  assert.doesNotMatch(sphComponent, /\(c\.x-this\.pos\[k\]\)\*1\.7/);
+});
