@@ -1,6 +1,6 @@
 # Navigation Interaction System / 导航交互系统
 
-Version: **2.0.0**
+Version: **2.0.1**
 
 A complete visual redesign of the 24-button navigation interaction collection. The new direction uses restrained instrument-panel surfaces, consistent precision line icons, quiet typography, responsive layouts, and 24 individually tuned micro-interactions.
 
