@@ -33,7 +33,7 @@
   slot.style.overflow = 'hidden';
   const frameUrl = new URL('index.html', baseUrl);
   frameUrl.searchParams.set('embed', '1');
-  frameUrl.searchParams.set('v', script.getAttribute('data-version') || '1.4.0');
+  frameUrl.searchParams.set('v', script.getAttribute('data-version') || '1.5.0');
   const lang = script.getAttribute('data-lang') || document.documentElement.lang;
   if (lang) frameUrl.searchParams.set('lang', lang);
   const frame = document.createElement('iframe');
