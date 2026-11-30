@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0 — 2026-11-30
+- Reworked the mercury material as an opaque reflective conductor rather than a glass-like liquid shell.
+- Removed the artificial bright Fresnel rim and center-to-edge shading that made the surface read as a thick transparent ring.
+- Rebuilt the studio reflection environment with broad softboxes, a long strip light and restrained graphite fill for more convincing curved-metal reflections.
+- Added layered broad/tight specular highlights while preserving the metaball geometry, fluid motion, collision behavior and all three physical modes.
+
+
 ## 1.5.3 — 2026-11-30
 - Changed settle mode to planar motion: droplets keep their impact direction and strength-dependent travel distance, then stop and remain outside without downward gravity.
 - Restricted gyro input to detached droplets outside the capsule; the capsule's main mercury body and switch state no longer follow device tilt.
