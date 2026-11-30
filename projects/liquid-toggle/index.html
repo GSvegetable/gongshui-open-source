@@ -1,103 +1,12 @@
-<!DOCTYPE html>
-<html lang="zh-CN">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="color-scheme" content="dark"><meta name="theme-color" content="#090909"><meta name="description" content="A zero-dependency liquid mercury toggle, rendered with WebGL2 metaballs and a 2D fallback.">
-<title>水银开关</title>
-<style>
-  *{box-sizing:border-box}
-  html,body{height:100%;margin:0}
-  body{
-    display:grid;place-items:center;overflow:hidden;
-    background:
-      radial-gradient(80% 70% at 50% 42%,rgba(255,255,255,.035),transparent 72%),
-      #090909;
-    color:#8a92a3;
-    font:13px/1.6 system-ui,-apple-system,"PingFang SC","Noto Sans SC","Microsoft YaHei",sans-serif;
-    -webkit-font-smoothing:antialiased;
-  }
-  main{display:grid;justify-items:center;gap:36px;padding:24px;text-align:center}
-  liquid-toggle{--lt-width:min(340px,76vw)}
-  body.embed main{gap:12px;padding:8px}
-  body.embed .state,body.embed .modes,body.embed .mode-note{display:none}
-  .modes{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
-  .modes button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;outline:none;appearance:none;border:1px solid rgba(180,190,210,.16);background:rgba(255,255,255,.035);color:#8992a3;border-radius:999px;padding:7px 12px;font:inherit;font-size:11px;line-height:1.2;letter-spacing:.04em;cursor:pointer;transition:.2s}
-  .modes button[aria-pressed="true"]{color:#edf1f7;border-color:rgba(210,220,238,.42);background:rgba(210,220,238,.10)}
-  .modes button:focus-visible{outline:2px solid #aebbd0;outline-offset:3px}
-  .mode-note{font-size:11px;color:#596273;min-height:16px}
-  body.embed liquid-toggle{--lt-width:min(300px,90vw)}
-  .state{display:grid;gap:10px;justify-items:center}
-  .state b{font-weight:500;font-size:12px;letter-spacing:.42em;padding-left:.42em;color:#6f7787;
-    transition:color .6s,text-shadow .6s}
-  .state b.on{color:#e4e8ee;text-shadow:0 0 12px rgba(220,228,240,.18)}
-  .state small{font-size:12px;color:#4d5463;letter-spacing:.08em}
-</style>
-</head>
-<body>
-<main>
-  <liquid-toggle id="t" aria-label="示例开关" splash-viewport></liquid-toggle>
-  <div class="state"><b id="s">OFF</b><small>点击 或 左右拖动</small></div>
-  <nav class="modes" aria-label="水银物理模式">
-    <button type="button" data-mode="return" aria-pressed="true">回流</button>
-    <button type="button" data-mode="pulse" aria-pressed="false">脉冲</button>
-    <button type="button" data-mode="gyro" aria-pressed="false">陀螺仪</button>
-  </nav>
-  <div class="mode-note" id="mode-note" role="status" aria-live="polite">脉冲模式：液滴向屏幕四周飞散，随后回流</div>
-</main>
-
-<script src="./liquid-toggle.js?v=1.7.2"></script>
-<script>
-  if (new URLSearchParams(location.search).get('embed') === '1') {
-    document.body.classList.add('embed');
-    document.getElementById('t').removeAttribute('splash-viewport');
-  }
-  const t = document.getElementById('t'), s = document.getElementById('s');
-  const modeNote = document.getElementById('mode-note');
-  const modeCopy = { return: '飞溅液滴短暂停留后自动回流', pulse: '每次切换都会注入惯性冲击，水银向屏幕四周飞散并在边缘回弹后回流', gyro: '倾斜设备只会改变胶囊外独立液滴的运动；开关主体不受影响' };
-  document.querySelectorAll('[data-mode]').forEach(button => button.addEventListener('click', async () => {
-    const mode = button.dataset.mode;
-    if (mode === 'gyro') {
-      const ok = await t.enableGyro();
-      modeNote.textContent = ok ? modeCopy.gyro : '无法读取设备姿态：请使用支持陀螺仪的设备并允许传感器权限';
-      if (!ok) return;
-    } else { t.disableGyro(); t.setMode(mode); modeNote.textContent = modeCopy[mode]; }
-    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', String(b === button)));
-  }));
-  const paint = () => { s.textContent = t.checked ? 'ON' : 'OFF'; s.classList.toggle('on', t.checked); };
-  t.addEventListener('change', event => {
-    paint();
-    if (window.parent !== window) {
-      window.parent.postMessage({ type: 'gongshui:liquid-toggle:change', checked: event.detail.checked }, '*');
-    }
-  });
-  window.addEventListener('message', event => {
-    if (event.source !== window.parent || !event.data) return;
-    const message = event.data;
-    if (message.type === 'gongshui:embed:ping') {
-      window.parent.postMessage({ type: 'gongshui:liquid-toggle:ready' }, '*');
-    } else if (message.type === 'gongshui:liquid-toggle:set') {
-      t.checked = !!message.checked;
-      paint();
-    } else if (message.type === 'gongshui:liquid-toggle:glow' && typeof message.color === 'string') {
-      t.setAttribute('glow', message.color);
-    } else if (message.type === 'gongshui:liquid-toggle:disabled') {
-      t.disabled = !!message.disabled;
-    } else if (message.type === 'gongshui:liquid-toggle:toggle') {
-      t.toggle();
-    } else if (message.type === 'gongshui:liquid-toggle:mode' && ['return','pulse','gyro'].includes(message.mode)) {
-      if (message.mode === 'gyro') t.enableGyro(); else { t.disableGyro(); t.setMode(message.mode); }
-    }
-  });
-  window.gongshuiLiquidToggle = {
-    enableGyro: () => t.enableGyro(),
-    disableGyro: () => t.disableGyro(),
-    setMode: mode => { if (['return','pulse'].includes(mode)) { t.disableGyro(); t.setMode(mode); } }
-  };
-  paint();
-  if (window.parent !== window) {
-    window.parent.postMessage({ type: 'gongshui:liquid-toggle:ready' }, '*');
-  }
-</script>
-</body>
-</html>
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#090a0d"><meta name="description" content="Liquid Mercury Toggle 2.0 — real-time position-based particle fluid simulation."><title>水银液态开关 · SPH 2.0</title>
+<style>*{box-sizing:border-box}html,body{height:100%;margin:0}body{display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 50% 42%,#1a1d23 0,#0b0d11 54%,#07080b 100%);color:#aeb6c4;font:12px/1.5 system-ui,-apple-system,"PingFang SC","Noto Sans SC",sans-serif}main{display:grid;justify-items:center;gap:18px;padding:16px;width:100%}mercury-sph-toggle{width:min(340px,86vw)}.status{font:500 10px/1 ui-monospace,monospace;letter-spacing:.28em;color:#737e8e}.status.on{color:#e1e6ee}.hint{font-size:10px;letter-spacing:.08em;color:#626c7b}body.embed main{gap:0;padding:0}body.embed .status,body.embed .hint{display:none}</style></head>
+<body><main><mercury-sph-toggle id="switch"></mercury-sph-toggle><div class="status" id="status">OFF</div><div class="hint">点击切换 · 左右拖动 · 粒子流体实时求解</div></main>
+<script src="./sph-toggle.js?v=2.0.0"></script><script>
+if(new URLSearchParams(location.search).get('embed')==='1')document.body.classList.add('embed');
+const el=document.getElementById('switch'),status=document.getElementById('status');
+const paint=()=>{status.textContent=el.checked?'ON':'OFF';status.classList.toggle('on',el.checked)};
+el.addEventListener('change',e=>{paint();if(parent!==window)parent.postMessage({type:'gongshui:liquid-toggle:change',checked:e.detail.checked},location.origin)});
+window.addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data)return;const m=e.data;if(m.type==='gongshui:embed:ping')parent.postMessage({type:'gongshui:liquid-toggle:ready'},location.origin);if(m.type==='gongshui:liquid-toggle:set'){el.checked=!!m.checked;el.setAttribute('aria-checked',String(el.checked));paint()}if(m.type==='gongshui:liquid-toggle:toggle'){el.commit(!el.checked);paint()}});
+paint();if(parent!==window)parent.postMessage({type:'gongshui:liquid-toggle:ready'},location.origin);
+</script></body></html>
