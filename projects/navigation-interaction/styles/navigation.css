@@ -148,3 +148,28 @@
 .nav-showcase.is-icon-white .nav-showcase-button svg g {
   shape-rendering:crispEdges;
 }
+
+
+/* 1.6.1 — force a high-contrast white glyph treatment.
+   SVGs contain both white and dark artwork; on the dark showcase background
+   the dark cutouts disappear. The monochrome filter makes every glyph pixel
+   consistently white, independent of individual SVG fill/stroke attributes. */
+.nav-showcase.is-icon-white .nav-showcase-button svg {
+  filter: brightness(0) invert(1) drop-shadow(1px 2px 0 rgba(20,14,10,.42)) !important;
+}
+/* The second tile in each four-button color cycle had a visually muddy face.
+   Give this repeated position a clean, brighter top plane and clearer bevel. */
+.nav-showcase-button:nth-child(4n+2) {
+  --face: #ffdc78;
+  --side: #bd8b25;
+  background:
+    linear-gradient(145deg, rgba(255,255,235,.82) 0 13%, transparent 13% 100%),
+    linear-gradient(180deg, rgba(255,255,255,.24), transparent 44%),
+    var(--face);
+  box-shadow:
+    inset 2px 2px 0 rgba(255,255,226,.92),
+    inset -2px -3px 0 rgba(130,83,16,.16),
+    0 4px 0 var(--side),
+    0 6px 0 #2b1b12,
+    0 9px 13px rgba(0,0,0,.28);
+}
