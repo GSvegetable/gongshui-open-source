@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#090909"><meta name="description" content="A zero-dependency liquid mercury toggle, rendered with WebGL2 metaballs and a 2D fallback.">
-<title>水银数学增强版</title>
+<title>水银数学增强版 · 3.1.0</title>
 <style>
   *{box-sizing:border-box}
   html,body{height:100%;margin:0}
@@ -40,7 +40,7 @@
   <div class="state"><b id="s">OFF</b><small>点击 或 左右拖动 · 数学物理增强版</small></div>
 </main>
 
-<script src="./liquid-toggle-math.js?v=1.7.2"></script>
+<script src="./math-toggle.js?v=3.1.0"></script>
 <script>
   if (new URLSearchParams(location.search).get('embed') === '1') {
     document.body.classList.add('embed');
@@ -62,24 +62,24 @@
   t.addEventListener('change', event => {
     paint();
     if (window.parent !== window) {
-      window.parent.postMessage({ type: 'gongshui:liquid-toggle-math:change', checked: event.detail.checked }, '*');
+      window.parent.postMessage({ type: 'gongshui:liquid-toggle:change', checked: event.detail.checked }, '*');
     }
   });
   window.addEventListener('message', event => {
     if (event.source !== window.parent || !event.data) return;
     const message = event.data;
     if (message.type === 'gongshui:embed:ping') {
-      window.parent.postMessage({ type: 'gongshui:liquid-toggle-math:ready' }, '*');
-    } else if (message.type === 'gongshui:liquid-toggle-math:set') {
+      window.parent.postMessage({ type: 'gongshui:liquid-toggle:ready' }, '*');
+    } else if (message.type === 'gongshui:liquid-toggle:set') {
       t.checked = !!message.checked;
       paint();
-    } else if (message.type === 'gongshui:liquid-toggle-math:glow' && typeof message.color === 'string') {
+    } else if (message.type === 'gongshui:liquid-toggle:glow' && typeof message.color === 'string') {
       t.setAttribute('glow', message.color);
-    } else if (message.type === 'gongshui:liquid-toggle-math:disabled') {
+    } else if (message.type === 'gongshui:liquid-toggle:disabled') {
       t.disabled = !!message.disabled;
-    } else if (message.type === 'gongshui:liquid-toggle-math:toggle') {
+    } else if (message.type === 'gongshui:liquid-toggle:toggle') {
       t.toggle();
-    } else if (message.type === 'gongshui:liquid-toggle-math:mode' && ['return','pulse','gyro'].includes(message.mode)) {
+    } else if (message.type === 'gongshui:liquid-toggle:mode' && ['return','pulse','gyro'].includes(message.mode)) {
       if (message.mode === 'gyro') t.enableGyro(); else { t.disableGyro(); t.setMode(message.mode); }
     }
   });
@@ -90,7 +90,7 @@
   };
   paint();
   if (window.parent !== window) {
-    window.parent.postMessage({ type: 'gongshui:liquid-toggle-math:ready' }, '*');
+    window.parent.postMessage({ type: 'gongshui:liquid-toggle:ready' }, '*');
   }
 </script>
 </body>
