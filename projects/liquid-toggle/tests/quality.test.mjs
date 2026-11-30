@@ -72,6 +72,7 @@ test('mode switching, gyro binding, and settled detached droplets have regressio
   assert.match(component, /this\._orientation = this\._onOrientation\.bind\(this\)/);
   assert.match(component, /get mode\(\)/);
   assert.match(component, /this\._mode === 'settle' \? 0 : 55/);
+  assert.match(component, /lerp\(130, 640, sf\)/);
   assert.match(component, /this\._mode === 'gyro' && detached \? s\.gx \* 270 : 0/);
   assert.doesNotMatch(component, /this\._mode === 'gyro' \? lerp\(XL, XR/);
   assert.doesNotMatch(component, /this\._mode === 'gyro' && !s\.drag/);
