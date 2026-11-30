@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0 — 2026-11-30
+- Rebalanced the virtual studio's lower-hemisphere reflection from near-black to graphite silver and softened the horizon transition, reducing the broad dark band around grazing angles without flattening metallic contrast.
+- Tightened and softened the detached-droplet contact shadow, reducing its offset and opacity so it reads as a cast shadow rather than a transparent outer shell.
+- Refined the grazing-angle response with a fifth-power Fresnel curve and reduced state-tinted edge contribution for a more neutral, conductor-like silver finish.
+- Made the default accent/reflection tint neutral silver; explicit `glow` values remain supported.
+
+
 ## 1.3.0 — 2026-11-30
 - Increased the preview and embedded switch size slightly.
 - Enlarged the mercury body from a 42-unit to 44-unit radius and refined the track wall from 13 to 11 units, letting the liquid nearly fill the capsule opening while retaining a narrow clearance.
