@@ -563,7 +563,7 @@ canvas{
       for (let i = 0; i < n; i++) {
         const ang = rnd(-1.15, 1.15), t = Math.random();
         const r = t < 0.68 ? rnd(1.8, 3.4) : t < 0.93 ? rnd(3.6, 5.6) : rnd(5.8, 7.6);
-        const spd = rnd(170, 560) * (0.4 + 0.6 * sf) * Math.pow(3.6 / r, 0.35);
+        const spd = lerp(130, 640, sf) * rnd(0.88, 1.08) * Math.pow(3.6 / r, 0.35);
         this._addBead(s.x + dir * (28 + rnd(0, 4)), CY + Math.sin(ang) * rnd(6, 22),
           dir * Math.cos(ang) * spd, Math.sin(ang) * spd, r, 5.2);
       }
