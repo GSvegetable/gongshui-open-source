@@ -35,7 +35,7 @@
   const makeFrameUrl = version => {
     const url = new URL(version === 'legacy' ? 'versions/1.7.3/index.html' : 'sph.html', baseUrl);
     url.searchParams.set('embed', '1');
-    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : '2.0.0');
+    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : '2.0.1');
     return url;
   };
   const frameUrl = makeFrameUrl(currentVersion);
