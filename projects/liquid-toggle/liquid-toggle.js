@@ -97,7 +97,7 @@ vec3 env(vec3 r){
   float z = r.z;
   vec3 sky = mix(vec3(0.94), vec3(0.50), smoothstep(0.0, 0.95, z));
   float gd = clamp(-z, 0.0, 1.0);
-  vec3 gnd = mix(vec3(0.11), vec3(0.012), smoothstep(0.0, 0.8, gd));
+  vec3 gnd = mix(vec3(0.16), vec3(0.055), smoothstep(0.0, 0.8, gd));
   // Keep the reflection environment neutral silver; no state-tinted ground light.
   vec3 c = mix(gnd, sky, smoothstep(-0.10, 0.12, z));
   vec3 kd = normalize(vec3(-0.50, -0.60, 0.62));
@@ -195,7 +195,7 @@ void main(){
     }
     float d = -log(max(S, 1e-9)) / K;
 
-    float shA = (1.0 - smoothstep(-5.0, 14.0, ds)) * 0.55;
+    float shA = (1.0 - smoothstep(-7.0, 18.0, ds)) * 0.38;
     col = over(vec4(0.0, 0.0, 0.0, shA), col);
 
     if (d < px) {
