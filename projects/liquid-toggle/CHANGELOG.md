@@ -1,3 +1,9 @@
+## 3.1.0 — 2026-12-01
+
+- Rebuilt the mathematical engine directly from the original 1.7.3 source, retaining its capsule, spring-controlled body, metaball renderer, trail, splash visuals and interaction model.
+- Added area-based droplet mass, momentum transfer on detachment/reunion, mass-weighted droplet collision and coalescence, quadratic air drag, viscous resistance, gravity, capillary return forces, bulk-pressure response and wall restitution/friction.
+- Removed the PBF particle-fluid engine from the active project and embed selector. Only the untouched original 1.7.3 and the original-based math 3.1.0 remain.
+
 ## 2.0.0 — 2026-12-01
 - Added a Position Based Fluids particle solver with density constraints, pressure correction, XSPH viscosity and cohesion approximating surface tension.
 - Replaced the spring-only motion model in the primary preview with a particle-driven fluid body; user drag and toggle impulses now move the particle mass through the capsule with inertia and boundary response.
