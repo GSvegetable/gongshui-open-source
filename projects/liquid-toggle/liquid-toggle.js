@@ -92,24 +92,27 @@ float sdTrack(vec2 p, out vec2 g){
 }
 float sdTrackD(vec2 p){ vec2 g; return sdTrack(p, g); }
 
-// 摄影棚环境反射:亮天空 + 柔和地平线 + 石墨银地面 + 柔光箱 + 灯条
+// 中性摄影棚环境：宽柔光箱、窄条灯与石墨地面，全部作为金属表面反射
 vec3 env(vec3 r){
   float z = r.z;
-  vec3 sky = mix(vec3(0.94), vec3(0.50), smoothstep(0.0, 0.95, z));
+  vec3 sky = mix(vec3(0.88), vec3(0.48), smoothstep(-0.04, 0.96, z));
   float gd = clamp(-z, 0.0, 1.0);
-  vec3 gnd = mix(vec3(0.24), vec3(0.13), smoothstep(0.0, 0.8, gd));
-  // Keep the reflection environment neutral silver; no state-tinted ground light.
-  vec3 c = mix(gnd, sky, smoothstep(-0.16, 0.18, z));
-  vec3 kd = normalize(vec3(-0.50, -0.60, 0.62));
-  float kk = dot(r, kd);
-  c += vec3(1.52) * smoothstep(0.915, 0.975, kk);
-  c += vec3(0.32) * smoothstep(0.60, 0.95, kk);
-  vec3 sd = normalize(vec3(0.78, 0.52, 0.30));
-  float ss = dot(r, sd);
-  c += vec3(0.52) * smoothstep(0.945, 0.985, ss);
-  c += vec3(0.12) * smoothstep(0.70, 0.95, ss);
-  vec3 wd = normalize(vec3(-0.70, 0.60, 0.25));
-  c += vec3(0.62) * smoothstep(0.955, 0.99, dot(r, wd)) * 0.35;
+  vec3 gnd = mix(vec3(0.22), vec3(0.115), smoothstep(0.0, 0.88, gd));
+  vec3 c = mix(gnd, sky, smoothstep(-0.18, 0.20, z));
+
+  // Large softbox: broad reflection with a brighter central core.
+  float key = dot(r, normalize(vec3(-0.50, -0.58, 0.64)));
+  c += vec3(0.82) * smoothstep(0.68, 0.94, key);
+  c += vec3(0.30) * smoothstep(0.91, 0.985, key);
+
+  // Long strip light: gives the liquid metal a readable curved highlight.
+  float strip = dot(r, normalize(vec3(0.78, 0.48, 0.34)));
+  c += vec3(0.42) * smoothstep(0.78, 0.965, strip);
+  c += vec3(0.20) * smoothstep(0.945, 0.992, strip);
+
+  // A dim fill card keeps the lower hemisphere reflective, not transparent-looking.
+  float fill = dot(r, normalize(vec3(-0.72, 0.62, 0.22)));
+  c += vec3(0.24) * smoothstep(0.78, 0.97, fill);
   return c;
 }
 
@@ -210,13 +213,18 @@ void main(){
       vec3 n = vec3(nxy, nz);
       vec3 R = vec3(2.0 * nz * nxy, 2.0 * nz * nz - 1.0);
 
-      vec3 mc = env(R) * vec3(0.96);
+      // Mercury is an opaque conductor: its contour comes from reflected studio light,
+      // not a transparent dielectric rim or a second glass-like shell.
+      vec3 mc = env(R) * vec3(0.97);
       float fr = pow(1.0 - nz, 5.0);
-      mc = mc * (0.90 + 0.10 * fr) + fr * 0.12 * mix(vec3(0.88), uGlow, uOn * 0.55);
-      vec3 L = normalize(vec3(-0.50, -0.60, 0.62));
+      mc *= 0.985 + 0.015 * fr;
+
+      // Layered broad and tight highlights emulate polished liquid metal at two scales.
+      vec3 L = normalize(vec3(-0.50, -0.58, 0.64));
       vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
-      mc += vec3(pow(max(dot(n, H), 0.0), 240.0) * 1.4);
-      mc *= 0.80 + 0.20 * smoothstep(0.0, 2.6, -d);
+      float nh = max(dot(n, H), 0.0);
+      mc += vec3(pow(nh, 72.0) * 0.22 + pow(nh, 210.0) * 0.62);
+      mc += uGlow * (pow(nh, 150.0) * uOn * 0.035);
       mc = clamp(mc, 0.0, 1.0);
 
       float aa = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
