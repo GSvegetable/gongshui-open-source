@@ -140,3 +140,11 @@
 @media(prefers-reduced-motion:reduce) {
   .nav-showcase-button { transition:none; }
 }
+
+/* 1.6.0 — individually designed white pixel glyphs */
+.nav-showcase.is-icon-white .nav-showcase-button svg {
+  filter:drop-shadow(1px 2px 0 rgba(20,14,10,.42));
+}
+.nav-showcase.is-icon-white .nav-showcase-button svg g {
+  shape-rendering:crispEdges;
+}
