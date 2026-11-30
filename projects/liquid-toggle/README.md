@@ -1,6 +1,6 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **1.3.0**
+Version: **1.4.0**
 
 A tactile, liquid-metal switch built as a zero-dependency Web Component. Its primary renderer uses WebGL2 metaballs, environment-reflection shading and a spring-based physics system; browsers without WebGL2 fall back to Canvas 2D.
 
@@ -8,7 +8,7 @@ A tactile, liquid-metal switch built as a zero-dependency Web Component. Its pri
 - Mercury-like deformation, elastic drag, impact compression and detached droplets.
 - Click, pointer drag, touch and keyboard interaction.
 - Reusable `<liquid-toggle>` custom element; no framework or runtime dependency.
-- Neutral silver chrome by default, with optional custom accent color and configurable width.
+- Neutral silver chrome by default, with controlled studio reflections, restrained edge shading, optional custom accent color and configurable width.
 - Form-associated custom element with checked state, disabled state and form reset/restore support.
 - Reduced-motion-aware particle and deformation behavior.
 - Isolated iframe embed loader for portfolio and third-party pages.
