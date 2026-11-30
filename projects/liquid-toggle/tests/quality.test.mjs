@@ -33,8 +33,8 @@ test('math engine is forked from the original renderer and interaction model', (
 test('math engine models mass and momentum at detachment and reunion', () => {
   assert.match(math, /mass = Math\.min\(r \* r, available\)/);
   assert.match(math, /bodyMassBefore \* s\.v - mass \* vx/);
-  assert.match(math, /mDrop \* p\.vx/);
-  assert.match(math, /s\.massDetached = Math\.max\(0, s\.massDetached - mDrop\)/);
+  assert.match(math, /m\*p\.vx/);
+  assert.match(math, /s\.massDetached=Math\.max\(0,s\.massDetached-m\)/);
 });
 
 test('math engine includes pressure, gravity, drag, viscosity and capillary forces', () => {
@@ -48,10 +48,10 @@ test('math engine includes pressure, gravity, drag, viscosity and capillary forc
 });
 
 test('droplet collision and coalescence use mass-weighted momentum equations', () => {
-  assert.match(math, /normalImpulse = -\(1 \+ PHYS\.restitution\) \* vn \/ invSum/);
-  assert.match(math, /const total = mp \+ mq/);
-  assert.match(math, /p\.vx = \(mp \* p\.vx \+ mq \* q\.vx\) \/ total/);
-  assert.match(math, /p\.r = Math\.sqrt\(total\)/);
+  assert.match(math, /normalImpulse=-\(1\+PHYS\.restitution\)\*vn\/invSum/);
+  assert.match(math, /const total=mp\+mq/);
+  assert.match(math, /p\.vx=\(mp\*p\.vx\+mq\*q\.vx\)\/total/);
+  assert.match(math, /p\.r=Math\.sqrt\(total\)/);
 });
 
 test('embed exposes only original and math engines', () => {
