@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0 — 2026-11-30
+- Added three selectable behaviors: the existing timed return mode, a persistent detached-droplet mode with gravity, damping and surface-tension-style merging, and device-orientation mode.
+- Added permission-aware DeviceOrientation support with screen-orientation compensation; tilt drives the switch along its track and redirects detached droplets with the gravity vector.
+- Added detached-volume bookkeeping so the main mercury body visibly loses volume as droplets separate and regains it as they return; merged droplets preserve their combined 2D area.
+- Added standalone mode controls and an embed API for selecting return, settle or gyro behavior.
+
+
 ## 1.4.0 — 2026-11-30
 - Rebalanced the virtual studio's lower-hemisphere reflection from near-black to graphite silver and softened the horizon transition, reducing the broad dark band around grazing angles without flattening metallic contrast.
 - Tightened and softened the detached-droplet contact shadow, reducing its offset and opacity so it reads as a cast shadow rather than a transparent outer shell.
