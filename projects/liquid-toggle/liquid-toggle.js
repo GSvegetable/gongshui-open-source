@@ -92,7 +92,7 @@ float sdTrack(vec2 p, out vec2 g){
 }
 float sdTrackD(vec2 p){ vec2 g; return sdTrack(p, g); }
 
-// 摄影棚环境反射:亮天空 + 地平线 + 暗地面 + 柔光箱 + 灯条
+// 摄影棚环境反射:亮天空 + 柔和地平线 + 石墨银地面 + 柔光箱 + 灯条
 vec3 env(vec3 r){
   float z = r.z;
   vec3 sky = mix(vec3(0.94), vec3(0.50), smoothstep(0.0, 0.95, z));
