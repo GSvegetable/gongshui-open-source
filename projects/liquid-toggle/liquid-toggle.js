@@ -278,7 +278,7 @@ canvas{
         x: XL, v: 0, on: false, aim: XL,
         drag: false, moved: false, pid: -1, startPx: 0, startX: XL, dragTarget: XL,
         press: 0, pressT: 0, comp: 0, compV: 0, bul: 0, bulV: 0, ag: 0,
-        hit: 0, emit: 0, t: 0, gx: 0, gy: 0, beads: [],
+        hit: 0, emit: 0, t: 0, gx: 0, gy: 0, massDetached: 0, beads: [],
         tail: Array.from({ length: TAIL }, () => ({ x: XL, y: CY }))
       };
       this._frame = this._frame.bind(this);
@@ -406,7 +406,7 @@ canvas{
       if (force || !this._ready) {
         s.x = s.aim = on ? XR : XL; s.v = 0;
         s.tail.forEach(n => { n.x = s.x; n.y = CY; });
-        s.beads.length = 0; s.comp = s.compV = s.bul = s.bulV = 0;
+        s.beads.length = 0; s.massDetached = 0; s.comp = s.compV = s.bul = s.bulV = 0;
       } else {
         s.aim = on ? XR + 70 : XL - 70;      // 瞄准墙外,保证以足够速度撞到头
         this._wake();
@@ -469,8 +469,9 @@ canvas{
       const sq = s.comp * 0.017;                                                // 撞墙挤压(负值=拉伸)
       const pr = s.press * 0.06;                                                // 按下时鼓起
       const bl = 1 + s.bul;
-      const a = R0 * bl * (1 + st - sq + pr * 0.8);
-      const b = Math.min(R0 * bl * (1 + pr * 0.2) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 47);
+      const massScale = Math.sqrt(Math.max(0.72, 1 - s.massDetached / (R0 * R0 * 0.65)));
+      const a = R0 * bl * massScale * (1 + st - sq + pr * 0.8);
+      const b = Math.min(R0 * bl * massScale * (1 + pr * 0.2) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 47);
       return { a, b };
     }
 
@@ -539,6 +540,7 @@ canvas{
       if (B.length >= MAX_BEADS - 4) { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
       if (B.length >= MAX_BEADS) return;
       B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'return' ? rnd(HOLD_MIN, HOLD_MAX) : Infinity, mode: 0, rt: 0, ph: Math.random() * 6.283, k: 1, dead: false });
+      s.massDetached += r * r;
     }
     _emitTrail(sp) {
       const s = this._s, sf = clamp((sp - 130) / 600, 0, 1);
@@ -584,7 +586,7 @@ canvas{
           b.vy += (dy / d * sp - b.vy) * kk;
           b.x += b.vx * dt; b.y += b.vy * dt;
           b.k = sstep(a * 0.12, a * 0.95, d);
-          if (b.k * b.r < 0.35 || d < a * 0.12) { b.dead = true; s.bulV += 0.028 * b.r * b.r; }
+          if (b.k * b.r < 0.35 || d < a * 0.12) { b.dead = true; s.massDetached = Math.max(0, s.massDetached - b.r * b.r); s.bulV += 0.028 * b.r * b.r; }
         }
       }
       // 靠得很近的静止水珠会融合成大水珠
