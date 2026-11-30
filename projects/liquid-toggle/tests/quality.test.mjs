@@ -4,10 +4,12 @@ import { readFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const [component, embed, page] = await Promise.all([
-  read('liquid-toggle.js'),
+const [component, embed, page, sphComponent, sphPage] = await Promise.all([
+  read('versions/1.7.3/liquid-toggle.js'),
   read('embed.js'),
-  read('index.html')
+  read('versions/1.7.3/index.html'),
+  read('sph-toggle.js'),
+  read('sph.html')
 ]);
 
 test('component is a dependency-free custom element', () => {
@@ -122,4 +124,32 @@ test('standalone droplets use viewport-wide bounds while embeds remain locally c
   assert.doesNotMatch(page, /飞溅液滴会在短暂停留后回到主体/);
   assert.match(page, /removeAttribute\('splash-viewport'\)/);
   assert.match(embed, /1\.7\.3/);
+});
+
+
+test('2.0.0 uses a fixed-step PBF particle solver and GPU metaball surface', () => {
+  assert.match(sphComponent, /customElements\.define\('mercury-sph-toggle'/);
+  assert.match(sphComponent, /const MAX=128,H=13\.2,R=4\.35,DT=1\/120/);
+  assert.match(sphComponent, /densityAverage\(\)/);
+  assert.match(sphComponent, /solve\(\)/);
+  assert.match(sphComponent, /XSPH viscosity/);
+  assert.match(sphComponent, /uniform2fv\(this\.u\.pos,this\.pos\)/);
+  assert.match(sphComponent, /getContext\('webgl2'/);
+  assert.match(sphComponent, /getContext\('2d'/);
+});
+
+test('embed API switches between the preserved 1.7.3 engine and SPH 2.0.0', () => {
+  assert.match(embed, /setVersion\(version\)/);
+  assert.match(embed, /versions\/1\.7\.3\/index\.html/);
+  assert.match(embed, /sph\.html/);
+  assert.match(sphPage, /sph-toggle\.js\?v=2\.0\.0/);
+  assert.match(sphPage, /gongshui:embed:ping/);
+  assert.match(sphPage, /gongshui:liquid-toggle:ready/);
+});
+
+test('legacy implementation is preserved independently from the new engine', () => {
+  assert.match(page, /data-mode="return"/);
+  assert.match(page, /data-mode="pulse"/);
+  assert.match(page, /data-mode="gyro"/);
+  assert.match(component, /customElements\.define\('liquid-toggle'/);
 });
