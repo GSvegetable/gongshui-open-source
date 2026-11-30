@@ -24,7 +24,7 @@
     showcase.classList.toggle('is-single-sample', buttons.length === 1);
   }
   const parentOrigin = (() => { try { return document.referrer ? new URL(document.referrer).origin : ''; } catch (_) { return ''; } })();
-  const config = { iconColor: 'color', animations: true, clickBehavior: 'rebound', reboundDelay: 360, groupBehavior: 'exclusive' };
+  const config = { iconColor: 'white', animations: true, clickBehavior: 'rebound', reboundDelay: 360, groupBehavior: 'exclusive' };
   const timers = new Map();
   let selectedIndex = -1;
   const sendSelection = index => {
