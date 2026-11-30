@@ -121,5 +121,5 @@ test('standalone droplets use viewport-wide bounds while embeds remain locally c
   assert.match(page, /脉冲模式：液滴向屏幕四周飞散/);
   assert.doesNotMatch(page, /飞溅液滴会在短暂停留后回到主体/);
   assert.match(page, /removeAttribute\('splash-viewport'\)/);
-  assert.match(embed, /1\.7\.2/);
+  assert.match(embed, /1\\.7\\.3/);
 });
