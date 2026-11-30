@@ -51,7 +51,7 @@ test('standalone preview supports the host readiness handshake', () => {
   assert.match(page, /gongshui:liquid-toggle:ready/);
 });
 
-test('component exposes three physical modes and permission-gated device orientation', () => {
+test('component exposes return, pulse and gyro modes with permission-gated device orientation', () => {
   assert.match(component, /setMode\(mode\)/);
   assert.match(component, /enableGyro\(\)/);
   assert.match(component, /DeviceOrientationEvent\.requestPermission/);
@@ -60,9 +60,9 @@ test('component exposes three physical modes and permission-gated device orienta
   assert.match(component, /p\.r = Math\.sqrt\(a1 \+ a2\)/);
 });
 
-test('standalone preview exposes all three mode controls', () => {
+test('standalone preview exposes return, pulse and gyro mode controls', () => {
   assert.match(page, /data-mode="return"/);
-  assert.match(page, /data-mode="settle"/);
+  assert.match(page, /data-mode="pulse"/);
   assert.match(page, /data-mode="gyro"/);
   assert.match(page, /enableGyro\(\)/);
 });
@@ -71,7 +71,9 @@ test('mode switching, gyro binding, and settled detached droplets have regressio
   assert.match(component, /'mode'\]/);
   assert.match(component, /this\._orientation = this\._onOrientation\.bind\(this\)/);
   assert.match(component, /get mode\(\)/);
-  assert.match(component, /this\._mode === 'settle' \? 0 : 55/);
+  assert.match(component, /s\.pulseV \+= on \? 5\.2 : -5\.2/);
+  assert.match(component, /this\._mode === 'pulse' \? Math\.abs\(s\.pulse\) \* 2\.2 : 0/);
+  assert.match(component, /this\._mode === 'pulse' \? 3 : 7/);
   assert.match(component, /lerp\(130, 640, sf\)/);
   assert.match(component, /this\._mode === 'gyro' && detached \? s\.gx \* 270 : 0/);
   assert.match(component, /this\._mode === 'gyro' \? \(detached \? s\.gy \* 270 : 0\)/);
@@ -100,4 +102,14 @@ test('mercury keeps a thin edge transition while filling more of the droplet fac
   assert.match(component, /float studioCard\(vec3 r, vec3 direction/);
   assert.match(component, /Broad rectangular softbox/);
   assert.match(component, /Tall strip light/);
+});
+
+
+test('standalone droplets use viewport-wide bounds while embeds remain locally contained', () => {
+  assert.match(component, /:host\(\[splash-viewport\]\) canvas\{position:fixed/);
+  assert.match(component, /_particleBounds\(\)/);
+  assert.match(component, /window\.innerWidth/);
+  assert.match(page, /splash-viewport/);
+  assert.match(page, /removeAttribute\('splash-viewport'\)/);
+  assert.match(embed, /1\.7\.0/);
 });
