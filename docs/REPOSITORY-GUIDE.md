@@ -1,11 +1,11 @@
 # Repository guide
 
 > Repository: `GSvegetable/gongshui-open-source`  
-> Updated: 2026-11-26
+> Updated: 2026-11-30
 
 ## Scope and ownership
 
-This repository is the source of truth for the implementations of all independently developed works displayed by Gongshui.com. The website repository, `gongshui-pages`, owns the platform shell: UI chrome, routing, authentication, account state, bookmarks and folders, search, settings, catalog metadata, and host-side adapters.
+This repository is the source of truth for the implementations of the independently developed works displayed by Gongshui.com. The website repository, `gongshui-pages`, owns the platform shell: UI chrome, routing, authentication, account state, bookmarks and folders, search, settings, catalog metadata, and host-side adapters.
 
 | # | Project | Source of truth | Standalone URL after deployment | Version |
 |---|---|---|---|---|
@@ -51,9 +51,7 @@ This project is an independent 24-button interaction specimen with a public `sel
 The root workflow `.github/workflows/deploy-project-sites.yml` assembles the published Pages site:
 - `projects/pixel-orbit/` → site root (preserves existing URLs);
 - `projects/pixel-daylight-switch/` → `/pixel-daylight-switch/`;
-- the extracted projects → `/contributors-globe/`, `/bookmark-hall/`, and `/navigation-interaction/`;
-- `projects/eight-components/` → `/eight-components/`, with `projects/seven-components/` kept as a
-  redirect shim so the previous URL and embed script keep working.
+- the extracted projects → `/contributors-globe/`, `/bookmark-hall/`, and `/navigation-interaction/`.
 
 Do not point website iframes at `/projects/...`; that prefix is source-only and is not part of the deployed URL.
 
