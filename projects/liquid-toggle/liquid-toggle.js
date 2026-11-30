@@ -491,7 +491,7 @@ canvas{
 
       let k, c, target;
       if (s.drag) { k = 820; c = 44; target = clamp(s.dragTarget, lo, hi); }
-      else { k = 90; c = rm ? 24 : 19; target = this._mode === 'gyro' ? lerp(XL, XR, (s.gx + 1) * 0.5) : s.aim; }
+      else { k = 90; c = rm ? 24 : 19; target = s.aim; }
 
       let compT = 0;
       if (s.drag) {
@@ -499,14 +499,8 @@ canvas{
         compT = clamp(over * 0.14, 0, 6);          // 硬顶着墙拖:水银被挤扁
       }
 
-      if (this._mode === 'gyro' && !s.drag) s.v += s.gx * 190 * dt;
       s.v += (k * (target - s.x) - c * s.v) * dt;
       s.x += s.v * dt;
-      if (this._mode === 'gyro' && !s.drag) {
-        const midpoint = (XL + XR) * 0.5;
-        if (!s.on && s.x > midpoint + 8) this._commit(true);
-        else if (s.on && s.x < midpoint - 8) this._commit(false);
-      }
 
       // 撞墙:挤压回弹 + 向外溅出
       if (s.x > hi || s.x < lo) {
@@ -581,10 +575,12 @@ canvas{
         b.age += dt;
         if (b.mode === 0) {
           // 停留阶段:带摩擦的滑行,然后静止
-          const damping = this._mode === 'gyro' ? 1.8 : this._mode === 'settle' ? 1.8 : b.fr;
+          const damping = this._mode === 'gyro' ? 1.8 : this._mode === 'settle' ? 2.0 : b.fr;
           const f = Math.exp(-dt * damping);
-          const gravityX = this._mode === 'gyro' ? s.gx * 270 : 0;
-          const gravityY = this._mode === 'gyro' ? s.gy * 270 : this._mode === 'settle' ? 165 : 55;
+          // Gyro affects only droplets that have fully detached from the capsule.
+          const detached = b.separated;
+          const gravityX = this._mode === 'gyro' && detached ? s.gx * 270 : 0;
+          const gravityY = this._mode === 'gyro' && detached ? s.gy * 270 : this._mode === 'settle' ? 0 : 55;
           b.vx = b.vx * f + gravityX * dt; b.vy = b.vy * f + gravityY * dt;
           b.x += b.vx * dt; b.y += b.vy * dt;
           const bodyDistance = Math.hypot(b.x - s.x, b.y - CY);
