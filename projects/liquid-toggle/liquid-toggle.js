@@ -278,7 +278,7 @@ canvas{
         x: XL, v: 0, on: false, aim: XL,
         drag: false, moved: false, pid: -1, startPx: 0, startX: XL, dragTarget: XL,
         press: 0, pressT: 0, comp: 0, compV: 0, bul: 0, bulV: 0, ag: 0,
-        hit: 0, emit: 0, t: 0, beads: [],
+        hit: 0, emit: 0, t: 0, gx: 0, gy: 0, beads: [],
         tail: Array.from({ length: TAIL }, () => ({ x: XL, y: CY }))
       };
       this._frame = this._frame.bind(this);
@@ -330,6 +330,55 @@ canvas{
     formResetCallback() { if (this._initialChecked !== null) this.checked = this._initialChecked; }
     formStateRestoreCallback(state) { this.checked = state === 'checked'; }
     toggle() { if (!this.disabled) this._commit(!this.checked); }
+
+    setMode(mode) {
+      const next = ['return', 'settle', 'gyro'].includes(mode) ? mode : 'return';
+      if (next === this._mode) return this;
+      this._mode = next;
+      for (const b of this._s.beads) {
+        if (next === 'return') { b.mode = 1; b.rt = 0; }
+        else { b.mode = 0; b.age = 0; b.hold = Infinity; }
+      }
+      this._wake();
+      this.dispatchEvent(new CustomEvent('modechange', { bubbles: true, composed: true, detail: { mode: next } }));
+      return this;
+    }
+
+    async enableGyro() {
+      if (!('DeviceOrientationEvent' in window)) return false;
+      try {
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const permission = await DeviceOrientationEvent.requestPermission();
+          if (permission !== 'granted') return false;
+        }
+        window.removeEventListener('deviceorientation', this._orientation);
+        window.addEventListener('deviceorientation', this._orientation, { passive: true });
+        this._gyroActive = true;
+        this.setMode('gyro');
+        return true;
+      } catch (_) { return false; }
+    }
+
+    disableGyro() {
+      window.removeEventListener('deviceorientation', this._orientation);
+      this._gyroActive = false;
+      this._s.gx = this._s.gy = 0;
+      this._wake();
+    }
+
+    _onOrientation(event) {
+      if (!this._gyroActive || event.gamma == null || event.beta == null) return;
+      let gx = clamp(event.gamma / 38, -1, 1);
+      let gy = clamp(event.beta / 55, -1, 1);
+      const angle = screen.orientation && Number.isFinite(screen.orientation.angle) ? screen.orientation.angle : (window.orientation || 0);
+      if (angle === 90) { const t = gx; gx = gy; gy = -t; }
+      else if (angle === -90 || angle === 270) { const t = gx; gx = -gy; gy = t; }
+      else if (Math.abs(angle) === 180) { gx = -gx; gy = -gy; }
+      const s = this._s;
+      s.gx += (gx - s.gx) * 0.22;
+      s.gy += (gy - s.gy) * 0.22;
+      this._wake();
+    }
 
     _syncDisabled() {
       const d = this.disabled;
@@ -433,7 +482,7 @@ canvas{
 
       let k, c, target;
       if (s.drag) { k = 820; c = 44; target = clamp(s.dragTarget, lo, hi); }
-      else { k = 90; c = rm ? 24 : 19; target = s.aim; }
+      else { k = 90; c = rm ? 24 : 19; target = this._mode === 'gyro' ? lerp(XL, XR, (s.gx + 1) * 0.5) : s.aim; }
 
       let compT = 0;
       if (s.drag) {
@@ -441,6 +490,7 @@ canvas{
         compT = clamp(over * 0.14, 0, 6);          // 硬顶着墙拖:水银被挤扁
       }
 
+      if (this._mode === 'gyro' && !s.drag) s.v += s.gx * 190 * dt;
       s.v += (k * (target - s.x) - c * s.v) * dt;
       s.x += s.v * dt;
 
@@ -488,7 +538,7 @@ canvas{
       const B = this._s.beads;
       if (B.length >= MAX_BEADS - 4) { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
       if (B.length >= MAX_BEADS) return;
-      B.push({ x, y, vx, vy, r, fr, age: 0, hold: rnd(HOLD_MIN, HOLD_MAX), mode: 0, rt: 0, ph: Math.random() * 6.283, k: 1, dead: false });
+      B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'return' ? rnd(HOLD_MIN, HOLD_MAX) : Infinity, mode: 0, rt: 0, ph: Math.random() * 6.283, k: 1, dead: false });
     }
     _emitTrail(sp) {
       const s = this._s, sf = clamp((sp - 130) / 600, 0, 1);
@@ -516,13 +566,15 @@ canvas{
         b.age += dt;
         if (b.mode === 0) {
           // 停留阶段:带摩擦的滑行,然后静止
-          const f = Math.exp(-dt * b.fr);
-          b.vx *= f; b.vy = b.vy * f + 55 * dt;
+          const f = Math.exp(-dt * (this._mode === 'gyro' ? 2.8 : b.fr));
+          const gravityX = this._mode === 'gyro' ? s.gx * 270 : 0;
+          const gravityY = this._mode === 'gyro' ? s.gy * 270 : 55;
+          b.vx = b.vx * f + gravityX * dt; b.vy = b.vy * f + gravityY * dt;
           b.x += b.vx * dt; b.y += b.vy * dt;
           const xa = -PAD + b.r + 4, xb = W + PAD - b.r - 4, ya = -PAD + b.r + 4, yb = H + PAD - b.r - 4;
           if (b.x < xa) { b.x = xa; b.vx = Math.abs(b.vx) * 0.3; } else if (b.x > xb) { b.x = xb; b.vx = -Math.abs(b.vx) * 0.3; }
           if (b.y < ya) { b.y = ya; b.vy = Math.abs(b.vy) * 0.3; } else if (b.y > yb) { b.y = yb; b.vy = -Math.abs(b.vy) * 0.3; }
-          if (b.age >= b.hold) { b.mode = 1; b.rt = 0; }
+          if (this._mode === 'return' && b.age >= b.hold) { b.mode = 1; b.rt = 0; }
         } else {
           // 回流阶段:越流越快,进入主体后缩小并被吸收
           b.rt += dt;
@@ -546,7 +598,7 @@ canvas{
             const a1 = p.r * p.r, a2 = q.r * q.r, t = a2 / (a1 + a2);
             p.x += (q.x - p.x) * t; p.y += (q.y - p.y) * t;
             p.vx += (q.vx - p.vx) * t; p.vy += (q.vy - p.vy) * t;
-            p.r = Math.min(Math.sqrt(a1 + a2), 9);
+            p.r = Math.sqrt(a1 + a2);
             p.hold = Math.max(p.hold, q.hold);
             q.dead = true;
           }
