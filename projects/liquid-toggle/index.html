@@ -20,7 +20,7 @@
   main{display:grid;justify-items:center;gap:36px;padding:24px;text-align:center}
   liquid-toggle{--lt-width:min(340px,76vw)}
   body.embed main{gap:12px;padding:8px}
-  body.embed .state{display:none}
+  body.embed .state,body.embed .modes,body.embed .mode-note{display:none}
   .modes{display:flex;flex-wrap:wrap;justify-content:center;gap:7px}
   .modes button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none;-webkit-user-select:none;outline:none;appearance:none;border:1px solid rgba(180,190,210,.16);background:rgba(255,255,255,.035);color:#8992a3;border-radius:999px;padding:7px 12px;font:inherit;font-size:11px;line-height:1.2;letter-spacing:.04em;cursor:pointer;transition:.2s}
   .modes button[aria-pressed="true"]{color:#edf1f7;border-color:rgba(210,220,238,.42);background:rgba(210,220,238,.10)}
@@ -89,6 +89,11 @@
       if (message.mode === 'gyro') t.enableGyro(); else { t.disableGyro(); t.setMode(message.mode); }
     }
   });
+  window.gongshuiLiquidToggle = {
+    enableGyro: () => t.enableGyro(),
+    disableGyro: () => t.disableGyro(),
+    setMode: mode => { if (['return','pulse'].includes(mode)) { t.disableGyro(); t.setMode(mode); } }
+  };
   paint();
   if (window.parent !== window) {
     window.parent.postMessage({ type: 'gongshui:liquid-toggle:ready' }, '*');
