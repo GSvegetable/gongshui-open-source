@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.5.1 — 2026-11-30
+- Fixed device-orientation listener binding and cleanup so permission-approved gyro mode can receive sensor events.
+- Made the physical mode attribute observable and exposed the current mode consistently through the component API.
+- Corrected the settled-state predicate so detached droplets can remain visible without keeping the animation loop running forever.
+- Increased settle-mode gravity and reduced artificial damping so detached droplets visibly fall, collide, merge and come to rest.
+- Removed mobile browser tap-highlight flashes from the three mode controls and made embed readiness messages independent of referrer availability.
+- Defaulted the portfolio iframe to eager loading to avoid visible live embeds timing out before their readiness handshake.
+
+
 ## 1.5.0 — 2026-11-30
 - Added three selectable behaviors: the existing timed return mode, a persistent detached-droplet mode with gravity, damping and surface-tension-style merging, and device-orientation mode.
 - Added permission-aware DeviceOrientation support with screen-orientation compensation; tilt drives the switch along its track and redirects detached droplets with the gravity vector.
