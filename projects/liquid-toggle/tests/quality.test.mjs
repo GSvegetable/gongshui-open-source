@@ -81,11 +81,14 @@ test('math 2.0 is an independent third engine with spin, adaptive stepping and d
   assert.ok(math2.includes("uniform vec2  uMotion;"));
   assert.ok(math2.includes("motionAmp"));
   assert.ok(math2.includes("float meniscus"));
+  assert.ok(math2.includes("float flagA = studioCard"));
+  assert.ok(math2.includes("vec3 conductorF0 = vec3(0.82,0.85,0.90)"));
+  assert.ok(math2.includes("float capillaryPhase"));
   assert.ok(math2.includes("float rim = studioCard"));
   assert.ok(math2.includes("uMotion, clamp(s.v / 900"));
   assert.ok(math2.includes("dissipated:{air:s.ledger.air,viscosity:s.ledger.viscosity,wall:s.ledger.wall,collision:s.ledger.collision}"));
   assert.ok(math2Page.includes('<liquid-toggle-math2 id="t"'));
-  assert.ok(math2Page.includes("math2-toggle.js?v=2.0.1"));
+  assert.ok(math2Page.includes("math2-toggle.js?v=2.0.2"));
   assert.ok(!math2.includes("customElements.define('liquid-toggle-math'"));
 });
 
