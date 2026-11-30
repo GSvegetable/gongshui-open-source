@@ -12,7 +12,7 @@
  * 尺寸:  liquid-toggle { --lt-width: 280px }   高度按比例自动
  * 颜色:  glow="#ff7a59"  或  liquid-toggle { --lt-glow: #ff7a59 }
  *
- * 注意: 水珠会飞出开关外约 27% 宽度,父容器不要设 overflow:hidden。
+ * 注意: 普通组件实例的水珠活动范围受组件画布约束；独立预览可通过 splash-viewport 扩展到整个可视屏幕。
  */
 (() => {
   'use strict';
@@ -509,7 +509,7 @@ canvas{
       const bl = 1 + s.bul;
       const massScale = Math.sqrt(Math.max(0.72, 1 - s.massDetached / (R0 * R0 * 0.65)));
       const pulse = this._mode === 'pulse' ? s.pulse : 0;
-      const a = R0 * bl * massScale * (1 + st - sq + pr * 0.8 + pulse * 0.12);
+      const a = R0 * bl * massScale * (1 + st - sq + pr * 0.8 + pulse * 0.18);
       const b = Math.min(R0 * bl * massScale * (1 + pr * 0.2 - pulse * 0.055) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 47);
       return { a, b };
     }
@@ -767,7 +767,7 @@ canvas{
       if (!cv || !this.isConnected) return;
       const r = this.getBoundingClientRect();
       if (!r.width) return;
-      const dpr = Math.min(window.devicePixelRatio || 1, 2.5) * this._q;
+      const dpr = Math.min(window.devicePixelRatio || 1, this.hasAttribute(VIEWPORT_SPLASH) ? 1.25 : 2.5) * this._q;
       if (this.hasAttribute(VIEWPORT_SPLASH)) {
         const scale = r.width / W, width = window.innerWidth, height = window.innerHeight;
         const cw = Math.max(2, Math.round(width * dpr)), ch = Math.max(2, Math.round(height * dpr));
