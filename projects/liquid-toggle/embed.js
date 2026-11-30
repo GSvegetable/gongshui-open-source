@@ -31,7 +31,8 @@
   }
   if (!slot.hasAttribute('data-embed-fill') && !slot.style.position) slot.style.position = 'relative';
   slot.style.overflow = 'hidden';
-  let currentVersion = script.getAttribute('data-engine') === 'legacy' ? 'legacy' : 'sph';
+  const requestedEngine = script.getAttribute('data-engine');
+  let currentVersion = requestedEngine === 'legacy' || requestedEngine === 'math' ? requestedEngine : 'sph';
   const makeFrameUrl = version => {
     const url = new URL(version === 'legacy' ? 'versions/1.7.3/index.html' : version === 'math' ? 'math.html' : 'sph.html', baseUrl);
     url.searchParams.set('embed', '1');
