@@ -1,3 +1,8 @@
+## 1.7.3
+
+- Hide the mode selector and mode-note text inside embedded previews; standalone preview controls remain visible.
+- Expose a same-origin bridge for host detail panels to activate gyro mode directly from a user gesture.
+
 # Changelog
 
 ## 1.7.2 — 2026-11-30
