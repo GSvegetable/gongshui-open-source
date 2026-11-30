@@ -36,7 +36,7 @@ The element supports click, pointer drag and keyboard interaction. Its `checked`
         data-target="mercury-toggle" data-engine="sph"></script>
 ```
 
-The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setGlow('#ff7a59')`, `setDisabled(false)`, `setMode('pulse')`, `setVersion('legacy' | 'sph')`, `getVersion()`, `onChange(callback)` or `destroy()`. The loader defaults to 2.0.0; use `data-engine="legacy"` to start with 1.7.3. The embed loader validates both `event.source` and `event.origin` for incoming messages.
+The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setDisabled(false)`, `setVersion('legacy' | 'sph')`, `getVersion()`, `onChange(callback)` or `destroy()`. Checked state is preserved when switching engines. `setGlow(color)` and `setMode('return' | 'pulse' | 'gyro')` apply to the legacy engine only. The loader defaults to 2.0.0; use `data-engine="legacy"` to start with 1.7.3. The embed loader validates both `event.source` and `event.origin` for incoming messages.
 
 The 1.7.3 engine retains its original `<liquid-toggle>` Web Component API and its return, pulse and gyro modes. Those controls are specific to the legacy engine.
 
