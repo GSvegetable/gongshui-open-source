@@ -4,12 +4,14 @@ import { readFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const [component, embed, page, sphComponent, sphPage] = await Promise.all([
+const [component, embed, page, sphComponent, sphPage, mathComponent, mathPage] = await Promise.all([
   read('versions/1.7.3/liquid-toggle.js'),
   read('embed.js'),
   read('versions/1.7.3/index.html'),
   read('sph-toggle.js'),
-  read('sph.html')
+  read('sph.html'),
+  read('math-toggle.js'),
+  read('math.html')
 ]);
 
 test('component is a dependency-free custom element', () => {
@@ -160,4 +162,26 @@ test('particle fluid uses damped centroid control and bounded post-solve velocit
   assert.match(sphComponent, /speed>250/);
   assert.match(sphComponent, /XSPH viscosity is applied after reconstructing velocity/);
   assert.doesNotMatch(sphComponent, /\(c\.x-this\.pos\[k\]\)\*1\.7/);
+});
+
+
+test('3.0.0 math engine implements a real-time WCSPH force model', () => {
+  assert.match(mathComponent, /customElements\.define\('mercury-math-toggle'/);
+  assert.match(mathComponent, /rho_i=sum_j m_j W_ij/);
+  assert.match(mathComponent, /Tait EOS/);
+  assert.match(mathComponent, /this\.pressure\[i\]=Math\.max\(0,/);
+  assert.match(mathComponent, /this\.gradKernel/);
+  assert.match(mathComponent, /this\.lapKernel/);
+  assert.match(mathComponent, /this\.kappa/);
+  assert.match(mathComponent, /AIR\*CD\*AREA/);
+  assert.match(mathComponent, /DT=1\/240/);
+  assert.match(mathComponent, /getContext\('webgl2'/);
+  assert.match(mathPage, /math-toggle\.js\?v=3\.0\.0/);
+  assert.match(mathPage, /gongshui:embed:ping/);
+});
+
+test('embed API can switch between legacy, PBF and WCSPH engines', () => {
+  assert.match(embed, /version === 'math' \? 'math' : 'sph'/);
+  assert.match(embed, /version === 'math' \? '3\.0\.0' : '2\.0\.1'/);
+  assert.match(embed, /\['legacy','math','sph'\]\.includes\(version\)/);
 });
