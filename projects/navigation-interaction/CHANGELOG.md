@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.0
+- Redraw all 24 symbols as individually composed, colorful pixel-art icons.
+- Refine the button blocks with layered highlights, bevels, darker side faces, and tactile pressed depth.
+- Preserve all sample indices, accessible labels, click animations, embed parameters, and selection APIs.
+
+
 ## 1.2.0
 - Add one-line script-only embedding.
 - Allow embedding one sample or a chosen subset of the 24 interactions.
