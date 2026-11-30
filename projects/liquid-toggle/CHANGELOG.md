@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.1 — 2026-11-30
+- Replaced circular reflection lobes with shaped rectangular studio-card reflections, including a broad softbox, tall strip light and overhead card.
+- Added a restrained dark reflector to create more convincing chrome contrast without drawing a thick transparent-looking rim.
+- Reduced the synthetic white hotspot so the liquid-metal surface is defined primarily by reflected studio geometry.
+- Preserved all fluid geometry, motion, collisions, interaction and physical modes.
+
+
 ## 1.6.0 — 2026-11-30
 - Reworked the mercury material as an opaque reflective conductor rather than a glass-like liquid shell.
 - Removed the artificial bright Fresnel rim and center-to-edge shading that made the surface read as a thick transparent ring.
