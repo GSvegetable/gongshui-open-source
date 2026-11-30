@@ -174,6 +174,11 @@ function setPreset(next) {
 function reportState() {
   if (!EMBED) return;
   const preset = PRESETS[state.presetIndex];
+  // 卡片窗口只跟随轨道整体位移的一部分：第一态作为基准，
+  // 后两态窗口逐步跟随，但轨道仍能明显越出窗口，保留三态构图差异。
+  const frameShiftPx = state.layout
+    ? (peakPx(preset.peak) - peakPx(PRESETS[0].peak)) * 0.35
+    : 0;
   try {
     window.parent.postMessage({
       type: '3sy:state',
@@ -182,6 +187,7 @@ function reportState() {
       peak: preset.peak,
       curve: preset.curve,
       tilt: preset.tilt,
+      frameShiftPx,
     }, '*');
   } catch (_) { /* 宿主不在了就算了 */ }
 }
