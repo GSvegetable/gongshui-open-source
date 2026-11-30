@@ -28,7 +28,7 @@
   const DT = 1 / 120;
 
   // Physics-enhanced legacy model. Length is in scene pixels; mass is proportional to area.
-  const PHYS = Object.freeze({ bodyMass:R0*R0*0.65, maxDetachedFraction:0.46, gravity:9.81, airDensity:0.0012, dragCoefficient:0.47, dynamicViscosity:0.006, surfaceTension:1200, capillaryRange:12, bulkModulus:22, pressureScale:0.003, restitution:0.34, friction:0.16, mergeSpeed:42 });                                // 物理步长
+  const PHYS = Object.freeze({ bodyMass:R0*R0*0.65, maxDetachedFraction:0.46, gravity:9.81, airDensity:0.0012, dragCoefficient:0.47, dynamicViscosity:0.006, surfaceTension:1200, capillaryRange:12, bulkModulus:22, pressureScale:0.003, restitution:0.34, friction:0.16, mergeSpeed:42 }); // Scene-scale physical coefficients.
   const VIEWPORT_SPLASH = 'splash-viewport';
   const MAX_BEADS = MAXN - TAIL - 1;
 
@@ -734,7 +734,7 @@ canvas{
         Math.abs(s.compV) < 0.4 && Math.abs(s.bul) < 0.002 && Math.abs(s.bulV) < 0.03 &&
         Math.abs(s.press - s.pressT) < 0.01 && Math.abs(s.pulse) < 0.002 && Math.abs(s.pulseV) < 0.03 && s.ag < 0.01 &&
         s.tail.every(n => Math.abs(n.x - s.x) < 0.4 && Math.abs(n.y - CY) < 0.4) &&
-        s.beads.every(b => b.mode === 0 && Math.hypot(b.vx, b.vy) < 0.35);
+        s.beads.every(b => Math.hypot(b.vx, b.vy) < 0.35);
     }
 
     /* ---------- 循环(静止时自动停止,不耗电) ---------- */
