@@ -509,8 +509,10 @@ canvas{
       const bl = 1 + s.bul;
       const massScale = Math.sqrt(Math.max(0.72, 1 - s.massDetached / (R0 * R0 * 0.65)));
       const pulse = this._mode === 'pulse' ? s.pulse : 0;
-      const a = R0 * bl * massScale * (1 + st - sq + pr * 0.8 + pulse * 0.18);
-      const b = Math.min(R0 * bl * massScale * (1 + pr * 0.2 - pulse * 0.055) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 47);
+      // Pulse scales the droplet uniformly; it must not distort the aspect ratio.
+      const pulseScale = 1 + pulse * 0.10;
+      const a = R0 * bl * massScale * (1 + st - sq + pr * 0.8) * pulseScale;
+      const b = Math.min(R0 * bl * massScale * (1 + pr * 0.2) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9) * pulseScale, 47);
       return { a, b };
     }
 
