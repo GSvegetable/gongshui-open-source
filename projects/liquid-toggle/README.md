@@ -1,0 +1,47 @@
+# Liquid Mercury Toggle / 水银液态开关
+
+Version: **1.0.0**
+
+A tactile, liquid-metal switch built as a zero-dependency Web Component. Its primary renderer uses WebGL2 metaballs, environment-reflection shading and a spring-based physics system; browsers without WebGL2 fall back to Canvas 2D.
+
+## Highlights
+- Mercury-like deformation, elastic drag, impact compression and detached droplets.
+- Click, pointer drag, touch and keyboard interaction.
+- Reusable `<liquid-toggle>` custom element; no framework or runtime dependency.
+- Configurable glow color and width.
+- Form-associated custom element with checked state, disabled state and form reset/restore support.
+- Reduced-motion-aware particle and deformation behavior.
+- Isolated iframe embed loader for portfolio and third-party pages.
+
+## Standalone preview
+
+Open `index.html`. Hosted demo:
+https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/
+
+## Use as a Web Component
+
+```html
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/liquid-toggle.js"></script>
+<liquid-toggle checked aria-label="Night mode" name="night-mode" value="on"></liquid-toggle>
+```
+
+Attributes: `checked`, `disabled`, `glow`, `name`, `value`. Set `--lt-width` for width and `--lt-glow` for the CSS accent color. The element exposes `checked`, `disabled`, `value` and `toggle()`. User changes emit bubbling, composed `input` and `change` events with `event.detail.checked`.
+
+## Embed as an isolated preview
+
+```html
+<div id="mercury-toggle" style="width:100%;aspect-ratio:2.14"></div>
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.0.0" data-target="mercury-toggle"></script>
+```
+
+The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setGlow('#ff7a59')`, `setDisabled(false)`, `onChange(callback)` or `destroy()`. The iframe validates both `event.source` and `event.origin` for incoming messages. It does not read host-page globals, storage, or DOM.
+
+## Rendering and performance
+
+The main path uses one fullscreen WebGL2 triangle and a bounded metaball field. Physics advances at a fixed 120 Hz step, while rendering is demand-driven and stops after the switch and droplets settle. Render resolution is capped and can step down when sustained frame time is high. The 2D fallback preserves switch interaction with a simplified metallic appearance.
+
+No external images, fonts, libraries, APIs, or build step are required.
+
+## License
+
+This project retains the author's copyright. No separate reuse license is granted by this directory; check with the author before redistributing or incorporating the source into another product.

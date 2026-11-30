@@ -1,0 +1,718 @@
+/*!
+ * <liquid-toggle>  水银液态开关
+ * 零依赖 · WebGL2 渲染 · 不支持 WebGL2 时自动降级为 2D
+ *
+ * 用法:
+ *   <script src="/liquid-toggle.js"></script>
+ *   <liquid-toggle checked aria-label="夜间模式"></liquid-toggle>
+ *
+ * 属性:  checked  disabled  glow="#38e8c6"  name  value
+ * 事件:  input / change   (e.detail.checked)
+ * 方法:  el.toggle()      属性: el.checked / el.disabled
+ * 尺寸:  liquid-toggle { --lt-width: 280px }   高度按比例自动
+ * 颜色:  glow="#ff7a59"  或  liquid-toggle { --lt-glow: #ff7a59 }
+ *
+ * 注意: 水珠会飞出开关外约 27% 宽度,父容器不要设 overflow:hidden。
+ */
+(() => {
+  'use strict';
+  if (window.customElements && customElements.get('liquid-toggle')) return;
+
+  /* ================= 几何(逻辑单位,整体按宿主宽度等比缩放) ================= */
+  const W = 240, H = 112, BZ = 13, PAD = 66, R0 = 34, CY = H / 2;
+  const XL = BZ + R0 + 5, XR = W - BZ - R0 - 5;      // 水银静止时的圆心位置
+  const WALL_L = BZ, WALL_R = W - BZ;                // 凹槽内壁
+  const MAXN = 36, TAIL = 5;
+  const TR = [0.86, 0.74, 0.62, 0.50, 0.40];         // 拖尾各节半径比例
+  const TAIL_RATE = [30, 21, 15, 11, 8];             // 拖尾各节跟随速度,越小越滞后
+  const DT = 1 / 120;                                // 物理步长
+  const HOLD_MIN = 1.0, HOLD_MAX = 1.2;              // 残留水珠停留时间(秒),之后自己流回去
+  const MAX_BEADS = MAXN - TAIL - 1;
+
+  const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+  function parseColor(str) {
+    const c = document.createElement('canvas').getContext('2d');
+    c.fillStyle = '#000'; c.fillStyle = str;
+    const v = c.fillStyle;
+    if (v[0] === '#') return [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16) / 255);
+    const m = v.match(/[\d.]+/g);
+    return [m[0] / 255, m[1] / 255, m[2] / 255];
+  }
+
+  /* ================= 着色器 ================= */
+  const VERT = '#version 300 es\n' + `
+void main(){
+  vec2 v = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(v * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  const FRAG = '#version 300 es\n' + `
+precision highp float;
+#define MAXN ${MAXN}
+#define K 0.115
+out vec4 oc;
+
+uniform vec2  uRes;
+uniform vec2  uSize;
+uniform float uPad;
+uniform float uPx;
+uniform vec2  uTrack;
+uniform float uBz;
+uniform vec4  uHead;
+uniform int   uN;
+uniform vec4  uA[MAXN];
+uniform float uR[MAXN];
+uniform vec4  uBox;
+uniform float uOn;
+uniform float uAg;
+uniform float uT;
+uniform vec3  uGlow;
+uniform vec2  uRest;
+
+float hash(vec2 p){
+  vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+  p3 += dot(p3, p3.yzx + 33.33);
+  return fract((p3.x + p3.y) * p3.z);
+}
+
+vec4 over(vec4 a, vec4 b){ return a + b * (1.0 - a.a); }
+
+float sdTrack(vec2 p, out vec2 g){
+  vec2 q = p - uTrack * 0.5;
+  float hh = uTrack.y * 0.5;
+  float hw = uTrack.x * 0.5 - hh;
+  vec2 v = vec2(max(abs(q.x) - hw, 0.0) * sign(q.x), q.y);
+  float l = length(v);
+  g = v / max(l, 1e-4);
+  return l - hh;
+}
+float sdTrackD(vec2 p){ vec2 g; return sdTrack(p, g); }
+
+// 摄影棚环境反射:亮天空 + 地平线 + 暗地面 + 柔光箱 + 灯条
+vec3 env(vec3 r){
+  float z = r.z;
+  vec3 sky = mix(vec3(0.90, 0.94, 1.00), vec3(0.52, 0.57, 0.68), smoothstep(0.0, 0.95, z));
+  float gd = clamp(-z, 0.0, 1.0);
+  vec3 gnd = mix(vec3(0.10, 0.11, 0.14), vec3(0.012, 0.014, 0.020), smoothstep(0.0, 0.8, gd));
+  gnd += uGlow * uOn * 0.5 * smoothstep(0.2, 1.0, gd);
+  vec3 c = mix(gnd, sky, smoothstep(-0.10, 0.12, z));
+  vec3 kd = normalize(vec3(-0.50, -0.60, 0.62));
+  float kk = dot(r, kd);
+  c += vec3(1.55, 1.50, 1.44) * smoothstep(0.915, 0.975, kk);
+  c += vec3(0.30, 0.34, 0.42) * smoothstep(0.60, 0.95, kk);
+  vec3 sd = normalize(vec3(0.78, 0.52, 0.30));
+  float ss = dot(r, sd);
+  c += vec3(0.38, 0.62, 0.85) * smoothstep(0.945, 0.985, ss);
+  c += vec3(0.10, 0.14, 0.20) * smoothstep(0.70, 0.95, ss);
+  vec3 wd = normalize(vec3(-0.70, 0.60, 0.25));
+  c += vec3(0.90, 0.55, 0.35) * smoothstep(0.955, 0.99, dot(r, wd)) * 0.35;
+  return c;
+}
+
+void main(){
+  vec2 fc = gl_FragCoord.xy;
+  vec2 p = vec2(fc.x, uRes.y - fc.y) / uRes * uSize - vec2(uPad);
+  float px = uPx;
+  float cy = uTrack.y * 0.5;
+
+  vec2 g0;
+  float dt = sdTrack(p, g0);
+
+  // 1) 外部投影 + 开启时的光晕
+  float dsh = sdTrackD(p - vec2(2.0, 12.0));
+  vec4 col = vec4(0.0, 0.0, 0.0, 0.60 * (1.0 - smoothstep(-10.0, 26.0, dsh)));
+  float halo = uOn * 0.42 * exp(-max(dt, 0.0) / 14.0);
+  col = over(vec4(uGlow * halo, halo), col);
+
+  // 2) 开关本体:金属斜面边框 + 凹槽
+  float cov = 1.0 - smoothstep(-0.7 * px, 0.7 * px, dt);
+  if (cov > 0.0) {
+    float u = clamp(-dt / uBz, 0.0, 1.0);
+
+    float sOut = (1.0 - smoothstep(0.0, 0.42, u)) * 0.93;
+    float sIn  = smoothstep(0.58, 1.0, u) * 0.93;
+    vec2 bn = g0 * (sOut - sIn);
+    float bz = sqrt(max(1.0 - dot(bn, bn), 0.03));
+    vec3 bR = vec3(2.0 * bz * bn, 2.0 * bz * bz - 1.0);
+    vec3 bez = env(bR) * vec3(0.58, 0.61, 0.68) + 0.012;
+    bez += uGlow * uOn * 0.28 * smoothstep(0.62, 1.0, u);
+    bez *= 0.965 + 0.07 * hash(fc);
+
+    float dw = -dt - uBz;
+    float wm = smoothstep(-0.8 * px, 0.8 * px, dw);
+    vec3 wc = vec3(0.028, 0.034, 0.046) + vec3(0.010, 0.012, 0.016) * clamp(1.0 - p.y / uTrack.y, 0.0, 1.0);
+    float ao = exp(-max(dw, 0.0) / 10.0);
+    float cs = smoothstep(-uBz - 3.0, -uBz + 3.0, sdTrackD(p + vec2(-0.7071, -0.7071) * 8.0));
+    wc *= (1.0 - 0.60 * ao) * (1.0 - 0.55 * cs);
+
+    vec2 hv = (p - uHead.xy) * vec2(0.62, 1.0);
+    float glw = uOn * (0.20 + 1.0 * exp(-length(hv) / 58.0));
+    wc += uGlow * glw * 0.25 * (0.45 + 0.55 * (1.0 - 0.7 * ao));
+
+    // 凹刻标记:左边圆环(关),右边竖线(开)
+    float mr = abs(length(p - vec2(uRest.x, cy)) - 8.5) - 1.3;
+    vec2 pb = p - vec2(uRest.y, cy);
+    float mb = length(vec2(pb.x, pb.y - clamp(pb.y, -8.5, 8.5))) - 1.5;
+    float mk = 1.0 - smoothstep(-px, px, min(mr, mb));
+    wc = mix(wc, vec3(0.17, 0.20, 0.26), mk * 0.9);
+
+    vec3 body = mix(bez, wc, wm);
+    col = over(vec4(body * cov, cov), col);
+  }
+
+  // 3) 水银
+  if (p.x > uBox.x && p.y > uBox.y && p.x < uBox.z && p.y < uBox.w) {
+    vec2 psh = p - vec2(3.0, 10.0);
+    float S = 0.0, SR = 0.0, ds = 1e4;
+    vec2 SG = vec2(0.0);
+    {
+      vec2 ab = uHead.zw;
+      vec2 q = p - uHead.xy;
+      float rr = min(ab.x, ab.y);
+      float dh = (length(q / ab) - 1.0) * rr;
+      vec2 gq = q / (ab * ab);
+      float e = exp(-K * dh);
+      S += e; SR += e * rr; SG += e * gq / max(length(gq), 1e-4);
+      ds = min(ds, (length((psh - uHead.xy) / ab) - 1.0) * rr);
+    }
+    for (int i = 0; i < MAXN; i++) {
+      if (i >= uN) break;
+      vec4 a = uA[i];
+      float r = uR[i];
+      vec2 ba = a.zw;
+      float il = 1.0 / max(dot(ba, ba), 1e-4);
+      vec2 pa = p - a.xy;
+      vec2 v = pa - ba * clamp(dot(pa, ba) * il, 0.0, 1.0);
+      float l = length(v);
+      float e = exp(-K * (l - r));
+      S += e; SR += e * r; SG += e * v / max(l, 1e-4);
+      vec2 pq = psh - a.xy;
+      vec2 vq = pq - ba * clamp(dot(pq, ba) * il, 0.0, 1.0);
+      ds = min(ds, length(vq) - r);
+    }
+    float d = -log(max(S, 1e-9)) / K;
+
+    float shA = (1.0 - smoothstep(-5.0, 14.0, ds)) * 0.55;
+    col = over(vec4(0.0, 0.0, 0.0, shA), col);
+
+    if (d < px) {
+      float reff = SR / S;
+      vec2 dir = SG / max(length(SG), 1e-4);
+      float m = clamp(1.0 + d / reff, 0.0, 1.0);
+      vec2 wv = vec2(sin(p.x * 0.44 + uT * 11.0), cos(p.y * 0.39 - uT * 9.0)) * 0.05 * uAg;
+      vec2 nxy = (dir + wv) * m;
+      float nl = length(nxy);
+      nxy *= min(1.0, 0.997 / max(nl, 1e-4));
+      float nz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
+      vec3 n = vec3(nxy, nz);
+      vec3 R = vec3(2.0 * nz * nxy, 2.0 * nz * nz - 1.0);
+
+      vec3 mc = env(R) * vec3(0.93, 0.96, 1.0);
+      float fr = pow(1.0 - nz, 4.0);
+      mc = mc * (0.86 + 0.14 * fr) + fr * 0.20 * mix(vec3(0.75, 0.86, 1.0), uGlow, uOn * 0.7);
+      vec3 L = normalize(vec3(-0.50, -0.60, 0.62));
+      vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
+      mc += vec3(pow(max(dot(n, H), 0.0), 240.0) * 1.4);
+      mc *= 0.80 + 0.20 * smoothstep(0.0, 2.6, -d);
+      mc = clamp(mc, 0.0, 1.0);
+
+      float aa = 1.0 - smoothstep(-0.6 * px, 0.6 * px, d);
+      col = over(vec4(mc * aa, aa), col);
+    }
+  }
+
+  col.rgb += vec3((hash(fc) - 0.5) * (1.5 / 255.0)) * col.a;   // 抖动,消除暗部色带
+  col.rgb = min(col.rgb, vec3(col.a));
+  oc = col;
+}`;
+
+  const CSS = `
+:host{
+  --lt-width:240px;
+  display:inline-block;position:relative;vertical-align:middle;
+  width:var(--lt-width);aspect-ratio:${W}/${H};border-radius:999px;
+  cursor:pointer;outline:none;touch-action:pan-y;
+  user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;
+}
+:host([disabled]),:host([data-form-disabled]){cursor:not-allowed;opacity:.45;filter:grayscale(.5)}
+:host(:focus-visible){outline:2px solid var(--lt-focus,rgba(255,255,255,.85));outline-offset:7px}
+canvas{
+  position:absolute;pointer-events:none;
+  left:${-PAD / W * 100}%;top:${-PAD / H * 100}%;
+  width:${(W + 2 * PAD) / W * 100}%;height:${(H + 2 * PAD) / H * 100}%;
+}
+.fb{display:none;position:absolute;inset:0;border-radius:999px;box-sizing:border-box;
+  border:calc(var(--u,1) * ${BZ}px) solid transparent;
+  background:
+    radial-gradient(120% 160% at 30% 10%,#1a2030,#080a0f 70%) padding-box,
+    linear-gradient(160deg,#b4bccd,#4a5263 22%,#12151c 50%,#323a4b 78%,#b9c1d2) border-box;
+  box-shadow:inset 0 6px 14px rgba(0,0,0,.85),0 12px 28px rgba(0,0,0,.55),
+    0 0 calc(var(--on,0) * 38px) rgba(56,232,198,calc(var(--on,0) * .5))}
+:host(.is-fallback) .fb{display:block}
+`;
+
+  class LiquidToggle extends HTMLElement {
+    static get observedAttributes() { return ['checked', 'disabled', 'glow', 'value']; }
+    static get formAssociated() { return true; }
+
+    constructor() {
+      super();
+      try { this._in = this.attachInternals(); } catch (_) { this._in = null; }
+      const root = this.attachShadow({ mode: 'open' });
+      root.innerHTML = '<style>' + CSS + '</style><div class="fb"></div>';
+      this._fb = root.querySelector('.fb');
+      this._A = new Float32Array(MAXN * 4);
+      this._Rr = new Float32Array(MAXN);
+      this._glow = [0.22, 0.91, 0.78];
+      this._initialChecked = null;
+      this._formDisabled = false;
+      this._q = 1; this._ft = 0.0167; this._warm = 0; this._acc = 0; this._last = 0;
+      this._running = false; this._ready = false; this._lost = false;
+      this._gl = null; this._ctx2d = null; this._n = 0; this._box = [0, 0, 0, 0];
+      this._sh = { a: R0, b: R0 };
+      this._rm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+      this._s = {
+        x: XL, v: 0, on: false, aim: XL,
+        drag: false, moved: false, pid: -1, startPx: 0, startX: XL, dragTarget: XL,
+        press: 0, pressT: 0, comp: 0, compV: 0, bul: 0, bulV: 0, ag: 0,
+        hit: 0, emit: 0, t: 0, beads: [],
+        tail: Array.from({ length: TAIL }, () => ({ x: XL, y: CY }))
+      };
+      this._frame = this._frame.bind(this);
+      this._makeCanvas();
+
+      this.addEventListener('pointerdown', e => this._down(e));
+      this.addEventListener('pointermove', e => this._move(e));
+      this.addEventListener('pointerup', e => this._up(e));
+      this.addEventListener('pointercancel', e => this._up(e));
+      this.addEventListener('lostpointercapture', e => this._up(e));
+      this.addEventListener('keydown', e => this._key(e));
+      this.addEventListener('contextmenu', e => e.preventDefault());
+      this.addEventListener('click', e => { if (e.detail === 0 && !this.disabled) this._commit(!this.checked); });
+    }
+
+    /* ---------- 生命周期与属性 ---------- */
+    connectedCallback() {
+      if (this._initialChecked === null) this._initialChecked = this.checked;
+      if (!this.hasAttribute('role')) this.setAttribute('role', 'switch');
+      this._syncDisabled();
+      this._readGlow();
+      this._initRenderer();
+      this._syncState(true);
+      this._ro = new ResizeObserver(() => this._resize());
+      this._ro.observe(this);
+      this._ready = true;
+      this._resize();
+    }
+    disconnectedCallback() {
+      if (this._ro) this._ro.disconnect();
+      cancelAnimationFrame(this._raf);
+      this._running = false;
+    }
+    attributeChangedCallback(name, oldV, newV) {
+      if (oldV === newV) return;
+      if (name === 'checked') this._syncState(false);
+      else if (name === 'disabled') this._syncDisabled();
+      else if (name === 'glow') { this._readGlow(); this._render(); }
+      else if (name === 'value') this._syncFormValue();
+    }
+
+    get checked() { return this.hasAttribute('checked'); }
+    set checked(v) { this.toggleAttribute('checked', !!v); }
+    get disabled() { return this.hasAttribute('disabled') || this._formDisabled; }
+    set disabled(v) { this.toggleAttribute('disabled', !!v); }
+    get value() { return this.getAttribute('value') || 'on'; }
+    set value(v) { this.setAttribute('value', String(v)); }
+    formDisabledCallback(disabled) { this._formDisabled = !!disabled; this._syncDisabled(); }
+    formResetCallback() { if (this._initialChecked !== null) this.checked = this._initialChecked; }
+    formStateRestoreCallback(state) { this.checked = state === 'checked'; }
+    toggle() { if (!this.disabled) this._commit(!this.checked); }
+
+    _syncDisabled() {
+      const d = this.disabled;
+      this.setAttribute('aria-disabled', String(d));
+      this.toggleAttribute('data-form-disabled', this._formDisabled);
+      this.tabIndex = d ? -1 : 0;
+      if (d && this._s.drag) {
+        const pointerId = this._s.pid;
+        this._s.drag = false; this._s.pressT = 0; this._s.aim = this._s.on ? XR : XL;
+        try { if (this.hasPointerCapture(pointerId)) this.releasePointerCapture(pointerId); } catch (_) { /* 忽略 */ }
+        this._wake();
+      }
+    }
+    _readGlow() {
+      const v = this.getAttribute('glow') || getComputedStyle(this).getPropertyValue('--lt-glow').trim();
+      this._glow = [0.22, 0.91, 0.78];
+      if (v) { try { this._glow = parseColor(v); } catch (_) { /* 保持默认色 */ } }
+    }
+    _syncState(force) {
+      const on = this.hasAttribute('checked'), s = this._s;
+      if (on === s.on && !force) return;
+      s.on = on;
+      this.setAttribute('aria-checked', String(on));
+      this._syncFormValue();
+      if (force || !this._ready) {
+        s.x = s.aim = on ? XR : XL; s.v = 0;
+        s.tail.forEach(n => { n.x = s.x; n.y = CY; });
+        s.beads.length = 0; s.comp = s.compV = s.bul = s.bulV = 0;
+      } else {
+        s.aim = on ? XR + 70 : XL - 70;      // 瞄准墙外,保证以足够速度撞到头
+        this._wake();
+      }
+    }
+    _syncFormValue() {
+      if (!this._in || typeof this._in.setFormValue !== 'function') return;
+      try { this._in.setFormValue(this.checked ? this.value : null, this.checked ? 'checked' : null); } catch (_) { /* 忽略 */ }
+    }
+    _commit(on) {
+      if (on === this.checked) return;
+      this.toggleAttribute('checked', on);
+      const detail = { checked: on };
+      this.dispatchEvent(new CustomEvent('input', { bubbles: true, composed: true, detail }));
+      this.dispatchEvent(new CustomEvent('change', { bubbles: true, composed: true, detail }));
+    }
+
+    /* ---------- 交互 ---------- */
+    _lx(e) { const r = this.getBoundingClientRect(); return (e.clientX - r.left) / r.width * W; }
+    _down(e) {
+      if (this.disabled || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      const s = this._s;
+      try { this.setPointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
+      s.drag = true; s.moved = false; s.pid = e.pointerId;
+      s.startPx = this._lx(e); s.startX = s.x; s.dragTarget = s.x;
+      s.pressT = 1;
+      this._wake();
+    }
+    _move(e) {
+      const s = this._s;
+      if (!s.drag || e.pointerId !== s.pid) return;
+      const dx = this._lx(e) - s.startPx;
+      if (Math.abs(dx) > 4) s.moved = true;
+      s.dragTarget = s.startX + dx;
+    }
+    _up(e) {
+      const s = this._s;
+      if (!s.drag || e.pointerId !== s.pid) return;
+      s.drag = false; s.pressT = 0;
+      try { this.releasePointerCapture(e.pointerId); } catch (_) { /* 忽略 */ }
+      const cancelled = e.type !== 'pointerup';
+      let on = s.on;
+      if (s.moved) on = (s.x + s.v * 0.10) > (XL + XR) / 2;   // 拖动:按位置加一点速度判断
+      else if (!cancelled) on = !s.on;                         // 点击:直接切换
+      if (on !== s.on) this._commit(on); else s.aim = s.on ? XR : XL;
+      this._wake();
+    }
+    _key(e) {
+      if (this.disabled) return;
+      const k = e.key;
+      if (k === ' ' || k === 'Enter') { e.preventDefault(); this._commit(!this.checked); }
+      else if (k === 'ArrowRight' || k === 'End') { e.preventDefault(); this._commit(true); }
+      else if (k === 'ArrowLeft' || k === 'Home') { e.preventDefault(); this._commit(false); }
+    }
+
+    /* ---------- 物理 ---------- */
+    _shape() {
+      const s = this._s;
+      const st = clamp(Math.abs(s.v) / 1000, 0, 0.26) * (this._rm ? 0.3 : 1);   // 速度拉长
+      const sq = s.comp * 0.017;                                                // 撞墙挤压(负值=拉伸)
+      const pr = s.press * 0.06;                                                // 按下时鼓起
+      const bl = 1 + s.bul;
+      const a = R0 * bl * (1 + st - sq + pr * 0.8);
+      const b = Math.min(R0 * bl * (1 + pr * 0.2) / Math.pow(Math.max(1 + st - sq, 0.5), 0.9), 41);
+      return { a, b };
+    }
+
+    _step(dt) {
+      const s = this._s, rm = this._rm;
+      s.t += dt;
+      const sh = this._shape();
+      const lo = WALL_L + sh.a, hi = WALL_R - sh.a;
+
+      let k, c, target;
+      if (s.drag) { k = 820; c = 44; target = clamp(s.dragTarget, lo, hi); }
+      else { k = 90; c = rm ? 24 : 19; target = s.aim; }
+
+      let compT = 0;
+      if (s.drag) {
+        const over = s.dragTarget > hi ? s.dragTarget - hi : s.dragTarget < lo ? lo - s.dragTarget : 0;
+        compT = clamp(over * 0.14, 0, 6);          // 硬顶着墙拖:水银被挤扁
+      }
+
+      s.v += (k * (target - s.x) - c * s.v) * dt;
+      s.x += s.v * dt;
+
+      // 撞墙:挤压回弹 + 向外溅出
+      if (s.x > hi || s.x < lo) {
+        const dir = s.x > hi ? 1 : -1, vin = s.v * dir;
+        s.x = dir > 0 ? hi : lo;
+        if (vin > 0) {
+          s.v = -s.v * 0.2;
+          s.compV += clamp(vin * 0.2, 0, 150);
+          if (vin > 170 && s.hit <= 0) { this._splash(dir, vin); s.hit = 0.25; }
+        }
+        if (!s.drag) s.aim = s.on ? XR : XL;
+      }
+      s.hit -= dt;
+
+      s.compV += (520 * (compT - s.comp) - 15 * s.compV) * dt; s.comp += s.compV * dt;
+      s.bulV += (260 * -s.bul - 9 * s.bulV) * dt; s.bulV = clamp(s.bulV, -1.2, 1.2);
+      s.bul = clamp(s.bul + s.bulV * dt, -0.08, 0.16);
+      s.press += (s.pressT - s.press) * (1 - Math.exp(-dt * 18));
+      s.ag += (clamp(Math.abs(s.v) / 500, 0, 1) - s.ag) * (1 - Math.exp(-dt * 8));
+
+      // 拖尾:逐节弹性跟随,速度越快拉得越长
+      let px = s.x, py = CY;
+      const wig = Math.min(Math.abs(s.v) / 520, 1) * 2.2;
+      for (let i = 0; i < TAIL; i++) {
+        const n = s.tail[i], f = 1 - Math.exp(-dt * TAIL_RATE[i]);
+        n.x += (px - n.x) * f;
+        n.y += (CY + Math.sin(s.t * 17 - i * 1.35) * wig * (0.5 + i * 0.45) - n.y) * f;
+        px = n.x; py = n.y;
+      }
+
+      // 路径残留:按走过的距离,从拖尾里"漏"出小水珠
+      const sp = Math.abs(s.v);
+      if (sp > 130 && !rm) {
+        s.emit += sp * dt;
+        const gap = lerp(15, 9, clamp(sp / 700, 0, 1));
+        while (s.emit > gap) { s.emit -= gap * rnd(0.7, 1.3); this._emitTrail(sp); }
+      } else s.emit = Math.min(s.emit, 4);
+
+      this._stepBeads(dt, sh);
+    }
+
+    _addBead(x, y, vx, vy, r, fr) {
+      const B = this._s.beads;
+      if (B.length >= MAX_BEADS - 4) { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
+      if (B.length >= MAX_BEADS) return;
+      B.push({ x, y, vx, vy, r, fr, age: 0, hold: rnd(HOLD_MIN, HOLD_MAX), mode: 0, rt: 0, ph: Math.random() * 6.283, k: 1, dead: false });
+    }
+    _emitTrail(sp) {
+      const s = this._s, sf = clamp((sp - 130) / 600, 0, 1);
+      const nd = s.tail[1 + Math.floor(Math.random() * (TAIL - 1))];
+      const r = lerp(2.3, 6.2, clamp(sf * Math.random() * 0.7 + sf * 0.3, 0, 1)) * rnd(0.8, 1.1);
+      const spread = 8 * (0.5 + sf * 0.7);
+      this._addBead(nd.x + rnd(-3, 3), CY + (Math.random() + Math.random() - 1) * spread, s.v * rnd(0.04, 0.14), 0, r, 10);
+    }
+    _splash(dir, vin) {
+      if (this._rm) return;
+      const s = this._s, sf = clamp((Math.abs(vin) - 170) / 520, 0, 1);
+      const n = Math.round(7 + sf * 9);
+      for (let i = 0; i < n; i++) {
+        const ang = rnd(-1.15, 1.15), t = Math.random();
+        const r = t < 0.68 ? rnd(1.8, 3.4) : t < 0.93 ? rnd(3.6, 5.6) : rnd(5.8, 7.6);
+        const spd = rnd(170, 560) * (0.4 + 0.6 * sf) * Math.pow(3.6 / r, 0.35);
+        this._addBead(s.x + dir * (28 + rnd(0, 4)), CY + Math.sin(ang) * rnd(6, 22),
+          dir * Math.cos(ang) * spd, Math.sin(ang) * spd, r, 5.2);
+      }
+      s.bulV += 0.25 * sf;
+    }
+    _stepBeads(dt, sh) {
+      const s = this._s, B = s.beads, a = sh.a;
+      for (const b of B) {
+        b.age += dt;
+        if (b.mode === 0) {
+          // 停留阶段:带摩擦的滑行,然后静止
+          const f = Math.exp(-dt * b.fr);
+          b.vx *= f; b.vy = b.vy * f + 55 * dt;
+          b.x += b.vx * dt; b.y += b.vy * dt;
+          const xa = -PAD + b.r + 4, xb = W + PAD - b.r - 4, ya = -PAD + b.r + 4, yb = H + PAD - b.r - 4;
+          if (b.x < xa) { b.x = xa; b.vx = Math.abs(b.vx) * 0.3; } else if (b.x > xb) { b.x = xb; b.vx = -Math.abs(b.vx) * 0.3; }
+          if (b.y < ya) { b.y = ya; b.vy = Math.abs(b.vy) * 0.3; } else if (b.y > yb) { b.y = yb; b.vy = -Math.abs(b.vy) * 0.3; }
+          if (b.age >= b.hold) { b.mode = 1; b.rt = 0; }
+        } else {
+          // 回流阶段:越流越快,进入主体后缩小并被吸收
+          b.rt += dt;
+          const dx = s.x - b.x, dy = CY - b.y, d = Math.hypot(dx, dy) || 1;
+          const ramp = sstep(0, 0.5, b.rt), sp = 55 + 830 * ramp * ramp, kk = 1 - Math.exp(-dt * 9);
+          b.vx += (dx / d * sp - b.vx) * kk;
+          b.vy += (dy / d * sp - b.vy) * kk;
+          b.x += b.vx * dt; b.y += b.vy * dt;
+          b.k = sstep(a * 0.12, a * 0.95, d);
+          if (b.k * b.r < 0.35 || d < a * 0.12) { b.dead = true; s.bulV += 0.028 * b.r * b.r; }
+        }
+      }
+      // 靠得很近的静止水珠会融合成大水珠
+      for (let i = 0; i < B.length; i++) {
+        const p = B[i];
+        if (p.dead || p.mode || p.age < 0.25) continue;
+        for (let j = i + 1; j < B.length; j++) {
+          const q = B[j];
+          if (q.dead || q.mode || q.age < 0.25) continue;
+          if (Math.hypot(p.x - q.x, p.y - q.y) < 0.6 * (p.r + q.r)) {
+            const a1 = p.r * p.r, a2 = q.r * q.r, t = a2 / (a1 + a2);
+            p.x += (q.x - p.x) * t; p.y += (q.y - p.y) * t;
+            p.vx += (q.vx - p.vx) * t; p.vy += (q.vy - p.vy) * t;
+            p.r = Math.min(Math.sqrt(a1 + a2), 9);
+            p.hold = Math.max(p.hold, q.hold);
+            q.dead = true;
+          }
+        }
+      }
+      s.beads = B.filter(b => !b.dead);
+    }
+    _settled() {
+      const s = this._s;
+      if (s.drag) return false;
+      const rest = s.on ? XR : XL;
+      return Math.abs(s.v) < 1.5 && Math.abs(s.x - rest) < 0.2 && Math.abs(s.comp) < 0.04 &&
+        Math.abs(s.compV) < 0.4 && Math.abs(s.bul) < 0.002 && Math.abs(s.bulV) < 0.03 &&
+        Math.abs(s.press - s.pressT) < 0.01 && s.ag < 0.01 && !s.beads.length &&
+        s.tail.every(n => Math.abs(n.x - s.x) < 0.4 && Math.abs(n.y - CY) < 0.4);
+    }
+
+    /* ---------- 循环(静止时自动停止,不耗电) ---------- */
+    _wake() {
+      if (this._running || !this._ready) return;
+      this._running = true; this._warm = 0; this._acc = 0; this._last = performance.now();
+      this._raf = requestAnimationFrame(this._frame);
+    }
+    _frame(now) {
+      const dtr = clamp((now - this._last) / 1000, 0, 0.05);
+      this._last = now;
+      this._acc += dtr;
+      let n = 0;
+      while (this._acc >= DT && n < 10) { this._step(DT); this._acc -= DT; n++; }
+      if (n === 10) this._acc = 0;
+      this._render();
+      // 自适应画质:帧率持续偏低就降低渲染分辨率
+      if (++this._warm > 15) {
+        this._ft += (dtr - this._ft) * 0.1;
+        if (this._ft > 0.028 && this._q > 0.62) { this._q = Math.max(0.62, this._q - 0.13); this._ft = 0.0167; this._resize(); }
+      }
+      if (this._settled()) { this._running = false; return; }
+      this._raf = requestAnimationFrame(this._frame);
+    }
+
+    /* ---------- 渲染 ---------- */
+    _makeCanvas() {
+      if (this._cv) this._cv.remove();
+      const cv = document.createElement('canvas');
+      cv.setAttribute('aria-hidden', 'true');
+      cv.addEventListener('webglcontextlost', e => { e.preventDefault(); this._lost = true; });
+      cv.addEventListener('webglcontextrestored', () => {
+        this._lost = false;
+        try { this._buildGL(); this._resize(); } catch (_) { /* 忽略 */ }
+      });
+      this.shadowRoot.appendChild(cv);
+      this._cv = cv;
+    }
+    _initRenderer() {
+      if (this._gl || this._ctx2d) return;
+      let ok = false;
+      try { ok = this._buildGL(); } catch (err) { console.warn('[liquid-toggle] WebGL2 不可用,降级为 2D:', err); }
+      if (!ok) {
+        this._gl = null;
+        this._makeCanvas();                       // 画布一旦创建过 webgl 上下文就不能再取 2d,所以换一块
+        this._ctx2d = this._cv.getContext('2d');
+        this.classList.add('is-fallback');
+      }
+    }
+    _buildGL() {
+      const gl = this._cv.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false });
+      if (!gl) return false;
+      const mk = (type, src) => {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src); gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(sh));
+        return sh;
+      };
+      const pr = gl.createProgram();
+      gl.attachShader(pr, mk(gl.VERTEX_SHADER, VERT));
+      gl.attachShader(pr, mk(gl.FRAGMENT_SHADER, FRAG));
+      gl.linkProgram(pr);
+      if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(pr));
+      gl.useProgram(pr);
+      const U = {};
+      ['uRes', 'uSize', 'uPad', 'uPx', 'uTrack', 'uBz', 'uHead', 'uN', 'uA', 'uR', 'uBox', 'uOn', 'uAg', 'uT', 'uGlow', 'uRest']
+        .forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
+      gl.uniform2f(U.uSize, W + 2 * PAD, H + 2 * PAD);
+      gl.uniform1f(U.uPad, PAD);
+      gl.uniform2f(U.uTrack, W, H);
+      gl.uniform1f(U.uBz, BZ);
+      gl.uniform2f(U.uRest, XL, XR);
+      this._gl = gl; this._U = U;
+      return true;
+    }
+    _resize() {
+      const cv = this._cv;
+      if (!cv || !this.isConnected) return;
+      const r = this.getBoundingClientRect();
+      if (!r.width) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2.5) * this._q;
+      const sc = r.width / W * dpr;
+      const cw = Math.max(2, Math.round((W + 2 * PAD) * sc)), ch = Math.max(2, Math.round((H + 2 * PAD) * sc));
+      if (cv.width !== cw || cv.height !== ch) { cv.width = cw; cv.height = ch; }
+      this._fb.style.setProperty('--u', (this.offsetWidth / W).toFixed(4));
+      this._render();
+    }
+    _scene() {
+      const s = this._s, A = this._A, Rr = this._Rr, sh = this._shape();
+      let n = 0, x0 = s.x - sh.a, x1 = s.x + sh.a, y0 = CY - sh.b, y1 = CY + sh.b;
+      const put = (x, y, tx, ty, r) => {
+        if (n >= MAXN) return;
+        const i = n * 4;
+        A[i] = x; A[i + 1] = y; A[i + 2] = tx; A[i + 3] = ty; Rr[n] = r; n++;
+        x0 = Math.min(x0, x - r, x + tx - r); x1 = Math.max(x1, x + r, x + tx + r);
+        y0 = Math.min(y0, y - r, y + ty - r); y1 = Math.max(y1, y + r, y + ty + r);
+      };
+      for (let i = 0; i < TAIL; i++) {
+        const nd = s.tail[i];
+        const vis = sstep(2.5, 15, Math.abs(s.x - nd.x) + Math.abs(nd.y - CY) * 0.5);   // 贴着主体时缩到 0,不鼓包
+        const r = R0 * TR[i] * vis * (1 + s.bul);
+        if (r > 0.7) put(nd.x, nd.y, 0, 0, r);
+      }
+      for (const b of s.beads) {
+        const r = b.r * (1 + 0.05 * Math.sin(s.t * 8 + b.ph)) * b.k;
+        if (r < 0.35) continue;
+        put(b.x, b.y, clamp(-b.vx * 0.011, -9, 9), clamp(-b.vy * 0.011, -9, 9), r);   // 快速飞行的水珠被拉成水滴状
+      }
+      this._n = n; this._sh = sh;
+      this._box = [x0 - 30, y0 - 30, x1 + 30, y1 + 30];
+    }
+    _render() {
+      if (!this._cv || this._lost || !this._ready) return;
+      const s = this._s;
+      this._scene();
+      const on = sstep(0.04, 0.96, clamp((s.x - XL) / (XR - XL), 0, 1));
+      if (this._gl) this._draw(on); else if (this._ctx2d) this._draw2d(on);
+    }
+    _draw(on) {
+      const gl = this._gl, U = this._U, cv = this._cv, s = this._s, sh = this._sh, g = this._glow, bx = this._box;
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.uniform2f(U.uRes, cv.width, cv.height);
+      gl.uniform1f(U.uPx, (W + 2 * PAD) / cv.width);
+      gl.uniform4f(U.uHead, s.x, CY, sh.a, sh.b);
+      gl.uniform1i(U.uN, this._n);
+      gl.uniform4fv(U.uA, this._A);
+      gl.uniform1fv(U.uR, this._Rr);
+      gl.uniform4f(U.uBox, bx[0], bx[1], bx[2], bx[3]);
+      gl.uniform1f(U.uOn, on);
+      gl.uniform1f(U.uAg, s.ag);
+      gl.uniform1f(U.uT, s.t % 1000);
+      gl.uniform3f(U.uGlow, g[0], g[1], g[2]);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+    }
+    _draw2d(on) {
+      const c = this._ctx2d, cv = this._cv, k = cv.width / (W + 2 * PAD), s = this._s, sh = this._sh;
+      c.setTransform(k, 0, 0, k, PAD * k, PAD * k);
+      c.clearRect(-PAD, -PAD, W + 2 * PAD, H + 2 * PAD);
+      c.shadowColor = 'rgba(0,0,0,.5)'; c.shadowBlur = 8 * k; c.shadowOffsetY = 6 * k;
+      const blob = (x, y, rx, ry) => {
+        const gr = c.createRadialGradient(x - rx * 0.3, y - ry * 0.4, 1, x, y, Math.max(rx, ry));
+        gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#c9d1de');
+        gr.addColorStop(0.8, '#5b6577'); gr.addColorStop(1, '#1b1f29');
+        c.fillStyle = gr; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 6.2832); c.fill();
+      };
+      for (let i = 0; i < this._n; i++) blob(this._A[i * 4], this._A[i * 4 + 1], this._Rr[i], this._Rr[i]);
+      blob(s.x, CY, sh.a, sh.b);
+      this._fb.style.setProperty('--on', on.toFixed(3));
+    }
+  }
+
+  customElements.define('liquid-toggle', LiquidToggle);
+})();

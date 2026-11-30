@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+
+const root = new URL('../', import.meta.url);
+const read = path => readFile(new URL(path, root), 'utf8');
+const [component, embed, page] = await Promise.all([
+  read('liquid-toggle.js'),
+  read('embed.js'),
+  read('index.html')
+]);
+
+test('component is a dependency-free custom element', () => {
+  assert.match(component, /customElements\.define\('liquid-toggle'/);
+  assert.match(component, /static get observedAttributes\(\)/);
+  assert.doesNotMatch(component, /\bfetch\s*\(|XMLHttpRequest|import\s*\(/);
+});
+
+test('renderer has a WebGL2 path and a Canvas 2D fallback', () => {
+  assert.match(component, /getContext\('webgl2'/);
+  assert.match(component, /getContext\('2d'/);
+  assert.match(component, /this\.classList\.add\('is-fallback'\)/);
+});
+
+test('animation uses fixed-step physics and sleeps when settled', () => {
+  assert.match(component, /const DT = 1 \/ 120/);
+  assert.match(component, /while \(this\._acc >= DT/);
+  assert.match(component, /if \(this\._settled\(\)\) \{ this\._running = false; return; \}/);
+});
+
+test('switch exposes accessible and form-associated state', () => {
+  assert.match(component, /setAttribute\('role', 'switch'\)/);
+  assert.match(component, /setAttribute\('aria-checked', String\(on\)\)/);
+  assert.match(component, /formResetCallback\(\)/);
+  assert.match(component, /formDisabledCallback\(disabled\)/);
+  assert.match(component, /formStateRestoreCallback\(state\)/);
+  assert.match(component, /composed: true/);
+});
+
+test('embed loader validates both iframe source and origin', () => {
+  assert.match(embed, /event\.source !== frame\.contentWindow \|\| event\.origin !== frameOrigin/);
+  assert.match(embed, /detail: \{ kind: 'liquid-toggle'/);
+  assert.match(embed, /setChecked\(checked\)/);
+  assert.match(embed, /onChange\(listener\)/);
+  assert.match(embed, /destroy\(\)/);
+});
+
+test('standalone preview supports the host readiness handshake', () => {
+  assert.match(page, /event\.source\s*!==\s*window\.parent/);
+  assert.match(page, /gongshui:embed:ping/);
+  assert.match(page, /gongshui:liquid-toggle:ready/);
+});
