@@ -133,7 +133,7 @@
   });
   window.NavigationInteraction = {
     select: index => applySelection(index, true),
-    setIconColor: color => applyConfig({ iconColor: color === 'white' ? 'white' : 'black' }),
+    setIconColor: color => applyConfig({ iconColor: ['white', 'black', 'color'].includes(String(color).toLowerCase()) ? String(color).toLowerCase() : 'black' }),
     configure: applyConfig,
     reset: resetSelection,
     get selectedIndex() { return selectedIndex; },
