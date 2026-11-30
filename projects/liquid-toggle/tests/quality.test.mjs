@@ -72,21 +72,20 @@ test('math preview keeps the embed ready/change handshake', () => {
 
 
 test('math 2.0 is an independent third engine with spin, adaptive stepping and diagnostics', () => {
-  assert.match(math2, /customElements\\.define\\('liquid-toggle-math2'/);
-  assert.match(math2, /_stepAdaptive\\(DT\\)/);
-  assert.match(math2, /PHYS\\.maxSubsteps/);
-  assert.match(math2, /p\\.omega-=jt\\*p\\.r\\/Ip/);
-  assert.match(math2, /angularMomentum=Ip\\*p\\.omega\\+Iq\\*q\\.omega/);
-  assert.match(math2, /getPhysicsDiagnostics\\(\\)/);
-  assert.match(math2, /dissipated:\\{air:s\\.ledger\\.air,viscosity:s\\.ledger\\.viscosity,wall:s\\.ledger\\.wall,collision:s\\.ledger\\.collision\\}/);
-  assert.match(math2Page, /<liquid-toggle-math2 id="t"/);
-  assert.match(math2Page, /math2-toggle\\.js\\?v=2\\.0\\.0/);
-  assert.match(math2, /customElements\\.define\\('liquid-toggle-math2'/);
-  assert.doesNotMatch(math2, /customElements\\.define\\('liquid-toggle-math'/);
+  assert.ok(math2.includes("customElements.define('liquid-toggle-math2'"));
+  assert.ok(math2.includes("_stepAdaptive(DT)"));
+  assert.ok(math2.includes("PHYS.maxSubsteps"));
+  assert.ok(math2.includes("p.omega-=jt*p.r/Ip"));
+  assert.ok(math2.includes("angularMomentum=Ip*p.omega+Iq*q.omega"));
+  assert.ok(math2.includes("getPhysicsDiagnostics()"));
+  assert.ok(math2.includes("dissipated:{air:s.ledger.air,viscosity:s.ledger.viscosity,wall:s.ledger.wall,collision:s.ledger.collision}"));
+  assert.ok(math2Page.includes('<liquid-toggle-math2 id="t"'));
+  assert.ok(math2Page.includes("math2-toggle.js?v=2.0.0"));
+  assert.ok(!math2.includes("customElements.define('liquid-toggle-math'"));
 });
 
 test('original and 3.1.0 engines remain independent and untouched by 2.0', () => {
-  assert.match(math, /customElements\\.define\\('liquid-toggle-math'/);
-  assert.doesNotMatch(math, /liquid-toggle-math2|_stepAdaptive/);
-  assert.match(legacy, /customElements\\.define\\('liquid-toggle'/);
+  assert.ok(math.includes("customElements.define('liquid-toggle-math'"));
+  assert.ok(!math.includes("liquid-toggle-math2") && !math.includes("_stepAdaptive"));
+  assert.ok(legacy.includes("customElements.define('liquid-toggle'"));
 });
