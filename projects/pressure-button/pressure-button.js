@@ -106,7 +106,7 @@
       this._paint();
     }
     _setChecked(value,emit){
-      if(this._checked===value)return;
+      if(this._checked===value){if(!this._dragging)this._springTo(value?1:0);return;}
       this._checked=value;
       if(this.hasAttribute('checked')!==value)this.toggleAttribute('checked',value);
       this._sync();
