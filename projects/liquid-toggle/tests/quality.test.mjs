@@ -66,3 +66,14 @@ test('standalone preview exposes all three mode controls', () => {
   assert.match(page, /data-mode="gyro"/);
   assert.match(page, /enableGyro\(\)/);
 });
+
+test('mode switching, gyro binding, and settled detached droplets have regression coverage', () => {
+  assert.match(component, /'mode'\]/);
+  assert.match(component, /this\._orientation = this\._onOrientation\.bind\(this\)/);
+  assert.match(component, /get mode\(\)/);
+  assert.match(component, /this\._mode === 'settle' \? 165 : 55/);
+  assert.doesNotMatch(component, /s\.ag < 0\.01 && !s\.beads\.length/);
+  assert.match(page, /-webkit-tap-highlight-color:transparent/);
+  assert.match(page, /postMessage\(\{ type: 'gongshui:liquid-toggle:ready' \}, '\*'\)/);
+  assert.match(embed, /frame\.loading = script\.getAttribute\('data-loading'\) \|\| 'eager'/);
+});
