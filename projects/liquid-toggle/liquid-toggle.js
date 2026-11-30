@@ -97,9 +97,9 @@ vec3 env(vec3 r){
   float z = r.z;
   vec3 sky = mix(vec3(0.94), vec3(0.50), smoothstep(0.0, 0.95, z));
   float gd = clamp(-z, 0.0, 1.0);
-  vec3 gnd = mix(vec3(0.16), vec3(0.055), smoothstep(0.0, 0.8, gd));
+  vec3 gnd = mix(vec3(0.24), vec3(0.13), smoothstep(0.0, 0.8, gd));
   // Keep the reflection environment neutral silver; no state-tinted ground light.
-  vec3 c = mix(gnd, sky, smoothstep(-0.10, 0.12, z));
+  vec3 c = mix(gnd, sky, smoothstep(-0.16, 0.18, z));
   vec3 kd = normalize(vec3(-0.50, -0.60, 0.62));
   float kk = dot(r, kd);
   c += vec3(1.52) * smoothstep(0.915, 0.975, kk);
@@ -165,7 +165,7 @@ void main(){
 
   // 3) 水银
   if (p.x > uBox.x && p.y > uBox.y && p.x < uBox.z && p.y < uBox.w) {
-    vec2 psh = p - vec2(3.0, 10.0);
+    vec2 psh = p - vec2(2.0, 7.0);
     float S = 0.0, SR = 0.0, ds = 1e4;
     vec2 SG = vec2(0.0);
     {
@@ -195,7 +195,7 @@ void main(){
     }
     float d = -log(max(S, 1e-9)) / K;
 
-    float shA = (1.0 - smoothstep(-7.0, 18.0, ds)) * 0.38;
+    float shA = (1.0 - smoothstep(-4.0, 9.0, ds)) * 0.22;
     col = over(vec4(0.0, 0.0, 0.0, shA), col);
 
     if (d < px) {
@@ -211,8 +211,8 @@ void main(){
       vec3 R = vec3(2.0 * nz * nxy, 2.0 * nz * nz - 1.0);
 
       vec3 mc = env(R) * vec3(0.96);
-      float fr = pow(1.0 - nz, 4.0);
-      mc = mc * (0.86 + 0.14 * fr) + fr * 0.20 * mix(vec3(0.84), uGlow, uOn * 0.7);
+      float fr = pow(1.0 - nz, 5.0);
+      mc = mc * (0.90 + 0.10 * fr) + fr * 0.12 * mix(vec3(0.88), uGlow, uOn * 0.55);
       vec3 L = normalize(vec3(-0.50, -0.60, 0.62));
       vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
       mc += vec3(pow(max(dot(n, H), 0.0), 240.0) * 1.4);
@@ -345,7 +345,7 @@ canvas{
     }
     _readGlow() {
       const v = this.getAttribute('glow') || getComputedStyle(this).getPropertyValue('--lt-glow').trim();
-      this._glow = [0.22, 0.91, 0.78];
+      this._glow = [0.86, 0.89, 0.94];
       if (v) { try { this._glow = parseColor(v); } catch (_) { /* 保持默认色 */ } }
     }
     _syncState(force) {
