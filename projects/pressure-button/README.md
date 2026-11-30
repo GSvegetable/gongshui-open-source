@@ -1,6 +1,6 @@
 # PRESSURE — 精密压力按钮
 
-Version: **1.0.0**
+Version: **1.0.1**
 
 PRESSURE is a single tactile interaction study: a precision-machined control surface surrounding a warm pressure membrane. It is intentionally one button, not a button library.
 
@@ -21,7 +21,7 @@ https://gsvegetable.github.io/gongshui-open-source/pressure-button/
 
 ```html
 <div id="pressure-button" style="width:100%;aspect-ratio:1"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/pressure-button/embed.js?v=1.0.0" data-target="pressure-button"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/pressure-button/embed.js?v=1.0.1" data-target="pressure-button"></script>
 ```
 
 The mount receives a `gongshuiEmbed` API: await `ready`, then use `setChecked(boolean)`, `setDisabled(boolean)`, `toggle()`, `onChange(callback)` or `destroy()`.
