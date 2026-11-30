@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.2 — 2026-11-30
+- Reduced the remaining grazing-angle edge/rim contribution to one-third of its previous strength without removing the liquid surface transition.
+- Expanded the front-facing silver area by tightening the surface-normal falloff, so the mercury fills more of the existing droplet silhouette instead of reading as a smaller core inside a thick outer band.
+- Preserved the outer droplet silhouette, physical dimensions, collisions, motion and studio reflection layout.
+
+
 ## 1.6.1 — 2026-11-30
 - Replaced circular reflection lobes with shaped rectangular studio-card reflections, including a broad softbox, tall strip light and overhead card.
 - Added a restrained dark reflector to create more convincing chrome contrast without drawing a thick transparent-looking rim.
