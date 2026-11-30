@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3 — 2026-11-30
+- Changed settle mode to planar motion: droplets keep their impact direction and strength-dependent travel distance, then stop and remain outside without downward gravity.
+- Restricted gyro input to detached droplets outside the capsule; the capsule's main mercury body and switch state no longer follow device tilt.
+- Updated standalone mode guidance, embed default version and regression coverage.
+
+
 ## 1.5.2 — 2026-11-30
 - Fixed an extra closing brace in the standalone page message listener that caused a syntax error in the entire inline controller script. Mode-button click handlers and the iframe ready handshake now execute normally.
 
