@@ -68,7 +68,7 @@ test('standalone preview exposes return, pulse and gyro mode controls', () => {
 });
 
 test('mode switching, gyro binding, and settled detached droplets have regression coverage', () => {
-  assert.match(component, /'mode'\]/);
+  assert.match(component, /'mode',\s*'splash-viewport'\]/);
   assert.match(component, /this\._orientation = this\._onOrientation\.bind\(this\)/);
   assert.match(component, /get mode\(\)/);
   assert.match(component, /s\.pulseV \+= on \? 5\.2 : -5\.2/);
