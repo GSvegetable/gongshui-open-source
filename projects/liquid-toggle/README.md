@@ -1,6 +1,6 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **2.0.0 / 3.1.0**
+Version: **Math 2.0.1 / Math 3.1.0 / Original 1.7.3**
 
 Three independent versions are available: the untouched original 1.7.3, the preserved mathematical 3.1.0, and the new mathematical 2.0.0 engine. The original renderer, capsule geometry, spring-driven main body, metaball surface, trail, splash appearance, pointer interaction and accessibility behavior form the base of the math engine.
 
@@ -8,7 +8,7 @@ Three independent versions are available: the untouched original 1.7.3, the pres
 
 - **1.7.3 · Original Spring** — preserved in `versions/1.7.3/`. This version is not modified.
 - **3.1.0 · Math** — preserved as-is, including its original numerical model.
-- **2.0.0 · Math Evolution** — a separate fork of 3.1.0. It adds angular velocity and spin-aware tangential collision impulses, angular-momentum-preserving coalescence, adaptive CFL-style substeps, swept-travel-limited wall handling, and live energy/angular-momentum diagnostics. The 1.7.3 and 3.1.0 sources are not modified.
+- **2.0.0 · Math Evolution** — a separate fork of 3.1.0. It adds angular velocity and spin-aware tangential collision impulses, angular-momentum-preserving coalescence, adaptive CFL-style substeps, swept-travel-limited wall handling, and live energy/angular-momentum diagnostics. Its renderer now uses layered studio reflections, velocity-coupled surface ripples, a fine meniscus highlight, multi-lobe specular response and a richer 2D fallback. The 1.7.3 and 3.1.0 sources are not modified.
 
 ## Mathematical model
 
@@ -65,4 +65,4 @@ This project retains the author's copyright. No separate reuse license is grante
 
 The 2.0 component exposes `getPhysicsDiagnostics()` for development inspection. It reports translational and rotational kinetic energy, gravitational and capillary potential, stored spring energy, accumulated air/viscous/wall/collision dissipation, angular momentum, bead count, and the adaptive substep ceiling. These are scene-scale diagnostic estimates, not a laboratory-calibrated energy-conservation proof. The integrator uses adaptive substeps capped at eight per 120 Hz tick; this reduces tunnelling risk but is not a full analytic continuous-collision solver.
 
-Standalone preview: `math2.html`.
+Standalone preview: `math2.html`. The Math 2.0.1 visual pass changes only the dedicated Math 2.0 renderer and preview.
