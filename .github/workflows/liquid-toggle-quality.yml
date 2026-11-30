@@ -1,0 +1,31 @@
+name: Liquid Mercury Toggle quality
+
+on:
+  pull_request:
+    paths:
+      - "projects/liquid-toggle/**"
+      - ".github/workflows/liquid-toggle-quality.yml"
+  push:
+    branches: [main]
+    paths:
+      - "projects/liquid-toggle/**"
+      - ".github/workflows/liquid-toggle-quality.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check JavaScript syntax
+        run: |
+          node --check projects/liquid-toggle/liquid-toggle.js
+          node --check projects/liquid-toggle/embed.js
+      - name: Run source contract tests
+        run: node --test projects/liquid-toggle/tests/quality.test.mjs
