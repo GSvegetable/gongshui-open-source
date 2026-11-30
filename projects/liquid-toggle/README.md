@@ -1,15 +1,16 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **2.0.1**
+Version: **3.0.0**
 
-A tactile liquid-metal switch with two selectable engines. The current engine uses a Position Based Fluids (PBF) particle solver and a WebGL2 metaball conductor renderer. The original 1.7.3 spring-and-trail implementation is preserved byte-for-byte under `versions/1.7.3/`.
+A tactile liquid-metal switch with three selectable engines. The original 1.7.3 spring-and-trail implementation is preserved under `versions/1.7.3/`; PBF 2.0.1 and the independent WCSPH 3.0.0 solver are separate engines.
 
 ## Engines
 
 - **2.0.1 · Particle Fluid** — density constraints, pressure correction, XSPH viscosity and a cohesion term approximating mercury's high surface tension. Particle state drives the liquid's movement and shape.
+- **3.0.0 · WCSPH Mathematical Engine** — a two-dimensional weakly-compressible SPH solver with kernel-estimated density, Tait equation-of-state pressure, symmetric pressure forces, Newtonian viscosity, color-field surface-tension curvature, gravity, quadratic air drag, and capsule-wall restitution/friction. A fixed set of equal-mass particles preserves total simulated mass; separation and reunion emerge from particle motion rather than particle creation/deletion.
 - **1.7.3 · Original Spring Engine** — the previous spring dynamics, drag trail, impact response, detached droplets, automatic return, pulse and gyro modes.
 
-The portfolio detail panel provides two buttons to switch between the engines without leaving the work.
+The portfolio detail panel provides three compact engine buttons. The legacy-only return, pulse and gyro controls appear only when 1.7.3 is selected.
 
 ## Standalone preview
 
@@ -17,9 +18,9 @@ Open `index.html`. Hosted demo:
 
 https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/
 
-The standalone entry point loads the 2.0.1 particle-fluid engine. The previous files remain available at `versions/1.7.3/index.html`.
+The standalone entry point loads the PBF 2.0.1 engine. The WCSPH engine has its own `math.html` preview; the previous files remain available at `versions/1.7.3/index.html`.
 
-## Use the 2.0.1 Web Component
+## Use the 2.0.1 PBF Web Component
 
 ```html
 <script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/sph-toggle.js"></script>
@@ -27,6 +28,23 @@ The standalone entry point loads the 2.0.1 particle-fluid engine. The previous f
 ```
 
 The element supports click, pointer drag and keyboard interaction. Its `checked` property reflects the switch state; `setChecked(boolean)` synchronizes the state and target position, `commit(boolean)` changes state and emits a bubbling, composed `change` event, and `toggle()` toggles the state.
+
+## Use the 3.0.0 WCSPH Web Component
+
+```html
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/math-toggle.js"></script>
+<mercury-math-toggle aria-label="Mercury mathematical fluid switch"></mercury-math-toggle>
+```
+
+The mathematical engine uses a two-dimensional weakly-compressible SPH model. With particle mass m, smoothing length h, kernel W, density rho, pressure p, velocity v, and position x, its main terms are:
+
+- rho_i = sum_j m_j W(x_i - x_j, h)
+- p_i = (c0^2 rho0 / gamma) [(rho_i / rho0)^gamma - 1] (Tait equation of state; tensile pressure is clamped at zero for stability)
+- a_pressure = -sum_j m_j (p_i/rho_i^2 + p_j/rho_j^2) grad(W_ij)
+- a_viscosity = mu sum_j m_j (v_j-v_i)/rho_j laplacian(W_ij)
+- F_air = -0.5 rho_air Cd A |v| v
+
+Gravity and a continuum-surface-force approximation derived from color-field normals and curvature are also included. The solver uses a 1/240-second fixed step. It is a physically grounded 2D real-time approximation, not a validated 3D mercury CFD solver; its material constants are tuned for the small browser scene rather than measured laboratory mercury properties.
 
 ## Embed in another page
 
@@ -36,7 +54,7 @@ The element supports click, pointer drag and keyboard interaction. Its `checked`
         data-target="mercury-toggle" data-engine="sph"></script>
 ```
 
-The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setDisabled(false)`, `setVersion('legacy' | 'sph')`, `getVersion()`, `onChange(callback)` or `destroy()`. Checked state is preserved when switching engines. `setGlow(color)` and `setMode('return' | 'pulse' | 'gyro')` apply to the legacy engine only. The loader defaults to 2.0.1; use `data-engine="legacy"` to start with 1.7.3. The embed loader validates both `event.source` and `event.origin` for incoming messages.
+The mount element exposes `gongshuiEmbed`: await `ready`, then call `setChecked(true)`, `setDisabled(false)`, `setVersion('legacy' | 'sph' | 'math')`, `getVersion()`, `onChange(callback)` or `destroy()`. Checked state is preserved when switching engines. `setGlow(color)` and `setMode('return' | 'pulse' | 'gyro')` apply to the legacy engine only. The loader defaults to PBF 2.0.1; use `data-engine="legacy"` or `data-engine="math"` to start with 1.7.3 or WCSPH 3.0.0. The embed loader validates both `event.source` and `event.origin` for incoming messages.
 
 The 1.7.3 engine retains its original `<liquid-toggle>` Web Component API and its return, pulse and gyro modes. Those controls are specific to the legacy engine.
 
