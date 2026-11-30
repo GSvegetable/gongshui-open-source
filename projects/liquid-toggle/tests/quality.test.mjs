@@ -4,12 +4,14 @@ import { readFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const [legacy, math, embed, legacyPage, mathPage] = await Promise.all([
+const [legacy, math, math2, embed, legacyPage, mathPage, math2Page] = await Promise.all([
   read('versions/1.7.3/liquid-toggle.js'),
   read('math-toggle.js'),
+  read('math2-toggle.js'),
   read('embed.js'),
   read('versions/1.7.3/index.html'),
-  read('math.html')
+  read('math.html'),
+  read('math2.html')
 ]);
 
 test('original 1.7.3 remains an independent untouched component', () => {
@@ -54,10 +56,11 @@ test('droplet collision and coalescence use mass-weighted momentum equations', (
   assert.match(math, /p\.r=Math\.sqrt\(total\)/);
 });
 
-test('embed exposes only original and math engines', () => {
+test('embed exposes original, math 3.1.0 and math 2.0 engines', () => {
   assert.match(embed, /versions\/1\.7\.3\/index\.html/);
   assert.match(embed, /math\.html/);
-  assert.match(embed, /const next = version === 'legacy' \? 'legacy' : 'math'/);
+  assert.match(embed, /\['legacy','math','math2'\]\.includes\(version\)/);
+  assert.match(embed, /math2\.html/);
   assert.doesNotMatch(embed, /sph\.html|sph-toggle|PBF/);
 });
 
@@ -65,4 +68,25 @@ test('math preview keeps the embed ready/change handshake', () => {
   assert.match(mathPage, /gongshui:embed:ping/);
   assert.match(mathPage, /gongshui:liquid-toggle:ready/);
   assert.match(mathPage, /gongshui:liquid-toggle:change/);
+});
+
+
+test('math 2.0 is an independent third engine with spin, adaptive stepping and diagnostics', () => {
+  assert.match(math2, /customElements\\.define\\('liquid-toggle-math2'/);
+  assert.match(math2, /_stepAdaptive\\(DT\\)/);
+  assert.match(math2, /PHYS\\.maxSubsteps/);
+  assert.match(math2, /p\\.omega-=jt\\*p\\.r\\/Ip/);
+  assert.match(math2, /angularMomentum=Ip\\*p\\.omega\\+Iq\\*q\\.omega/);
+  assert.match(math2, /getPhysicsDiagnostics\\(\\)/);
+  assert.match(math2, /dissipated:\\{air:s\\.ledger\\.air,viscosity:s\\.ledger\\.viscosity,wall:s\\.ledger\\.wall,collision:s\\.ledger\\.collision\\}/);
+  assert.match(math2Page, /<liquid-toggle-math2 id="t"/);
+  assert.match(math2Page, /math2-toggle\\.js\\?v=2\\.0\\.0/);
+  assert.match(math2, /customElements\\.define\\('liquid-toggle-math2'/);
+  assert.doesNotMatch(math2, /customElements\\.define\\('liquid-toggle-math'/);
+});
+
+test('original and 3.1.0 engines remain independent and untouched by 2.0', () => {
+  assert.match(math, /customElements\\.define\\('liquid-toggle-math'/);
+  assert.doesNotMatch(math, /liquid-toggle-math2|_stepAdaptive/);
+  assert.match(legacy, /customElements\\.define\\('liquid-toggle'/);
 });
