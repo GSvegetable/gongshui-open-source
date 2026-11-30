@@ -7,6 +7,6 @@ if(new URLSearchParams(location.search).get('embed')==='1')document.body.classLi
 const el=document.getElementById('switch'),status=document.getElementById('status');
 const paint=()=>{status.textContent=el.checked?'ON':'OFF';status.classList.toggle('on',el.checked)};
 el.addEventListener('change',e=>{paint();if(parent!==window)parent.postMessage({type:'gongshui:liquid-toggle:change',checked:e.detail.checked},location.origin)});
-window.addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data)return;const m=e.data;if(m.type==='gongshui:embed:ping')parent.postMessage({type:'gongshui:liquid-toggle:ready'},location.origin);if(m.type==='gongshui:liquid-toggle:set'){el.checked=!!m.checked;el.target=el.checked?184:56;el.setAttribute('aria-checked',String(el.checked));el.wake();paint()}if(m.type==='gongshui:liquid-toggle:toggle'){el.commit(!el.checked);paint()}});
+window.addEventListener('message',e=>{if(e.source!==parent||e.origin!==location.origin||!e.data)return;const m=e.data;if(m.type==='gongshui:embed:ping')parent.postMessage({type:'gongshui:liquid-toggle:ready'},location.origin);if(m.type==='gongshui:liquid-toggle:set'){el.setChecked(!!m.checked);paint()}if(m.type==='gongshui:liquid-toggle:toggle'){el.commit(!el.checked);paint()}});
 paint();if(parent!==window)parent.postMessage({type:'gongshui:liquid-toggle:ready'},location.origin);
 </script></body></html>
