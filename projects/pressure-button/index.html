@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0d10">
+<meta name="description" content="PRESSURE — a tactile pressure-core button experiment by Gongshui.">
+<title>PRESSURE — 精密压力按钮</title>
+<style>
+*{box-sizing:border-box}
+html,body{width:100%;min-height:100%;margin:0}
+body{min-height:100svh;display:grid;place-items:center;overflow:hidden;background:#0b0d10;color:#e8e8e5;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC",sans-serif;-webkit-font-smoothing:antialiased}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 43%,rgba(174,139,82,.105),transparent 38%),linear-gradient(135deg,rgba(255,255,255,.018),transparent 38%,rgba(255,255,255,.012));}
+body:after{content:"";position:fixed;inset:18px;border:1px solid rgba(255,255,255,.055);pointer-events:none}
+main{position:relative;z-index:1;width:min(100%,760px);min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:46px 24px 34px;gap:0}
+.topline{position:absolute;top:clamp(30px,7vh,70px);left:32px;right:32px;display:flex;align-items:center;justify-content:space-between;color:#697078;font:10px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.19em}
+.brand{color:#c4b08c}.serial{color:#50565e}
+.heading{text-align:center;margin:0 0 26px}
+.eyebrow{margin:0 0 12px;color:#a68e65;font:10px/1.4 ui-monospace,monospace;letter-spacing:.32em}
+h1{margin:0;color:#ecebe6;font-size:clamp(27px,5vw,42px);font-weight:500;letter-spacing:.16em;text-indent:.16em}
+.subtitle{margin:10px 0 0;color:#697078;font-size:12px;letter-spacing:.08em}
+.button-stage{position:relative;width:min(390px,88vw);aspect-ratio:1;display:grid;place-items:center;isolation:isolate}
+.button-stage:before{content:"";position:absolute;width:86%;height:86%;border-radius:50%;background:radial-gradient(ellipse,rgba(0,0,0,.78),transparent 67%);filter:blur(18px);transform:translateY(26px);z-index:-1}
+pressure-button{--pb-size:min(330px,78vw);display:block;width:var(--pb-size);height:var(--pb-size)}
+.state-line{display:flex;align-items:center;gap:10px;margin-top:13px;color:#70777e;font:10px/1.4 ui-monospace,monospace;letter-spacing:.18em}
+.state-dot{width:5px;height:5px;border-radius:50%;background:#555d65;box-shadow:0 0 0 3px rgba(255,255,255,.025);transition:background .4s,box-shadow .4s}
+.state-dot.on{background:#e8b65d;box-shadow:0 0 11px rgba(232,182,93,.6),0 0 0 3px rgba(232,182,93,.1)}
+.hint{margin:26px 0 0;color:#545b63;font-size:11px;letter-spacing:.04em;text-align:center}
+.bottomline{position:absolute;bottom:clamp(25px,5vh,48px);left:32px;right:32px;display:flex;justify-content:space-between;color:#4e555d;font:9px/1.4 ui-monospace,monospace;letter-spacing:.12em}
+body.embed{min-height:0;background:transparent}
+body.embed:before,body.embed:after,.embed .topline,.embed .heading,.embed .state-line,.embed .hint,.embed .bottomline{display:none}
+body.embed main{min-height:0;width:100%;height:100%;padding:0;justify-content:center}
+body.embed .button-stage{width:min(100%,360px);height:100%;aspect-ratio:1}
+body.embed pressure-button{--pb-size:min(300px,88vw,88vh)}
+@media(max-width:480px){main{padding:38px 16px 28px}.topline{left:22px;right:22px}.bottomline{left:22px;right:22px}.heading{margin-bottom:18px}.hint{margin-top:18px}}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="topline"><span class="brand">GONGSHUI / OBJECT STUDIES</span><span class="serial">MECHANISM 001 — 2026</span></div>
+  <header class="heading"><p class="eyebrow">TACTILE INTERACTION EXPERIMENT</p><h1>PRESSURE</h1><p class="subtitle">精密压力按钮 · 机械与流体之间</p></header>
+  <div class="button-stage"><pressure-button id="pressure" aria-label="压力按钮"></pressure-button></div>
+  <div class="state-line"><span class="state-dot" id="state-dot"></span><span id="state-label">STANDBY / 待机</span></div>
+  <p class="hint">按下核心，感受压力传递与机械回弹</p>
+  <footer class="bottomline"><span>PRESS / RELEASE</span><span>ENGINEERED RESPONSE · 01</span></footer>
+</main>
+<script src="./pressure-button.js?v=1.0.0"></script>
+<script>
+  if (new URLSearchParams(location.search).get('embed') === '1') document.body.classList.add('embed');
+  const control = document.getElementById('pressure');
+  const label = document.getElementById('state-label');
+  const dot = document.getElementById('state-dot');
+  control.addEventListener('change', event => {
+    const active = !!event.detail.checked;
+    label.textContent = active ? 'ENGAGED / 已接通' : 'STANDBY / 待机';
+    dot.classList.toggle('on', active);
+    if (window.parent !== window) window.parent.postMessage({type:'gongshui:pressure-button:change',checked:active}, '*');
+  });
+  window.addEventListener('message', event => {
+    if (event.source !== window.parent || !event.data) return;
+    if (event.data.type === 'gongshui:embed:ping') window.parent.postMessage({type:'gongshui:pressure-button:ready'}, '*');
+    if (event.data.type === 'gongshui:pressure-button:set') control.checked = !!event.data.checked;
+    if (event.data.type === 'gongshui:pressure-button:toggle') control.toggle();
+    if (event.data.type === 'gongshui:pressure-button:disabled') control.disabled = !!event.data.disabled;
+  });
+  if (window.parent !== window) window.parent.postMessage({type:'gongshui:pressure-button:ready'}, '*');
+</script>
+</body>
+</html>
