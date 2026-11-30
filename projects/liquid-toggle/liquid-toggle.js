@@ -495,6 +495,11 @@ canvas{
       if (this._mode === 'gyro' && !s.drag) s.v += s.gx * 190 * dt;
       s.v += (k * (target - s.x) - c * s.v) * dt;
       s.x += s.v * dt;
+      if (this._mode === 'gyro' && !s.drag) {
+        const midpoint = (XL + XR) * 0.5;
+        if (!s.on && s.x > midpoint + 8) this._commit(true);
+        else if (s.on && s.x < midpoint - 8) this._commit(false);
+      }
 
       // 撞墙:挤压回弹 + 向外溅出
       if (s.x > hi || s.x < lo) {
