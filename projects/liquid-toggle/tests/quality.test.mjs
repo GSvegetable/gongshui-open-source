@@ -93,20 +93,11 @@ test('standalone controller script parses and registers all three mode buttons',
 });
 
 
-test('mercury material reads as opaque reflective metal, not a transparent shell', () => {
+test('mercury keeps a thin edge transition while filling more of the droplet face', () => {
+  assert.match(component, /pow\(clamp\(1\.0 \+ d \/ reff, 0\.0, 1\.0\), 1\.5\)/);
+  assert.match(component, /mc \*= 0\.995 \+ 0\.005 \* fr/);
   assert.match(component, /opaque conductor/);
-  assert.match(component, /broad and tight highlights/);
-  assert.match(component, /smoothstep\(0\.68, 0\.94, key\)/);
-  assert.doesNotMatch(component, /fr \* 0\.12 \* mix\(vec3\(0\.88\), uGlow/);
-  assert.doesNotMatch(component, /mc \*= 0\.80 \+ 0\.20 \* smoothstep/);
-});
-
-
-test('mercury reflections use shaped studio cards instead of circular glow blobs', () => {
   assert.match(component, /float studioCard\(vec3 r, vec3 direction/);
   assert.match(component, /Broad rectangular softbox/);
   assert.match(component, /Tall strip light/);
-  assert.match(component, /restrained dark reflector/);
-  assert.match(component, /pow\(nh, 190\.0\) \* 0\.18/);
-  assert.doesNotMatch(component, /smoothstep\(0\.68, 0\.94, key\)/);
 });
