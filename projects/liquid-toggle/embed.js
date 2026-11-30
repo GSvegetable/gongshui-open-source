@@ -74,6 +74,7 @@
     setChecked(checked) { send({ type: 'gongshui:liquid-toggle:set', checked: !!checked }); },
     setGlow(color) { send({ type: 'gongshui:liquid-toggle:glow', color: String(color || '') }); },
     setDisabled(disabled) { send({ type: 'gongshui:liquid-toggle:disabled', disabled: !!disabled }); },
+    setMode(mode) { if (['return', 'settle', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
     toggle() { send({ type: 'gongshui:liquid-toggle:toggle' }); },
     onChange(listener) {
       if (typeof listener !== 'function') return () => {};
