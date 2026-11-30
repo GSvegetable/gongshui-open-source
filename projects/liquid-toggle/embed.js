@@ -51,6 +51,7 @@
   const listeners = new Set();
   const pending = [];
   let frameReady = false;
+  let currentChecked = false;
   let destroyed = false;
   let resolveReady;
   const ready = new Promise(resolve => { resolveReady = resolve; });
@@ -63,12 +64,14 @@
     frameReady = true;
     resolveReady(true);
     while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
+    if (currentChecked) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
     frame.contentWindow.postMessage({ type: 'gongshui:embed:ping' }, frameOrigin);
   };
   const onMessage = event => {
     if (event.source !== frame.contentWindow || event.origin !== frameOrigin || !event.data) return;
     if (event.data.type !== 'gongshui:liquid-toggle:change') return;
     const detail = { checked: !!event.data.checked };
+    currentChecked = detail.checked;
     listeners.forEach(listener => listener(detail));
     slot.dispatchEvent(new CustomEvent('gongshui:liquid-toggle:change', { detail }));
   };
@@ -77,7 +80,7 @@
   slot.replaceChildren(frame);
   const api = {
     element: slot, iframe: frame, ready,
-    setChecked(checked) { send({ type: 'gongshui:liquid-toggle:set', checked: !!checked }); },
+    setChecked(checked) { currentChecked = !!checked; send({ type: 'gongshui:liquid-toggle:set', checked: currentChecked }); },
     setGlow(color) { send({ type: 'gongshui:liquid-toggle:glow', color: String(color || '') }); },
     setDisabled(disabled) { send({ type: 'gongshui:liquid-toggle:disabled', disabled: !!disabled }); },
     setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
@@ -90,7 +93,7 @@
       frame.src = makeFrameUrl(next).href;
     },
     getVersion() { return currentVersion; },
-    toggle() { send({ type: 'gongshui:liquid-toggle:toggle' }); },
+    toggle() { currentChecked = !currentChecked; send({ type: 'gongshui:liquid-toggle:set', checked: currentChecked }); },
     onChange(listener) {
       if (typeof listener !== 'function') return () => {};
       listeners.add(listener);
