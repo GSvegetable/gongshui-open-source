@@ -1,6 +1,6 @@
 # Gongshui UI Components — Embed Guide
 
-本仓库不是只能整体展示的作品集。第三至第五个项目均提供 script-only 自动挂载模式、可选容器模式、独立 API 和可组合配置。使用者不必复制仓库源码，也不必依赖 Gongshui.com。
+本仓库不是只能整体展示的作品集。多个独立项目提供 script-only 自动挂载模式、可选容器模式、独立 API 和可组合配置。使用者不必复制仓库源码，也不必依赖 Gongshui.com。
 
 ## 一行嵌入
 
@@ -10,6 +10,7 @@
 <script src="https://gsvegetable.github.io/gongshui-open-source/contributors-globe/embed.js" data-pins="0" data-controls="0" data-search="0"></script>
 <script src="https://gsvegetable.github.io/gongshui-open-source/bookmark-hall/embed.js" data-icons="0"></script>
 <script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-sample="7"></script>
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js"></script>
 ```
 
 每个 script 应独立使用在自己的插入位置。若需要精确控制尺寸或布局，使用容器 + script：
@@ -62,16 +63,28 @@ hall.setItems([itemA, itemB, itemC, itemD]);
 
 API：`select(index)`、`onSelect(callback)`、`reset()`、`setLanguage(lang)`、`ready`、`destroy()`。
 
+## Liquid Mercury Toggle
+
+将水银液态开关作为独立预览嵌入：
+
+```html
+<div id="mercury-toggle" style="width:100%;aspect-ratio:2.14"></div>
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.0.0" data-target="mercury-toggle"></script>
+```
+
+API：`setChecked(boolean)`、`setGlow(color)`、`setDisabled(boolean)`、`toggle()`、`onChange(callback)`、`ready`、`destroy()`。若要直接使用 Web Component，可加载 `liquid-toggle/liquid-toggle.js`，然后在页面中放置 `<liquid-toggle>`。组件主渲染使用 WebGL2，缺少 WebGL2 时降级为 Canvas 2D；不依赖外部库。
+
 ## 使用许可
 
-项目 3–5 各自有独立的 MIT 源代码许可证，详见各目录 `LICENSE`。MIT 仅覆盖各项目作者拥有的原创代码/样式；投稿者个人数据、第三方图片/贴图/图标/地理数据和依赖库不自动纳入该授权。使用者应查看对应的第三方声明，并对自己传入的内容拥有展示权。
+各项目按自身目录中的许可证和说明使用；本仓库没有统一许可证。Liquid Mercury Toggle 保留作者版权，本目录不额外授予再分发或商用许可。第三方图片、贴图、图标、地理数据和依赖库不因位于仓库中而自动获得授权。使用者应核对对应声明，并确保对自己传入的内容拥有展示权。
 
 ## English overview
 
-Projects 3–6 can be installed with a single `<script>` tag; each loader creates a mount element automatically. Use `data-target` when you want to provide your own container. Each generated element exposes a project-specific `.gongshuiEmbed` API with a `ready` promise and `destroy()` lifecycle method.
+The standalone embed projects can be installed with a single `<script>` tag; each loader creates a mount element automatically. Use `data-target` when you want to provide your own container. Each generated element exposes a project-specific `.gongshuiEmbed` API with a `ready` promise and `destroy()` lifecycle method.
 
 - **Contributors Globe:** `data-pins="0"`, `data-search="0"`, and `data-controls="0"` produce a clean globe. `data-flag="0"` hides only the flag submission link.
 - **Bookmark Hall:** call `setItems(array)` after `await api.ready`. A one-item array and multi-item arrays are both supported; the default maximum is 300.
 - **Navigation Interaction:** use `data-sample="7"` for one button or `data-samples="0,2,7"` for a subset of the 24 buttons.
+- **Liquid Mercury Toggle:** embed the isolated WebGL2 / Canvas 2D switch and control its state through the exposed API.
 
 See each project's README for copy/paste examples, complete options, data schemas, callbacks, and license boundaries.
