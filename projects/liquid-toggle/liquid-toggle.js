@@ -537,10 +537,10 @@ canvas{
 
     _addBead(x, y, vx, vy, r, fr) {
       const B = this._s.beads;
-      if (B.length >= MAX_BEADS - 4) { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
+      if (B.length >= MAX_BEADS - 4 && this._mode === 'return') { const o = B.find(b => b.mode === 0); if (o) { o.mode = 1; o.rt = 0; } }
       if (B.length >= MAX_BEADS) return;
       B.push({ x, y, vx, vy, r, fr, age: 0, hold: this._mode === 'return' ? rnd(HOLD_MIN, HOLD_MAX) : Infinity, mode: 0, rt: 0, ph: Math.random() * 6.283, k: 1, dead: false });
-      s.massDetached += r * r;
+      this._s.massDetached += r * r;
     }
     _emitTrail(sp) {
       const s = this._s, sf = clamp((sp - 130) / 600, 0, 1);
@@ -615,7 +615,8 @@ canvas{
       return Math.abs(s.v) < 1.5 && Math.abs(s.x - rest) < 0.2 && Math.abs(s.comp) < 0.04 &&
         Math.abs(s.compV) < 0.4 && Math.abs(s.bul) < 0.002 && Math.abs(s.bulV) < 0.03 &&
         Math.abs(s.press - s.pressT) < 0.01 && s.ag < 0.01 && !s.beads.length &&
-        s.tail.every(n => Math.abs(n.x - s.x) < 0.4 && Math.abs(n.y - CY) < 0.4);
+        s.tail.every(n => Math.abs(n.x - s.x) < 0.4 && Math.abs(n.y - CY) < 0.4) &&
+        s.beads.every(b => b.mode === 0 && Math.hypot(b.vx, b.vy) < 0.35);
     }
 
     /* ---------- 循环(静止时自动停止,不耗电) ---------- */
