@@ -10,6 +10,7 @@ on:
       - "projects/bookmark-hall/**"
       - "projects/navigation-interaction/**"
       - "projects/3-sy/**"
+      - "projects/liquid-toggle/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
 
@@ -53,13 +54,14 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/navigation-interaction _site/3-sy
+          mkdir -p _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/navigation-interaction _site/3-sy _site/liquid-toggle
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
           cp -a projects/contributors-globe/. _site/contributors-globe/
           cp -a projects/bookmark-hall/. _site/bookmark-hall/
           cp -a projects/navigation-interaction/. _site/navigation-interaction/
           cp -a projects/3-sy/dist/. _site/3-sy/
+          cp -a projects/liquid-toggle/. _site/liquid-toggle/
           touch _site/.nojekyll
 
       - name: Verify standalone entry points
@@ -74,6 +76,9 @@ jobs:
           test -s _site/contributors-globe/assets/earth/earth-topology.png
           test -s _site/contributors-globe/assets/earth/night-sky.jpg
           test -s _site/3-sy/index.html
+          test -s _site/liquid-toggle/index.html
+          test -s _site/liquid-toggle/liquid-toggle.js
+          test -s _site/liquid-toggle/embed.js
           test -n "$(ls _site/3-sy/assets/*.js 2>/dev/null)"
 
       - name: Upload consolidated site
