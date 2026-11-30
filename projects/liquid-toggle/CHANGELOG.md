@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.7.1 — 2026-11-30
+- Corrected the initial mode guidance so it no longer describes the removed settle behavior.
+- Made Pulse launch droplets radially in all directions, with substantially longer travel time, lower damping and viewport-spanning launch speed so the full screen is meaningfully used.
+- Kept the switch dimensions unchanged and preserved local particle bounds for iframe embeds.
+
+
 ## 1.7.0 — 2026-11-30
 - Replaced the redundant planar-settle mode with Pulse: each toggle injects a damped impulse into the mercury body, producing a surge, compression and rebound with a restrained fine spray that returns to the main body.
 - Expanded the standalone preview's particle simulation and transparent render surface to the full viewport while preserving the switch's original size and position; iframe embeds remain contained within their own frame.
