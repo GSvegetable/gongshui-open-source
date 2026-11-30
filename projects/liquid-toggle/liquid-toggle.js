@@ -580,7 +580,7 @@ canvas{
           // Gyro affects only droplets that have fully detached from the capsule.
           const detached = b.separated;
           const gravityX = this._mode === 'gyro' && detached ? s.gx * 270 : 0;
-          const gravityY = this._mode === 'gyro' && detached ? s.gy * 270 : this._mode === 'settle' ? 0 : 55;
+          const gravityY = this._mode === 'gyro' ? (detached ? s.gy * 270 : 0) : this._mode === 'settle' ? 0 : 55;
           b.vx = b.vx * f + gravityX * dt; b.vy = b.vy * f + gravityY * dt;
           b.x += b.vx * dt; b.y += b.vy * dt;
           const bodyDistance = Math.hypot(b.x - s.x, b.y - CY);
