@@ -19,7 +19,7 @@
   if (window.customElements && customElements.get('liquid-toggle')) return;
 
   /* ================= 几何(逻辑单位,整体按宿主宽度等比缩放) ================= */
-  const W = 240, H = 112, BZ = 13, PAD = 66, R0 = 42, CY = H / 2;
+  const W = 240, H = 112, BZ = 11, PAD = 66, R0 = 44, CY = H / 2;
   const XL = BZ + R0 + 5, XR = W - BZ - R0 - 5;      // 水银静止时的圆心位置
   const WALL_L = BZ, WALL_R = W - BZ;                // 凹槽内壁
   const MAXN = 36, TAIL = 5;
