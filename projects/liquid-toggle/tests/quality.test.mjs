@@ -183,5 +183,5 @@ test('3.0.0 math engine implements a real-time WCSPH force model', () => {
 test('embed API can switch between legacy, PBF and WCSPH engines', () => {
   assert.match(embed, /version === 'math' \? 'math' : 'sph'/);
   assert.match(embed, /version === 'math' \? '3\.0\.0' : '2\.0\.1'/);
-  assert.match(embed, /\['legacy','math','sph'\]\.includes\(version\)/);
+  assert.match(embed, /const next = version === 'legacy' \\? 'legacy' : version === 'math' \\? 'math' : 'sph'/);
 });
