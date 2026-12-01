@@ -107,15 +107,15 @@ test('original and 3.1.0 engines remain independent and untouched by 2.0', () =>
 
 
 test('fourth version is an independent WebGL2 mercury implementation', () => {
-  assert.match(v4, /customElements\\.define\\('mercury-switch-v4'/);
+  assert.match(v4, /customElements\.define\('mercury-switch-v4'/);
   assert.match(v4, /class Sim/);
-  assert.match(v4, /getContext\\('webgl2'/);
-  assert.match(v4, /getContext\\('2d'/);
-  assert.match(v4, /async enableTilt\\(\\)/);
+  assert.match(v4, /getContext\('webgl2'/);
+  assert.match(v4, /getContext\('2d'/);
+  assert.match(v4, /async enableTilt\(\)/);
   assert.match(v4Page, /<mercury-switch-v4 id="main"/);
-  assert.match(v4Page, /mercury-switch-v4\\.js\\?v=4\\.0\\.0/);
+  assert.match(v4Page, /mercury-switch-v4\.js\?v=4\.0\.0/);
   assert.match(v4Page, /gongshui:embed:ping/);
-  assert.match(embed, /versions\\/4\\.0\\.0\\/index\\.html/);
+  assert.match(embed, /versions\/4\.0\.0\/index\.html/);
   assert.ok(!v4.includes("customElements.define('liquid-toggle'"));
   assert.ok(!v4.includes("customElements.define('liquid-toggle-math'"));
 });
