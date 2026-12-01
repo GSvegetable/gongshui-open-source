@@ -4,14 +4,16 @@ import { readFile } from 'node:fs/promises';
 
 const root = new URL('../', import.meta.url);
 const read = path => readFile(new URL(path, root), 'utf8');
-const [legacy, math, math2, embed, legacyPage, mathPage, math2Page] = await Promise.all([
+const [legacy, math, math2, v4, embed, legacyPage, mathPage, math2Page, v4Page] = await Promise.all([
   read('versions/1.7.3/liquid-toggle.js'),
   read('math-toggle.js'),
   read('math2-toggle.js'),
+  read('versions/4.0.0/mercury-switch-v4.js'),
   read('embed.js'),
   read('versions/1.7.3/index.html'),
   read('math.html'),
-  read('math2.html')
+  read('math2.html'),
+  read('versions/4.0.0/index.html')
 ]);
 
 test('original 1.7.3 remains an independent untouched component', () => {
@@ -59,7 +61,7 @@ test('droplet collision and coalescence use mass-weighted momentum equations', (
 test('embed exposes original, math 3.1.0 and math 2.0 engines', () => {
   assert.match(embed, /versions\/1\.7\.3\/index\.html/);
   assert.match(embed, /math\.html/);
-  assert.match(embed, /\['legacy','math','math2'\]\.includes\(version\)/);
+  assert.match(embed, /\['legacy','math','math2','v4'\]\.includes\(version\)/);
   assert.match(embed, /math2\.html/);
   assert.doesNotMatch(embed, /sph\.html|sph-toggle|PBF/);
 });
@@ -101,4 +103,19 @@ test('original and 3.1.0 engines remain independent and untouched by 2.0', () =>
   assert.ok(math.includes("customElements.define('liquid-toggle-math'"));
   assert.ok(!math.includes("liquid-toggle-math2") && !math.includes("_stepAdaptive"));
   assert.ok(legacy.includes("customElements.define('liquid-toggle'"));
+});
+
+
+test('fourth version is an independent WebGL2 mercury implementation', () => {
+  assert.match(v4, /customElements\\.define\\('mercury-switch-v4'/);
+  assert.match(v4, /class Sim/);
+  assert.match(v4, /getContext\\('webgl2'/);
+  assert.match(v4, /getContext\\('2d'/);
+  assert.match(v4, /async enableTilt\\(\\)/);
+  assert.match(v4Page, /<mercury-switch-v4 id="main"/);
+  assert.match(v4Page, /mercury-switch-v4\\.js\\?v=4\\.0\\.0/);
+  assert.match(v4Page, /gongshui:embed:ping/);
+  assert.match(embed, /versions\\/4\\.0\\.0\\/index\\.html/);
+  assert.ok(!v4.includes("customElements.define('liquid-toggle'"));
+  assert.ok(!v4.includes("customElements.define('liquid-toggle-math'"));
 });
