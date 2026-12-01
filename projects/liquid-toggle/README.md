@@ -1,16 +1,16 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **Math 2.0.3 / Math 3.1.0 / Original 1.7.3**
+Version: **Fourth 4.0.0 / Math 2.0.3 / Math 3.1.0 / Original 1.7.3**
 
-Three independent versions are available: the untouched original 1.7.3, the preserved mathematical 3.1.0, and the new mathematical 2.0.0 engine. The original renderer, capsule geometry, spring-driven main body, metaball surface, trail, splash appearance, pointer interaction and accessibility behavior form the base of the math engine.
+Four independent versions are available: the untouched original 1.7.3, the preserved mathematical 3.1.0, the mathematical 2.0.3 engine, and the new fourth implementation 4.0.0. The original renderer, capsule geometry, spring-driven main body, metaball surface, trail, splash appearance, pointer interaction and accessibility behavior form the base of the math engine.
 
 ## Versions
 
 - **1.7.3 · Original Spring** — preserved in `versions/1.7.3/`. This version is not modified.
 - **3.1.0 · Math** — preserved as-is, including its original numerical model.
-- **2.0.0 · Math Evolution** — a separate fork of 3.1.0. It adds angular velocity and spin-aware tangential collision impulses, angular-momentum-preserving coalescence, adaptive CFL-style substeps, swept-travel-limited wall handling, and live energy/angular-momentum diagnostics. Its renderer now uses layered studio reflections, velocity-coupled surface ripples, a fine meniscus highlight, multi-lobe specular response and a richer 2D fallback. The 1.7.3 and 3.1.0 sources are not modified.
+- **2.0.3 · Math Evolution** — a separate fork of 3.1.0. It adds angular velocity and spin-aware tangential collision impulses, angular-momentum-preserving coalescence, adaptive CFL-style substeps, swept-travel-limited wall handling, and live energy/angular-momentum diagnostics. Its renderer now uses layered studio reflections, velocity-coupled surface ripples, a fine meniscus highlight, multi-lobe specular response and a richer 2D fallback. The 1.7.3 and 3.1.0 sources are not modified.
 
-## Mathematical model
+- **4.0.0 · Mercury Motion** — an independent implementation based on the newly supplied WebGL2/Canvas renderer and spring-driven mercury simulation. It has its own `mercury-switch-v4` custom element, detached-droplet dynamics, trails, splashes, tilt input, and standalone preview under `versions/4.0.0/`. It does not replace or share the original, Math, or Math 2 engine files.\n\n## Mathematical model
 
 The scene is a real-time 2D approximation using scene pixels and area-proportional mass, not a full 3D mercury CFD solver. Its governing calculations include:
 
@@ -29,7 +29,7 @@ The fixed-step integrator remains at 120 Hz. Coefficients are tuned for the brow
 
 ## Preview
 
-The root `index.html` and `math.html` preview the mathematical version. The untouched original remains at `versions/1.7.3/index.html`.
+The root `index.html` and `math.html` preview the mathematical version. The untouched original remains at `versions/1.7.3/index.html`; the fourth version has its own preview at `versions/4.0.0/index.html`.
 
 Hosted preview:
 
@@ -52,7 +52,7 @@ The math element retains the original component's interaction and rendering API,
         data-target="mercury-toggle" data-engine="math"></script>
 ```
 
-The embed API supports `setChecked`, `setDisabled`, `setVersion('legacy' | 'math')`, `getVersion`, `onChange` and `destroy`. The loader defaults to the math version. The original-only return, pulse and gyro controls remain available when 1.7.3 is selected.
+The embed API supports `setChecked`, `setDisabled`, `setVersion('legacy' | 'math' | 'math2' | 'v4')`, `getVersion`, `onChange` and `destroy`. The loader defaults to the math version. The original-only return, pulse and gyro controls remain available when 1.7.3 is selected.
 
 No external images, fonts, libraries, APIs, or build step are required.
 
