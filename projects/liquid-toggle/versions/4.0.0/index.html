@@ -1,0 +1,56 @@
+<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>水银液态开关 · 第四版</title><meta name="color-scheme" content="dark">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}html,body{margin:0;min-height:100%}
+body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:44px;padding:32px 20px;color:#a4abb8;
+background:radial-gradient(90% 70% at 50% 38%,#232831,#0c0e12 78%);font:14px/1.6 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif}
+h1{margin:0;font-weight:500;font-size:13px;letter-spacing:.32em;color:#e6e9ef;text-align:center}
+h1 small{display:block;margin-top:6px;letter-spacing:.2em;font-size:11px;color:#6d7482;font-weight:400}
+mercury-switch-v4{--ms-width:min(300px,74vw)}
+.row{display:flex;gap:28px;align-items:center;flex-wrap:wrap;justify-content:center}
+.row mercury-switch-v4{--ms-width:96px}
+#st{font:12px ui-monospace,Menlo,monospace;letter-spacing:.14em;color:#7d8493;min-height:1.6em}
+#st b{color:#e6e9ef;font-weight:500}
+p.h{margin:0;max-width:30em;text-align:center;font-size:12px;color:#6d7482}
+body.embed{height:100%;min-height:100%;padding:0;gap:0;overflow:hidden}
+body.embed h1,body.embed .row,body.embed .h{display:none}
+body.embed #main{--ms-width:min(300px,90vw)}
+</style></head><body>
+<h1>水银液态开关<small>MERCURY SWITCH · VERSION 04</small></h1>
+<mercury-switch-v4 id="main" aria-label="示例开关" tilt></mercury-switch-v4>
+<div id="st">OFF</div>
+<div class="row"><mercury-switch-v4 checked aria-label="小开关"></mercury-switch-v4><mercury-switch-v4 aria-label="小开关2"></mercury-switch-v4><mercury-switch-v4 disabled aria-label="禁用"></mercury-switch-v4></div>
+<p class="h">点击、拖动、或用键盘 ←/→ 操作。手机首次触碰时可授权陀螺仪，倾斜设备即可驱动水银移动。</p>
+<script src="./mercury-switch-v4.js?v=4.0.0"></script>
+<script>
+if(new URLSearchParams(location.search).get('embed')==='1')document.body.classList.add('embed');
+</script><script>
+(()=>{
+  const toggle=document.getElementById('main');
+  const state=document.getElementById('st');
+  const paint=()=>{state.textContent=toggle.checked?'ON':'OFF';};
+  toggle.addEventListener('change',event=>{
+    paint();
+    if(window.parent!==window)window.parent.postMessage({type:'gongshui:liquid-toggle:change',checked:!!event.detail.checked},'*');
+  });
+  window.addEventListener('message',event=>{
+    if(event.source!==window.parent||!event.data)return;
+    const m=event.data;
+    if(m.type==='gongshui:embed:ping')window.parent.postMessage({type:'gongshui:liquid-toggle:ready'},'*');
+    else if(m.type==='gongshui:liquid-toggle:set')toggle.checked=!!m.checked;
+    else if(m.type==='gongshui:liquid-toggle:disabled')toggle.disabled=!!m.disabled;
+    else if(m.type==='gongshui:liquid-toggle:toggle')toggle.toggle();
+    else if(m.type==='gongshui:liquid-toggle:glow'&&typeof m.color==='string')toggle.style.setProperty('--ms-glow',m.color);
+    else if(m.type==='gongshui:liquid-toggle:mode'){
+      if(m.mode==='gyro')toggle.enableTilt();else toggle.disableTilt();
+    }
+  });
+  window.gongshuiLiquidToggle={
+    enableGyro:()=>toggle.enableTilt(),disableGyro:()=>toggle.disableTilt(),
+    setMode:mode=>{if(mode==='gyro')return toggle.enableTilt();toggle.disableTilt();return Promise.resolve(true);}
+  };
+  paint();
+  if(window.parent!==window)window.parent.postMessage({type:'gongshui:liquid-toggle:ready'},'*');
+})();
+</script></body></html>
