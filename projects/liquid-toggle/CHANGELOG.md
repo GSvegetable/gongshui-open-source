@@ -5,6 +5,13 @@
 - Fixed the initial drag target for checked instances and prevented keyboard activation from double-toggling through a synthesized click.
 - Extended the iframe embed loader and portfolio version selector to expose the fourth version without changing the original or either mathematical engine.
 
+## 2.0.4 — 2026-12-01
+
+- Removed idle-time surface crawling so the mercury stays visually still when the switch has settled; motion ripples now wake only with actual movement.
+- Neutralized the studio reflection balance and track shading for a cleaner silver/graphite metal response, reducing the blue cast without flattening the reflection contrast.
+- Included main-body travel in adaptive substep selection to better bound fast transitions.
+- Moved physics diagnostics out of each adaptive substep and calculate one accurate snapshot per fixed 120 Hz tick, reducing repeated particle scans.
+
 ## 3.1.0 — 2026-12-01
 
 - Rebuilt the mathematical engine directly from the original 1.7.3 source, retaining its capsule, spring-controlled body, metaball renderer, trail, splash visuals and interaction model.
