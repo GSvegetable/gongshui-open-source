@@ -114,8 +114,8 @@ vec3 env(vec3 r){
   // A quiet black-chrome cyclorama with broad, deliberately shaped reflection cards.
   // The silver reads from alternating bright and dark studio geometry, not painted gradients.
   float h = smoothstep(-0.10,0.16,r.z);
-  vec3 ceiling = mix(vec3(0.075,0.080,0.088),vec3(0.22,0.23,0.25),smoothstep(0.02,0.96,r.z));
-  vec3 floorTone = mix(vec3(0.018,0.021,0.026),vec3(0.075,0.082,0.092),smoothstep(0.0,0.92,-r.z));
+  vec3 ceiling = mix(vec3(0.075,0.076,0.078),vec3(0.22,0.225,0.23),smoothstep(0.02,0.96,r.z));
+  vec3 floorTone = mix(vec3(0.020,0.020,0.021),vec3(0.078,0.080,0.083),smoothstep(0.0,0.92,-r.z));
   vec3 c = mix(floorTone,ceiling,h);
 
   // Main overhead softbox: wide enough to create a continuous liquid highlight.
@@ -125,10 +125,10 @@ vec3 env(vec3 r){
   // A secondary, lower card creates a softer reflected band rather than a white outline.
   float lowerCard = studioCard(r,vec3(-0.12,-0.94,0.32),0.42,0.105,0.075);
   float edgeCard = studioCard(r,vec3(-0.86,0.12,0.50),0.085,0.42,0.055);
-  c += vec3(1.08,1.11,1.16)*softbox;
-  c += vec3(0.82,0.86,0.92)*verticalStrip;
-  c += vec3(0.42,0.45,0.50)*lowerCard;
-  c += vec3(0.48,0.51,0.56)*edgeCard;
+  c += vec3(1.08,1.09,1.10)*softbox;
+  c += vec3(0.83,0.85,0.87)*verticalStrip;
+  c += vec3(0.43,0.44,0.46)*lowerCard;
+  c += vec3(0.49,0.50,0.52)*edgeCard;
 
   // Negative fill cards are essential to a convincing chrome reflection.
   float flagWide = studioCard(r,vec3(0.10,0.72,0.68),0.16,0.66,0.045);
@@ -139,7 +139,7 @@ vec3 env(vec3 r){
   c *= 1.0-0.46*flagTop;
 
   // A subtle grazing reflection keeps the silhouette metallic without a fake rim.
-  c += vec3(0.055,0.062,0.072)*pow(1.0-clamp(r.z,0.0,1.0),2.6);
+  c += vec3(0.056,0.058,0.061)*pow(1.0-clamp(r.z,0.0,1.0),2.6);
   return clamp(c,0.0,1.0);
 }
 
@@ -173,7 +173,7 @@ void main(){
 
     float dw = -dt - uBz;
     float wm = smoothstep(-0.8 * px, 0.8 * px, dw);
-    vec3 wc = vec3(0.028, 0.034, 0.046) + vec3(0.010, 0.012, 0.016) * clamp(1.0 - p.y / uTrack.y, 0.0, 1.0);
+    vec3 wc = vec3(0.030, 0.032, 0.035) + vec3(0.010, 0.011, 0.012) * clamp(1.0 - p.y / uTrack.y, 0.0, 1.0);
     float ao = exp(-max(dw, 0.0) / 10.0);
     float cs = smoothstep(-uBz - 3.0, -uBz + 3.0, sdTrackD(p + vec2(-0.7071, -0.7071) * 8.0));
     wc *= (1.0 - 0.60 * ao) * (1.0 - 0.55 * cs);
@@ -187,7 +187,7 @@ void main(){
     vec2 pb = p - vec2(uRest.y, cy);
     float mb = length(vec2(pb.x, pb.y - clamp(pb.y, -8.5, 8.5))) - 1.5;
     float mk = 1.0 - smoothstep(-px, px, min(mr, mb));
-    wc = mix(wc, vec3(0.17, 0.20, 0.26), mk * 0.9);
+    wc = mix(wc, vec3(0.17, 0.18, 0.20), mk * 0.9);
 
     vec3 body = mix(bez, wc, wm);
     col = over(vec4(body * cov, cov), col);
@@ -248,7 +248,7 @@ void main(){
       vec2 radial = normalize(bodyQ+vec2(1e-4));
       vec2 nxy = dir*m
         + radial*(capillary*0.020)
-        + vec2(wake,-wake*0.58)*(0.006+0.012*motionAmp)*m
+        + vec2(wake,-wake*0.58)*(0.006+0.012*motionAmp)*motionAmp*m
         + vec2(microWave,-microWave*0.7);
 
       // Slightly flatten the central surface and sharpen the transition at the edge.
@@ -273,7 +273,7 @@ void main(){
       vec3 mc = mix(sharpReflection,blurReflection,roughness);
 
       // Silver has high, neutral reflectance; avoid the tinted plastic look.
-      mc *= vec3(0.91,0.93,0.96);
+      mc *= vec3(0.95,0.95,0.96);
       float grazing = pow(1.0-nz,4.0);
       mc = mix(mc,mc*vec3(1.025,1.03,1.04),grazing*0.22);
 
@@ -337,7 +337,7 @@ canvas{
       this._fb = root.querySelector('.fb');
       this._A = new Float32Array(MAXN * 4);
       this._Rr = new Float32Array(MAXN);
-      this._glow = [0.86, 0.89, 0.94];
+      this._glow = [0.92, 0.92, 0.93];
       this._initialChecked = null;
       this._formDisabled = false;
       this._q = 1; this._ft = 0.0167; this._warm = 0; this._acc = 0; this._last = 0;
@@ -630,7 +630,6 @@ canvas{
       } else s.emit = Math.min(s.emit, 4);
 
       this._stepBeads(dt, sh);
-      this._updatePhysicsDiagnostics();
     }
 
     _addBead(x, y, vx, vy, r, fr) {
@@ -801,8 +800,9 @@ canvas{
     }
 
     _stepAdaptive(dt) {
-      const beads = this._s.beads;
-      let maxSpeed = 0, minRadius = Infinity;
+      const s = this._s, beads = s.beads;
+      // Include the main slug as well as detached droplets in the travel bound.
+      let maxSpeed = Math.abs(s.v), minRadius = Infinity;
       for (const p of beads) {
         if (p.dead) continue;
         maxSpeed = Math.max(maxSpeed, Math.hypot(p.vx,p.vy));
@@ -813,9 +813,11 @@ canvas{
       const steps = clamp(Math.ceil(travel / Math.max(limit,0.5)),1,PHYS.maxSubsteps);
       const h = dt / steps;
       for(let i=0;i<steps;i++) this._step(h);
+      // Diagnostics are a read-only snapshot: compute once per 120 Hz tick, not once per substep.
+      this._updatePhysicsDiagnostics(this._shape());
     }
 
-    _updatePhysicsDiagnostics() {
+    _updatePhysicsDiagnostics(sh = this._shape()) {
       const s=this._s, bodyMass=Math.max(PHYS.bodyMass-s.massDetached,PHYS.bodyMass*(1-PHYS.maxDetachedFraction));
       let translational=0,rotational=0,gravitational=0,capillary=0;
       for(const p of s.beads){
@@ -825,7 +827,7 @@ canvas{
         rotational+=0.25*m*p.r*p.r*(p.omega||0)*(p.omega||0);
         gravitational+=m*PHYS.gravity*(p.y-CY);
         const dx=s.x-p.x,dy=CY-p.y;
-        const ellipse=Math.sqrt(dx*dx/(this._sh.a*this._sh.a)+dy*dy/(this._sh.b*this._sh.b));
+        const ellipse=Math.sqrt(dx*dx/(sh.a*sh.a)+dy*dy/(sh.b*sh.b));
         const gap=Math.max(0,(ellipse-1)*Math.min(this._sh.a,this._sh.b));
         const lambda=PHYS.capillaryRange+3*p.r;
         capillary-=PHYS.surfaceTension*2*Math.PI*p.r*Math.exp(-gap/lambda);
