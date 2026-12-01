@@ -10,7 +10,9 @@ Four independent versions are available: the untouched original 1.7.3, the prese
 - **3.1.0 · Math** — preserved as-is, including its original numerical model.
 - **2.0.3 · Math Evolution** — a separate fork of 3.1.0. It adds angular velocity and spin-aware tangential collision impulses, angular-momentum-preserving coalescence, adaptive CFL-style substeps, swept-travel-limited wall handling, and live energy/angular-momentum diagnostics. Its renderer now uses layered studio reflections, velocity-coupled surface ripples, a fine meniscus highlight, multi-lobe specular response and a richer 2D fallback. The 1.7.3 and 3.1.0 sources are not modified.
 
-- **4.0.0 · Mercury Motion** — an independent implementation based on the newly supplied WebGL2/Canvas renderer and spring-driven mercury simulation. It has its own `mercury-switch-v4` custom element, detached-droplet dynamics, trails, splashes, tilt input, and standalone preview under `versions/4.0.0/`. It does not replace or share the original, Math, or Math 2 engine files.\n\n## Mathematical model
+- **4.0.0 · Mercury Motion** — an independent implementation based on the newly supplied WebGL2/Canvas renderer and spring-driven mercury simulation. It has its own `mercury-switch-v4` custom element, detached-droplet dynamics, trails, splashes, tilt input, and standalone preview under `versions/4.0.0/`. It does not replace or share the original, Math, or Math 2 engine files.
+
+## Mathematical model
 
 The scene is a real-time 2D approximation using scene pixels and area-proportional mass, not a full 3D mercury CFD solver. Its governing calculations include:
 
