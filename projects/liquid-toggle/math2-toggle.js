@@ -828,7 +828,7 @@ canvas{
         gravitational+=m*PHYS.gravity*(p.y-CY);
         const dx=s.x-p.x,dy=CY-p.y;
         const ellipse=Math.sqrt(dx*dx/(sh.a*sh.a)+dy*dy/(sh.b*sh.b));
-        const gap=Math.max(0,(ellipse-1)*Math.min(this._sh.a,this._sh.b));
+        const gap=Math.max(0,(ellipse-1)*Math.min(sh.a,sh.b));
         const lambda=PHYS.capillaryRange+3*p.r;
         capillary-=PHYS.surfaceTension*2*Math.PI*p.r*Math.exp(-gap/lambda);
       }
