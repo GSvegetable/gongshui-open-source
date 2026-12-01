@@ -2,7 +2,7 @@
 
 Version: **Fourth 4.0.0 / Math 2.0.4 / Math 3.1.0 / Original 1.7.3**
 
-Four independent versions are available: the untouched original 1.7.3, the preserved mathematical 3.1.0, the mathematical 2.0.3 engine, and the new fourth implementation 4.0.0. The original renderer, capsule geometry, spring-driven main body, metaball surface, trail, splash appearance, pointer interaction and accessibility behavior form the base of the math engine.
+Four independent versions are available: the untouched original 1.7.3, the preserved mathematical 3.1.0, the mathematical 2.0.4 engine, and the new fourth implementation 4.0.0. The original renderer, capsule geometry, spring-driven main body, metaball surface, trail, splash appearance, pointer interaction and accessibility behavior form the base of the math engine.
 
 ## Versions
 
