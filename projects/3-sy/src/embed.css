@@ -19,14 +19,8 @@ html.sy-embed body {
 
 html.sy-embed .stage {
   background: transparent;
-  /*
-   * 手指落在卡片轨道上时，手势由作品接管：
-   * 禁止浏览器把同一次拖动解释成宿主页面的纵向滚动。
-   * 横向拖动仍由 input.js 的 Pointer Events 处理。
-   * 离开作品区域后，页面照常上下滚动。
-   */
-  touch-action: none;
-  overscroll-behavior: contain;
+  /* 嵌入时纵向滑动留给宿主页面滚动，横向仍然归作品（左右切换）。 */
+  touch-action: pan-y;
 }
 
 html.sy-embed .search-dock,
