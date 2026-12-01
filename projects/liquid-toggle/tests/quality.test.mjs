@@ -95,7 +95,7 @@ test('math 2.0 is an independent third engine with spin, adaptive stepping and d
   assert.ok(math2.includes("uMotion, clamp(s.v / 900"));
   assert.ok(math2.includes("dissipated:{air:s.ledger.air,viscosity:s.ledger.viscosity,wall:s.ledger.wall,collision:s.ledger.collision}"));
   assert.ok(math2Page.includes('<liquid-toggle-math2 id="t"'));
-  assert.ok(math2Page.includes("math2-toggle.js?v=2.0.3"));
+  assert.ok(math2Page.includes("math2-toggle.js?v=2.0.4"));
   assert.ok(!math2.includes("customElements.define('liquid-toggle-math'"));
 });
 
@@ -118,4 +118,12 @@ test('fourth version is an independent WebGL2 mercury implementation', () => {
   assert.match(embed, /versions\/4\.0\.0\/index\.html/);
   assert.ok(!v4.includes("customElements.define('liquid-toggle'"));
   assert.ok(!v4.includes("customElements.define('liquid-toggle-math'"));
+});
+
+
+test('Math 2.0.4 keeps idle reflections still and bounds the main-body travel', () => {
+  assert.match(math2, /maxSpeed = Math\.abs\(s\.v\)/);
+  assert.match(math2, /_updatePhysicsDiagnostics\(this\._shape\(\)\)/);
+  assert.match(math2, /_updatePhysicsDiagnostics\(sh = this\._shape\(\)\)/);
+  assert.match(math2, /\(0\.006\+0\.012\*motionAmp\)\*motionAmp\*m/);
 });
