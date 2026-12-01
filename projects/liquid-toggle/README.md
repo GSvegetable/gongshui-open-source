@@ -1,6 +1,6 @@
 # Liquid Mercury Toggle / 水银液态开关
 
-Version: **Fourth 4.0.0 / Math 2.0.3 / Math 3.1.0 / Original 1.7.3**
+Version: **Fourth 4.0.0 / Math 2.0.4 / Math 3.1.0 / Original 1.7.3**
 
 Four independent versions are available: the untouched original 1.7.3, the preserved mathematical 3.1.0, the mathematical 2.0.3 engine, and the new fourth implementation 4.0.0. The original renderer, capsule geometry, spring-driven main body, metaball surface, trail, splash appearance, pointer interaction and accessibility behavior form the base of the math engine.
 
@@ -8,7 +8,7 @@ Four independent versions are available: the untouched original 1.7.3, the prese
 
 - **1.7.3 · Original Spring** — preserved in `versions/1.7.3/`. This version is not modified.
 - **3.1.0 · Math** — preserved as-is, including its original numerical model.
-- **2.0.3 · Math Evolution** — a separate fork of 3.1.0. It adds angular velocity and spin-aware tangential collision impulses, angular-momentum-preserving coalescence, adaptive CFL-style substeps, swept-travel-limited wall handling, and live energy/angular-momentum diagnostics. Its renderer now uses layered studio reflections, velocity-coupled surface ripples, a fine meniscus highlight, multi-lobe specular response and a richer 2D fallback. The 1.7.3 and 3.1.0 sources are not modified.
+- **2.0.4 · Math Evolution** — a separate fork of 3.1.0. It adds angular velocity and spin-aware tangential collision impulses, angular-momentum-preserving coalescence, adaptive CFL-style substeps, swept-travel-limited wall handling, and live energy/angular-momentum diagnostics. Its renderer now uses layered studio reflections, velocity-coupled surface ripples, a fine meniscus highlight, multi-lobe specular response and a richer 2D fallback. The 1.7.3 and 3.1.0 sources are not modified.
 
 - **4.0.0 · Mercury Motion** — an independent implementation based on the newly supplied WebGL2/Canvas renderer and spring-driven mercury simulation. It has its own `mercury-switch-v4` custom element, detached-droplet dynamics, trails, splashes, tilt input, and standalone preview under `versions/4.0.0/`. It does not replace or share the original, Math, or Math 2 engine files.
 
@@ -54,7 +54,7 @@ The math element retains the original component's interaction and rendering API,
         data-target="mercury-toggle" data-engine="math"></script>
 ```
 
-The embed API supports `setChecked`, `setDisabled`, `setVersion('legacy' | 'math' | 'math2' | 'v4')`, `getVersion`, `onChange` and `destroy`. The loader defaults to the math version. The original-only return, pulse and gyro controls remain available when 1.7.3 is selected.
+The embed API supports `setChecked`, `setDisabled`, `setVersion('legacy' | 'math' | 'math2' | 'v4')`, `getVersion`, `onChange` and `destroy`. The loader defaults to Math 2.0.4. The original-only return, pulse and gyro controls remain available when 1.7.3 is selected.
 
 No external images, fonts, libraries, APIs, or build step are required.
 
@@ -67,4 +67,4 @@ This project retains the author's copyright. No separate reuse license is grante
 
 The 2.0 component exposes `getPhysicsDiagnostics()` for development inspection. It reports translational and rotational kinetic energy, gravitational and capillary potential, stored spring energy, accumulated air/viscous/wall/collision dissipation, angular momentum, bead count, and the adaptive substep ceiling. These are scene-scale diagnostic estimates, not a laboratory-calibrated energy-conservation proof. The integrator uses adaptive substeps capped at eight per 120 Hz tick; this reduces tunnelling risk but is not a full analytic continuous-collision solver.
 
-Standalone preview: `math2.html`. Math 2.0.3 reworks the reflection environment and liquid surface shading: broad softbox and strip-light reflections, deliberate negative fill, restrained motion-advection, curvature-aware reflection softness, a quieter meniscus and a more dimensional fallback renderer.
+Standalone preview: `math2.html`. Math 2.0.4 reworks the reflection environment and liquid surface shading: broad softbox and strip-light reflections, deliberate negative fill, restrained motion-advection, curvature-aware reflection softness, a quieter meniscus and a more dimensional fallback renderer.
