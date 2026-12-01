@@ -32,12 +32,12 @@
   if (!slot.hasAttribute('data-embed-fill') && !slot.style.position) slot.style.position = 'relative';
   slot.style.overflow = 'hidden';
   const requestedEngine = script.getAttribute('data-engine');
-  let currentVersion = ['legacy','math','math2'].includes(requestedEngine) ? requestedEngine : 'math2';
+  let currentVersion = ['legacy','math','math2','v4'].includes(requestedEngine) ? requestedEngine : 'math2';
   const makeFrameUrl = version => {
-    const page = version === 'legacy' ? 'versions/1.7.3/index.html' : version === 'math2' ? 'math2.html' : 'math.html';
+    const page = version === 'legacy' ? 'versions/1.7.3/index.html' : version === 'math2' ? 'math2.html' : version === 'v4' ? 'versions/4.0.0/index.html' : 'math.html';
     const url = new URL(page, baseUrl);
     url.searchParams.set('embed', '1');
-    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : version === 'math2' ? '2.0.3' : '3.1.0');
+    url.searchParams.set('v', version === 'legacy' ? '1.7.3' : version === 'math2' ? '2.0.3' : version === 'v4' ? '4.0.0' : '3.1.0');
     return url;
   };
   const frameUrl = makeFrameUrl(currentVersion);
@@ -87,7 +87,7 @@
     setDisabled(disabled) { send({ type: 'gongshui:liquid-toggle:disabled', disabled: !!disabled }); },
     setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
     setVersion(version) {
-      const next = ['legacy','math','math2'].includes(version) ? version : 'math2';
+      const next = ['legacy','math','math2','v4'].includes(version) ? version : 'math2';
       if (next === currentVersion || destroyed) return;
       currentVersion = next;
       frameReady = false;
