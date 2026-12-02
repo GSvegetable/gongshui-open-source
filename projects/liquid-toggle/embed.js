@@ -33,16 +33,16 @@
   slot.style.overflow = 'hidden';
   const requestedEngine = script.getAttribute('data-engine');
   let currentVersion = ['legacy','math','math2','v4'].includes(requestedEngine) ? requestedEngine : 'math2';
+  const lang = script.getAttribute('data-lang') || document.documentElement.lang;
   const makeFrameUrl = version => {
     const page = version === 'legacy' ? 'versions/1.7.3/index.html' : version === 'math2' ? 'math2.html' : version === 'v4' ? 'versions/4.0.0/index.html' : 'math.html';
     const url = new URL(page, baseUrl);
     url.searchParams.set('embed', '1');
     url.searchParams.set('v', version === 'legacy' ? '1.7.3' : version === 'math2' ? '2.0.4' : version === 'v4' ? '4.0.0' : '3.1.0');
+    if (lang) url.searchParams.set('lang', lang);
     return url;
   };
   const frameUrl = makeFrameUrl(currentVersion);
-  const lang = script.getAttribute('data-lang') || document.documentElement.lang;
-  if (lang) frameUrl.searchParams.set('lang', lang);
   let frame = document.createElement('iframe');
   frame.src = frameUrl.href;
   frame.title = script.getAttribute('data-label') || 'Liquid Mercury Toggle · 水银液态开关';
@@ -117,6 +117,7 @@
         currentVersion = next;
         api.iframe = frame;
         frameReady = true;
+        resolveReady(true);
         while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
         if (currentChecked) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
         if (currentDisabled) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
