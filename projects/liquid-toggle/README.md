@@ -48,13 +48,42 @@ The math element retains the original component's interaction and rendering API,
 
 ## Embed
 
+The quickest integration is two lines: add a mount point and load the script. No package manager, build step, or local source files are needed.
+
 ```html
-<div id="mercury-toggle" style="width:100%;aspect-ratio:2.14"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js"
-        data-target="mercury-toggle" data-engine="math"></script>
+<div id="mercury-toggle"></div>
+<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js" data-target="mercury-toggle" data-engine="math2" data-width="100%" data-height="180px"></script>
 ```
 
-The embed API supports `setChecked`, `setDisabled`, `setVersion('legacy' | 'math' | 'math2' | 'v4')`, `getVersion`, `onChange` and `destroy`. The loader defaults to Math 2.0.4. The original-only return, pulse and gyro controls remain available when 1.7.3 is selected.
+You can also omit the `div` and `data-target`: the loader automatically creates a mount point immediately before the script tag.
+
+### Parameters
+
+| Attribute | Values | Default |
+|---|---|---|
+| `data-engine` | `legacy`, `math`, `math2`, `v4` | `math2` |
+| `data-width` | CSS length, e.g. `100%`, `320px`, `40vw` | `100%` |
+| `data-height` | CSS length, e.g. `180px`, `220px` | automatic aspect ratio |
+| `data-glow` | CSS color, e.g. `#cbd5e1` | component default |
+| `data-checked` | `true` | `false` |
+| `data-disabled` | `true` | `false` |
+| `data-label` | Accessible iframe title | Liquid Mercury Toggle · 水银液态开关 |
+| `data-lang` | Document language tag | host page language |
+
+### JavaScript API
+
+After loading, the mount element exposes `element.gongshuiEmbed`:
+
+```js
+const mercury = document.getElementById('mercury-toggle').gongshuiEmbed;
+mercury.setChecked(true);
+mercury.setGlow('#cbd5e1');
+mercury.setDisabled(false);
+mercury.setVersion('v4');
+mercury.onChange(({ checked }) => console.log(checked));
+```
+
+The API also provides `toggle()`, `setMode('return' | 'pulse' | 'gyro')`, `getVersion()`, `ready`, and `destroy()`. The original-only return, pulse and gyro controls remain available when 1.7.3 is selected. Version changes load in the background and keep the previous working frame visible until the next version is ready.
 
 No external images, fonts, libraries, APIs, or build step are required.
 
