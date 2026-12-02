@@ -55,8 +55,9 @@
   let frameReady = false;
   let pendingFrame = null;
   let currentChecked = script.getAttribute('data-checked') === 'true';
-  const initialDisabled = script.getAttribute('data-disabled') === 'true';
-  const initialGlow = script.getAttribute('data-glow') || '';
+  let currentDisabled = script.getAttribute('data-disabled') === 'true';
+  let currentGlow = script.getAttribute('data-glow') || '';
+  let currentMode = 'return';
   let destroyed = false;
   let versionRequest = 0;
   let resolveReady;
@@ -71,8 +72,8 @@
     resolveReady(true);
     while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
     if (currentChecked) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
-    if (initialDisabled) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
-    if (initialGlow) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:glow', color: initialGlow }, frameOrigin);
+    if (currentDisabled) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
+    if (currentGlow) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:glow', color: currentGlow }, frameOrigin);
     frame.contentWindow.postMessage({ type: 'gongshui:embed:ping' }, frameOrigin);
   };
   const onMessage = event => {
@@ -89,9 +90,9 @@
   const api = {
     element: slot, iframe: frame, ready,
     setChecked(checked) { currentChecked = !!checked; send({ type: 'gongshui:liquid-toggle:set', checked: currentChecked }); },
-    setGlow(color) { send({ type: 'gongshui:liquid-toggle:glow', color: String(color || '') }); },
-    setDisabled(disabled) { send({ type: 'gongshui:liquid-toggle:disabled', disabled: !!disabled }); },
-    setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) send({ type: 'gongshui:liquid-toggle:mode', mode }); },
+    setGlow(color) { currentGlow = String(color || ''); send({ type: 'gongshui:liquid-toggle:glow', color: currentGlow }); },
+    setDisabled(disabled) { currentDisabled = !!disabled; send({ type: 'gongshui:liquid-toggle:disabled', disabled: currentDisabled }); },
+    setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) { currentMode = mode; send({ type: 'gongshui:liquid-toggle:mode', mode }); } },
     setVersion(version) {
       const next = ['legacy','math','math2','v4'].includes(version) ? version : 'math2';
       if (destroyed || (next === currentVersion && !pendingFrame)) return;
@@ -118,8 +119,9 @@
         frameReady = true;
         while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
         if (currentChecked) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
-        if (initialDisabled) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
-        if (initialGlow) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:glow', color: initialGlow }, frameOrigin);
+        if (currentDisabled) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
+        if (currentGlow) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:glow', color: currentGlow }, frameOrigin);
+        if (next === 'legacy') frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:mode', mode: currentMode }, frameOrigin);
         frame.contentWindow.postMessage({ type: 'gongshui:embed:ping' }, frameOrigin);
         requestAnimationFrame(() => requestAnimationFrame(() => {
           if (destroyed || request !== versionRequest || frame !== nextFrame) return;
