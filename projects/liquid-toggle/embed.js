@@ -55,6 +55,7 @@
   let frameReady = false;
   let currentChecked = false;
   let destroyed = false;
+  let versionRequest = 0;
   let resolveReady;
   const ready = new Promise(resolve => { resolveReady = resolve; });
   const send = message => {
@@ -92,7 +93,35 @@
       currentVersion = next;
       frameReady = false;
       pending.length = 0;
-      frame.src = makeFrameUrl(next).href;
+      const request = ++versionRequest;
+      const previousFrame = frame;
+      const nextFrame = document.createElement('iframe');
+      nextFrame.title = previousFrame.title;
+      nextFrame.loading = 'eager';
+      nextFrame.referrerPolicy = previousFrame.referrerPolicy;
+      nextFrame.style.cssText = previousFrame.style.cssText + 'position:absolute;inset:0;opacity:0;pointer-events:none;';
+      nextFrame.src = makeFrameUrl(next).href;
+      slot.appendChild(nextFrame);
+      nextFrame.addEventListener('load', () => {
+        if (destroyed || request !== versionRequest) {
+          nextFrame.remove();
+          return;
+        }
+        frame = nextFrame;
+        api.iframe = frame;
+        frameReady = true;
+        while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
+        if (currentChecked) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
+        frame.contentWindow.postMessage({ type: 'gongshui:embed:ping' }, frameOrigin);
+        requestAnimationFrame(() => requestAnimationFrame(() => {
+          if (destroyed || request !== versionRequest) return;
+          frame.style.position = 'relative';
+          frame.style.inset = 'auto';
+          frame.style.opacity = '1';
+          frame.style.pointerEvents = 'auto';
+          previousFrame.remove();
+        }));
+      }, { once: true });
     },
     getVersion() { return currentVersion; },
     toggle() { currentChecked = !currentChecked; send({ type: 'gongshui:liquid-toggle:set', checked: currentChecked }); },
