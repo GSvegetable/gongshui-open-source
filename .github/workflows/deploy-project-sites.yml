@@ -53,6 +53,8 @@ jobs:
         run: |
           node --check projects/_embed/runtime.js
           node --check projects/pixel-daylight-switch/embed.js
+          node --check projects/contributors-globe/embed.js
+          node --check projects/bookmark-hall/embed.js
           node --check projects/red/embed.js
           node --check projects/chrome-cube/embed.js
           node --check projects/marimba/embed.js
