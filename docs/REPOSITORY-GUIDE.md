@@ -15,10 +15,17 @@ This repository is the source of truth for the independently developed works dis
 | 4 | The Bookmark Hall | `projects/bookmark-hall/` | `/bookmark-hall/` | 1.1.0 |
 | 5 | Navigation Interaction System | `projects/navigation-interaction/` | `/navigation-interaction/` | 1.1.0 |
 | 6 | Liquid Mercury Toggle | `projects/liquid-toggle/` | `/liquid-toggle/` | 1.0.0 |
+| 7 | Widget Studio | `projects/widget-studio/` | Android APK（GitHub Actions Artifact） | 0.1.0 |
 
 The 3_sy Dual-Rail Card Space is also published from `projects/3-sy/`; its unique editable source remains [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy). It is shown as a special spanning artwork card on the website rather than a normal searchable/detail catalog entry.
 
 Each project owns its implementation, assets, tests, version, changelog and dependency notices. There is no monorepo-wide product version or blanket license. Existing projects retain their own licensing terms. The Liquid Mercury Toggle retains the author's copyright and has no separate reuse license; do not infer a broad reuse license.
+
+## Android projects
+
+### Widget Studio
+
+`projects/widget-studio/` is a native Android application, not a web project. Its Android Studio project lives in `android/`. It provides an intentionally blank white launcher Activity and a minimal native home-screen widget to verify App Widget registration. The `Widget Studio Android` workflow builds a debug APK and uploads it as a workflow artifact. It is not copied into the GitHub Pages website.
 
 ## Embed standard
 
