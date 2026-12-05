@@ -65,6 +65,8 @@
     frame.style.cssText = 'display:block;position:absolute;inset:0;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;';
     const origin = frameUrl.origin;
     const listeners = new Set();
+    const pendingMessages = [];
+    let frameLoaded = false;
     let destroyed = false;
     let settled = false;
     let resolveReady;
@@ -79,7 +81,9 @@
     const onLoad = () => {
       if (destroyed || settled) return;
       settled = true;
+      frameLoaded = true;
       window.clearTimeout(timeout);
+      while (pendingMessages.length) frame.contentWindow.postMessage(pendingMessages.shift(), origin);
       resolveReady(true);
       slot.dispatchEvent(new CustomEvent('gongshui:embed:load', { detail: { kind, element: slot, iframe: frame, api } }));
     };
@@ -107,7 +111,8 @@
       kind, element: slot, iframe: frame, ready,
       postMessage(message) {
         if (destroyed || !frame.contentWindow || !message || typeof message !== 'object') return false;
-        frame.contentWindow.postMessage(message, origin);
+        if (!frameLoaded) pendingMessages.push(message);
+        else frame.contentWindow.postMessage(message, origin);
         return true;
       },
       onMessage(listener) {
@@ -121,6 +126,7 @@
         window.clearTimeout(timeout);
         if (!settled) resolveReady(false);
         listeners.clear();
+        pendingMessages.length = 0;
         frame.removeEventListener('load', onLoad);
         frame.removeEventListener('error', onError);
         window.removeEventListener('message', onWindowMessage);
