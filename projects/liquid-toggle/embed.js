@@ -100,6 +100,7 @@
     else frame.contentWindow.postMessage(message, frameOrigin);
   };
   const onLoad = () => {
+    if (destroyed) return;
     loadedVersions.add(initialVersion);
     if (frame === initialFrame && !pendingVersion) activateFrame(initialVersion, initialFrame);
     else initialFrame.style.display = 'none';
@@ -154,7 +155,18 @@
       }, { once: true });
       nextFrame.addEventListener('error', () => {
         frames.delete(next);
-        if (pendingVersion === next) pendingVersion = null;
+        if (pendingVersion === next) {
+          pendingVersion = null;
+          const fallback = frames.get(currentVersion);
+          if (fallback && loadedVersions.has(currentVersion)) {
+            frame = fallback;
+            frameReady = true;
+            api.iframe = fallback;
+            fallback.style.display = 'block';
+            fallback.style.opacity = '1';
+            fallback.style.pointerEvents = 'auto';
+          }
+        }
         nextFrame.remove();
       }, { once: true });
       slot.appendChild(nextFrame);
@@ -170,7 +182,7 @@
     destroy() {
       if (destroyed) return;
       destroyed = true; resolveReady(false); listeners.clear(); pending.length = 0;
-      frame.removeEventListener('load', onLoad);
+      initialFrame.removeEventListener('load', onLoad);
       window.removeEventListener('message', onMessage);
       frames.forEach(cachedFrame => cachedFrame.remove());
       frames.clear();
