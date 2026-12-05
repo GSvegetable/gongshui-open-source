@@ -144,7 +144,9 @@ function segmentInfo(x,y){
  return{qx,qy,dx:ox/d,dy:oy/d,d,t};
 }
 function pushRipple(x,y,energy=1){
- const max=clamp(30+energy*24,42,100);\n for(let i=0;i<3;i++)ripples.push({x,y,r:2,max:max*(1-i*.16),life:0,delay:i*.105,duration:.76-i*.045,energy:energy*(1-i*.22)});\n while(ripples.length>12)ripples.shift();
+ const max=clamp(30+energy*24,42,100);
+ for(let i=0;i<3;i++)ripples.push({x,y,r:2,max:max*(1-i*.16),life:0,delay:i*.105,duration:.76-i*.045,energy:energy*(1-i*.22)});
+ while(ripples.length>12)ripples.shift();
  // A restrained crown of tiny droplets appears only for a strong direct tap.
  if(energy>.72){for(let i=0;i<5;i++){const a=TAU*i/5+Math.random()*.25,s=55+Math.random()*75;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-35,r:1.1+Math.random()*1.2,life:0,ttl:.36})}}
 }
