@@ -25,6 +25,20 @@ body{display:grid;place-items:center}
   <span class="vh" role="status" aria-live="polite" data-status></span>
   <span class="probe" aria-hidden="true"></span>
 </div>
+<script>
+(() => {
+  const root = document.querySelector('[data-ld-part="toggle-daylight"]');
+  if (!root) return;
+  const params = new URLSearchParams(location.search);
+  const allowed = ['speed','refraction','bezel','start-night','friction','bounce','dispersion','shine','time-speed','weather','scene'];
+  allowed.forEach(key => {
+    const value = params.get(key);
+    if (value !== null) root.setAttribute('data-' + key, value);
+  });
+  const lang = params.get('lang');
+  if (lang) root.lang = lang;
+})();
+</script>
 <script src="./scene-plugin.js"></script>
 <script src="./app.js"></script>
 <script>
