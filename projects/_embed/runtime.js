@@ -58,7 +58,7 @@
     frame.src = frameUrl.href;
     frame.title = script.getAttribute('data-label') || config.title || 'Gongshui interactive work';
     frame.className = script.getAttribute('data-frame-class') || '';
-    (script.getAttribute('data-frame-attributes') || '').split(/\\s+/).filter(name => /^[a-z][a-z0-9-]*$/i.test(name)).forEach(name => frame.setAttribute(name, ''));
+    (script.getAttribute('data-frame-attributes') || '').split(/\s+/).filter(name => /^[a-z][a-z0-9-]*$/i.test(name)).forEach(name => frame.setAttribute(name, ''));
     if (script.hasAttribute('data-ready-on-load')) frame.setAttribute('data-ready-on-load', '');
     frame.loading = script.getAttribute('data-loading') || 'lazy';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
