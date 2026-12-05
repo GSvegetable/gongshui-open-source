@@ -55,9 +55,9 @@ void main(){
  vec2 q=p-center;
  float cs=axis.x,sn=axis.y;
  vec2 rotated=vec2(q.x*cs+q.y*sn,-q.x*sn+q.y*cs);
- float sx=max(.72,1.-squash*.17),sy=max(.72,1.+squash*.12);
+ float sx=max(.48,1.-squash*.31),sy=min(1.9,1.+squash*.34);
  vec2 local=vec2(rotated.x/sx,rotated.y/sy);
- float d=length(local)-radius;
+ float rr=length(local);\n float wobble=sin(atan(local.y,local.x)*3.0+time*3.1)*0.018+sin(atan(local.y,local.x)*5.0-time*2.2)*0.009;\n float d=rr-radius*(1.0+wobble);
  // rounded liquid extensions from the moving body, rendered as smooth metaballs
  float field=exp(-max(d,-20.)/max(radius*.13,2.));
  for(int i=0;i<40;i++){if(i>=dropCount)break;vec4 b=drops[i];float di=length(p-b.xy)-b.z;field+=exp(-max(di,-10.)/max(b.z*.48,1.));}
@@ -154,7 +154,7 @@ function setTarget(x,y,isTap){
  const pad=body.r*.92;
  pointer.x=clamp(x,pad,W-pad);pointer.y=clamp(y,pad,H-pad);pointer.hasTarget=true;
  if(isTap){pushRipple(x,y,1);const dx=pointer.x-body.x,dy=pointer.y-body.y,d=Math.hypot(dx,dy)||1;
-  body.vx+=dx/d*52;body.vy+=dy/d*52;body.squashV+=.7;}
+  body.vx+=dx/d*12;body.vy+=dy/d*12;body.squashV+=.22;}
 }
 function pointerPos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
 canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const p=pointerPos(e);pointer.down=true;try{canvas.setPointerCapture(e.pointerId)}catch(_){}setTarget(p.x,p.y,true)});
@@ -173,9 +173,9 @@ function collideWall(p){
  const c=segmentInfo(p.x,p.y),min=wall.width*.5+2.2;
  if(c.d<min){const pen=min-c.d;p.x+=c.dx*pen;p.y+=c.dy*pen;
   const vn=p.vx*c.dx+p.vy*c.dy;
-  if(vn<0){const impulse=-vn;p.vx-=1.28*vn*c.dx;p.vy-=1.28*vn*c.dy;p.vx*=.94;p.vy*=.94;
-   body.squashV+=clamp(impulse/360,0,1.6);body.spin+=clamp((p.x-body.x)*p.vy-(p.y-body.y)*p.vx,-8000,8000)*.000002;
-   if(impulse>100&&Math.random()<.34)pushRipple(c.qx,c.qy,clamp(impulse/500,.4,1));}
+  if(vn<0){const impulse=-vn;p.vx-=.72*vn*c.dx;p.vy-=.72*vn*c.dy;p.vx*=.985;p.vy*=.985;
+   body.squashV+=clamp(impulse/190,0,1.5);body.spin+=clamp((p.x-body.x)*p.vy-(p.y-body.y)*p.vx,-8000,8000)*.000002;
+   if(impulse>210&&Math.random()<.12)pushRipple(c.qx,c.qy,clamp(impulse/900,.25,.6));}
  }
 }
 function step(dt){
@@ -183,12 +183,12 @@ function step(dt){
  const speed=Math.hypot(body.vx,body.vy);
  if(pointer.hasTarget){
   const dx=pointer.x-body.x,dy=pointer.y-body.y,d=Math.hypot(dx,dy)||1;
-  const force=clamp(d*5.6,0,1450);
+  const force=clamp(d*2.15,0,560);
   body.vx+=dx/d*force*dt;body.vy+=dy/d*force*dt;
   if(d<8&&speed<24&&!pointer.down)pointer.hasTarget=false;
  }
  // viscosity rises gently at low speed; momentum remains visible
- const damp=Math.exp(-dt*(1.35+Math.min(speed/900,1)*.45));
+ const damp=Math.exp(-dt*(2.35+Math.min(speed/700,1)*1.1));
  body.vx*=damp;body.vy*=damp;
  body.x+=body.vx*dt;body.y+=body.vy*dt;
  const cx=body.x,cy=body.y;
@@ -198,9 +198,9 @@ function step(dt){
   const stretch=clamp((body.vx*ca+body.vy*sa)/700,-.14,.22);
   const rest=body.r*(1+stretch-body.squash*.12);
   const tx=cx+ca*rest,ty=cy+sa*rest;
-  const spring=46,neighbor=11;
+  const spring=19,neighbor=4.5;
   p.vx+=(body.vx+(tx-p.x)*spring)*dt;p.vy+=(body.vy+(ty-p.y)*spring)*dt;
-  p.vx*=Math.exp(-dt*7.2);p.vy*=Math.exp(-dt*7.2);
+  p.vx*=Math.exp(-dt*4.4);p.vy*=Math.exp(-dt*4.4);
   p.x+=p.vx*dt;p.y+=p.vy*dt;
   const radial=Math.hypot(p.x-cx,p.y-cy)||1,nx=(p.x-cx)/radial,ny=(p.y-cy)/radial;
   p.vx+=(cx+nx*rest-p.x)*neighbor*dt;p.vy+=(cy+ny*rest-p.y)*neighbor*dt;
@@ -211,20 +211,27 @@ function step(dt){
  let mx=0,my=0;for(const p of body.points){mx+=p.x;my+=p.y}mx/=body.points.length;my/=body.points.length;
  const shiftX=mx-cx,shiftY=my-cy;
  body.x+=shiftX*.48;body.y+=shiftY*.48;
- body.vx+=shiftX*2.2;body.vy+=shiftY*2.2;
- // Resolve the visible body as a rounded mass against the actual viewport and the wall capsule.
- const edgePad=body.r*1.08;
- if(body.x<edgePad){body.x=edgePad;if(body.vx<0)body.vx=Math.abs(body.vx)*.2}
- if(body.x>W-edgePad){body.x=W-edgePad;if(body.vx>0)body.vx=-Math.abs(body.vx)*.2}
- if(body.y<edgePad){body.y=edgePad;if(body.vy<0)body.vy=Math.abs(body.vy)*.2}
- if(body.y>H-edgePad){body.y=H-edgePad;if(body.vy>0)body.vy=-Math.abs(body.vy)*.2}
+ body.vx+=shiftX*.72;body.vy+=shiftY*.72;
+ // Soft contact: let the liquid flatten and spread before its center is redirected.
+ const edgePad=body.r*.82, edgeK=34, edgeD=8.5;
+ const contacts=[
+  {d:body.x-edgePad,nx:1,ny:0},
+  {d:W-edgePad-body.x,nx:-1,ny:0},
+  {d:body.y-edgePad,nx:0,ny:1},
+  {d:H-edgePad-body.y,nx:0,ny:-1}
+ ];
+ for(const c of contacts){if(c.d<0){const vn=body.vx*c.nx+body.vy*c.ny;body.vx+=c.nx*(-c.d*edgeK-vn*edgeD)*dt;body.vy+=c.ny*(-c.d*edgeK-vn*edgeD)*dt;if(vn< -28){body.angle=Math.atan2(c.ny,c.nx);body.squashV+=clamp(-vn/210,0,1.25)}}}
  const wc=segmentInfo(body.x,body.y),wallReach=body.r+wall.width*.5;
- if(wc.d<wallReach){const pen=wallReach-wc.d;body.x+=wc.dx*pen;body.y+=wc.dy*pen;const vn=body.vx*wc.dx+body.vy*wc.dy;if(vn<0){body.vx-=1.24*vn*wc.dx;body.vy-=1.24*vn*wc.dy;body.squashV+=clamp(-vn/340,0,1.8)}}
- body.angle+=body.spin*dt;body.spin*=Math.exp(-dt*3.4);
- body.squashV+=(impact/420-body.squash*18-body.squashV*7)*dt;
- body.squash=clamp(body.squash+body.squashV*dt,-.5,1.6);
+ if(wc.d<wallReach){const pen=wallReach-wc.d;const vn=body.vx*wc.dx+body.vy*wc.dy;
+  body.vx+=wc.dx*(pen*27-Math.max(0,-vn)*7.5)*dt;
+  body.vy+=wc.dy*(pen*27-Math.max(0,-vn)*7.5)*dt;
+  if(vn< -24){body.angle=Math.atan2(wc.dy,wc.dx);body.squashV+=clamp(-vn/190,0,1.65);body.spin+=clamp((body.vx*wc.dy-body.vy*wc.dx)*.0007,-1.8,1.8)}
+ }
+ body.angle+=body.spin*dt;body.spin*=Math.exp(-dt*2.1);
+ body.squashV+=(impact/170-body.squash*8.5-body.squashV*4.2)*dt;
+ body.squash=clamp(body.squash+body.squashV*dt,-.65,2.7);
  // relax the contour towards a near-circular rest state without snapping it
- for(let i=0;i<body.points.length;i++){const p=body.points[i],a=p.angle+body.angle;const targetX=body.x+Math.cos(a)*body.r,targetY=body.y+Math.sin(a)*body.r;p.vx+=(targetX-p.x)*.45*dt;p.vy+=(targetY-p.y)*.45*dt}
+ for(let i=0;i<body.points.length;i++){const p=body.points[i],a=p.angle+body.angle;const targetX=body.x+Math.cos(a)*body.r,targetY=body.y+Math.sin(a)*body.r;p.vx+=(targetX-p.x)*.18*dt;p.vy+=(targetY-p.y)*.18*dt}
  ripples=ripples.filter(r=>{r.life+=dt;const age=Math.max(0,r.life-r.delay),t=clamp(age/r.duration,0,1);r.r=r.max*(1-Math.pow(1-t,2));return r.life<r.delay+r.duration});
  particles=particles.filter(p=>{p.life+=dt;p.vy+=210*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-dt*2.8);p.vy*=Math.exp(-dt*1.8);return p.life<p.ttl});
 }
