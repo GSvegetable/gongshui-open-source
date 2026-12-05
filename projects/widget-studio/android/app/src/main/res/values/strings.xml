@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Widget Studio</string>
-    <string name="widget_name">Widget Studio</string>
-    <string name="widget_subtitle">桌面组件容器已就绪</string>
-    <string name="widget_description">Widget Studio 桌面小组件基础示例</string>
-    <string name="mercury_widget_name">水银液态开关</string>
-    <string name="mercury_widget_description">点击打开原版水银液态开关 V4 交互体验</string>
+    <string name="app_name">水银实验室</string>
+    <string name="widget_name">水银实验室</string>
+    <string name="widget_subtitle">水银物理小游戏</string>
+    <string name="widget_description">打开水银实验室，体验重力与障碍物物理玩法</string>
+    <string name="mercury_widget_name">水银实验室</string>
+    <string name="mercury_widget_description">点击进入水银物理小游戏</string>
 </resources>
