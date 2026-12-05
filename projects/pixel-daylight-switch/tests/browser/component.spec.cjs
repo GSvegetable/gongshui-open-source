@@ -270,12 +270,9 @@ test('playground remains vertically scrollable on a narrow mobile viewport', asy
 });
 
 
-test('one-line embed preserves host page global layout styles', async ({ page }) => {
-  await page.route('https://gsvegetable.github.io/1_pixel-daylight-switch/scene-plugin.js', route => route.fulfill({
-    status:200,contentType:'text/javascript',body:require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../scene-plugin.js'),'utf8')
-  }));
-  await page.route('https://gsvegetable.github.io/1_pixel-daylight-switch/app.js', route => route.fulfill({
-    status:200,contentType:'text/javascript',body:require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../app.js'),'utf8')
+test('one-line embed uses an isolated iframe and preserves host page global layout styles', async ({ page }) => {
+  await page.route('**/_embed/runtime.js', route => route.fulfill({
+    status:200,contentType:'text/javascript',body:require('node:fs').readFileSync(require('node:path').resolve(__dirname,'../../../_embed/runtime.js'),'utf8')
   }));
   await page.goto('/tests/fixture.html');
   const before = await page.evaluate(() => ({
@@ -288,17 +285,18 @@ test('one-line embed preserves host page global layout styles', async ({ page })
     script.src = '/embed.js';
     script.dataset.scene = 'seaside';
     script.dataset.weather = 'snow';
+    script.dataset.frameClass = 'pds-embed';
     document.head.appendChild(script);
   });
-  await expect(page.locator('.pds-embed canvas.scene')).toHaveCount(1);
-  await expect(page.locator('.pds-embed [data-ld-part="toggle-daylight"]')).toHaveAttribute('data-scene', 'seaside');
-  await expect(page.locator('.pds-embed [data-ld-part="toggle-daylight"]')).toHaveAttribute('data-weather', 'snow');
+  const preview = page.frameLocator('iframe.pds-embed');
+  await expect(preview.locator('[data-ld-part="toggle-daylight"]')).toHaveAttribute('data-scene', 'seaside');
+  await expect(preview.locator('[data-ld-part="toggle-daylight"]')).toHaveAttribute('data-weather', 'snow');
   const after = await page.evaluate(() => ({
     bodyDisplay: getComputedStyle(document.body).display,
     mainDisplay: getComputedStyle(document.querySelector('main')).display,
     bodyMargin: getComputedStyle(document.body).margin,
-    embedWidth: document.querySelector('.pds-embed').getBoundingClientRect().width,
-    embedHeight: document.querySelector('.pds-embed').getBoundingClientRect().height
+    embedWidth: document.querySelector('iframe.pds-embed').parentElement.getBoundingClientRect().width,
+    embedHeight: document.querySelector('iframe.pds-embed').parentElement.getBoundingClientRect().height
   }));
   expect(after.bodyDisplay).toBe(before.bodyDisplay);
   expect(after.mainDisplay).toBe(before.mainDisplay);
