@@ -75,7 +75,7 @@ function draw(){ctx.clearRect(0,0,W,H);let bg=ctx.createRadialGradient(W*.5,H*.3
 }
 function frame(t){let dt=Math.min((t-last)/1000||.016,.03);last=t;if(!won){for(const b of blobs)stepBlob(b,dt);if(blobs.every(b=>Math.hypot(b.x-goal.x,b.y-goal.y)<goal.r+7)){won=true;$('win').style.display='flex'}}draw();requestAnimationFrame(frame)}
 function toast(s){$('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.opacity=0,1500)}
-function setMode(m){mode=m;$('manual').classList.toggle('active',m==='manual');$('gyro').classList.toggle('active',m==='gyro');$('joystick').style.display=m==='manual'?'grid':'none';$('modeText').textContent=m==='manual'?'触摸摇杆控制重力':'倾斜手机控制重力';if(m==='gyro')toast('倾斜手机，让水银顺着重力移动');else{gx=joy.x;gy=joy.y||.9}}
+function setMode(m){mode=m;$('manual').classList.toggle('active',m==='manual');$('gyro').classList.toggle('active',m==='gyro');$('joystick').style.display=m==='manual'?'grid':'none';$('modeText').textContent=m==='manual'?'触摸摇杆控制重力':'倾斜手机控制重力';if(m==='gyro')toast('倾斜手机，让水银顺着重力移动');else{if(window.MercuryBridge)window.MercuryBridge.stopSensors();gx=joy.x;gy=joy.y||.9}}
 $('manual').onclick=()=>setMode('manual');$('gyro').onclick=()=>{setMode('gyro');if(window.MercuryBridge)window.MercuryBridge.startSensors();else toast('当前设备暂不支持陀螺仪接口')};
 window.setDeviceGravity=(x,y)=>{if(mode==='gyro'){gx=clamp(x,-1,1);gy=clamp(y,-1,1)}};
 $('reset').onclick=()=>buildLevel(true);$('add').onclick=()=>{if(blobs.length>=4){toast('最多同时操控 4 枚水银');return}let b=blobs[blobs.length-1];blobs.push(makeBlob(b.x-28,b.y-12));$('count').textContent=blobs.length+' 枚水银'};
@@ -85,7 +85,7 @@ const joyEl=$('joystick'),stick=$('stick');let joyId=null;
 function moveJoy(e){let r=joyEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy),m=34;if(d>m){dx*=m/d;dy*=m/d}joy.x=dx/m;joy.y=dy/m;stick.style.transform='translate('+dx+'px,'+dy+'px)';gx=joy.x;gy=joy.y}
 joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);moveJoy(e)});joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});function endJoy(e){if(e.pointerId!==joyId)return;joyId=null;joy.x=joy.y=0;gx=0;gy=.9;stick.style.transform='translate(0,0)'}joyEl.addEventListener('pointerup',endJoy);joyEl.addEventListener('pointercancel',endJoy);
 canvas.addEventListener('pointerdown',e=>{let x=e.clientX,y=e.clientY;for(let w of walls){if(Math.hypot(x-w.x,y-w.y)<Math.max(24,w.len*.12)){w.angle+=Math.PI/4;toast('障碍旋转 45°');return}}});
-$('joystick').style.display='grid';resize();requestAnimationFrame(frame);
+$('joystick').style.display='grid';resize();buildLevel(true);requestAnimationFrame(frame);
 })();
 </script>
 </body></html>
