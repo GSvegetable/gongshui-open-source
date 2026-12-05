@@ -11,6 +11,7 @@ on:
       - "projects/3-sy/**"
       - "projects/liquid-toggle/**"
       - "projects/chrome-cube/**"
+      - "projects/marimba/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -64,7 +65,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube
+          mkdir -p _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
           cp -a projects/contributors-globe/. _site/contributors-globe/
@@ -73,6 +74,7 @@ jobs:
           cp -a projects/liquid-toggle/. _site/liquid-toggle/
           cp -a projects/red/. _site/red/
           cp -a projects/chrome-cube/. _site/chrome-cube/
+          cp -a projects/marimba/. _site/marimba/
           touch _site/.nojekyll
 
       - name: Verify standalone entry points
@@ -90,6 +92,7 @@ jobs:
           test -s _site/red/index.html
           test -s _site/chrome-cube/index.html
           test -s _site/chrome-cube/versions/v3/index.html
+          test -s _site/marimba/index.html
           test -s _site/liquid-toggle/math-toggle.js
           test -s _site/liquid-toggle/math2-toggle.js
           test -s _site/liquid-toggle/math2.html
