@@ -132,7 +132,7 @@ class LiquidMercuryWidgetProvider : AppWidgetProvider() {
 
             // Thin softbox highlight and a darker meniscus edge.
             p.shader = LinearGradient(cx - 28f, cy - ry, cx + 25f, cy + ry,
-                intArrayOf(0x00ffffff, 0x88ffffff, 0x16ffffff, 0x55333f50),
+                intArrayOf(0x00ffffff.toInt(), 0x88ffffff.toInt(), 0x16ffffff.toInt(), 0x55333f50.toInt()),
                 floatArrayOf(0f, .28f, .62f, 1f), Shader.TileMode.CLAMP)
             canvas.drawOval(RectF(cx - rx + 2f, cy - ry + 2f, cx + rx - 2f, cy + ry - 2f), p)
             p.shader = null
