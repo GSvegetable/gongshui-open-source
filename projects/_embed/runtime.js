@@ -57,6 +57,8 @@
     const frame = document.createElement('iframe');
     frame.src = frameUrl.href;
     frame.title = script.getAttribute('data-label') || config.title || 'Gongshui interactive work';
+    frame.className = script.getAttribute('data-frame-class') || '';
+    if (script.hasAttribute('data-ready-on-load')) frame.setAttribute('data-ready-on-load', '');
     frame.loading = script.getAttribute('data-loading') || 'lazy';
     frame.referrerPolicy = 'strict-origin-when-cross-origin';
     frame.allow = config.allow || 'fullscreen';
