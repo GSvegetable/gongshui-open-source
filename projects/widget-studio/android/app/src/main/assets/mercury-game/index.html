@@ -83,9 +83,7 @@ void main(){
  float shadow=exp(-pow(length(vec2(q.x*.82,q.y+radius*.55))/(radius*1.35),2.))*(1.-smoothstep(0.,radius*.9,abs(d+5.)));
  bg=mix(bg,bg*.66,shadow*.24);
  if(surface<radius*.02){
-   float h=max(.001,1.5);
-   float dx= -log(max(exp(-max(length(vec2((q.x+h)/sx,q.y/sy)-vec2(0.,0.))-radius)/max(radius*.13,2.)),1e-7));
-   // analytic normal of the dominant smooth surface
+      // analytic normal of the dominant smooth surface
    vec2 n2=normalize(vec2(local.x/(sx*sx),local.y/(sy*sy))+vec2(.0001));
    float edge=1.-smoothstep(-2.5,2.5,surface);
    float z=sqrt(max(.05,1.-dot(n2,n2)*.56));
