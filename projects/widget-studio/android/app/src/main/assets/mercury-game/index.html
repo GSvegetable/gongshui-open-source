@@ -4,91 +4,238 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#eee9df">
-<title>水银</title>
+<title>Mercury</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#eee9df;touch-action:none}canvas{display:block;width:100%;height:100%}
+:root{color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#eee9df;overscroll-behavior:none;touch-action:none}
+body{position:fixed;inset:0}
+canvas{display:block;width:100%;height:100%;touch-action:none}
 </style>
 </head>
 <body>
-<canvas id="scene"></canvas>
+<canvas id="scene" aria-label="水银互动场景"></canvas>
 <script>
-(()=>{
-'use strict';
-const canvas=document.getElementById('scene'),ctx=canvas.getContext('2d');
-const TAU=Math.PI*2,COUNT=24;
-let W=0,H=0,dpr=1,last=0;
-let blob={x:0,y:0,vx:0,vy:0,r:29,points:[]};
-let wall={x:0,y:0,len:0,angle:-.16,thickness:11};
-let target={x:0,y:0,active:false};
+(()=>{'use strict';
+const canvas=document.getElementById('scene');
+const gl=canvas.getContext('webgl2',{alpha:false,antialias:false,premultipliedAlpha:false,preserveDrawingBuffer:false});
+const TAU=Math.PI*2,IVORY=[.933,.914,.875];
+let W=1,H=1,DPR=1,last=0,raf=0,simTime=0;
+let pointer={down:false,x:0,y:0,hasTarget:false};
+let ripples=[],particles=[];
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-function resize(){
- dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;
- canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);
- blob.x=W*.28;blob.y=H*.5;blob.vx=blob.vy=0;
- blob.points=Array.from({length:COUNT},(_,i)=>{const a=i*TAU/COUNT;return{x:blob.x+Math.cos(a)*blob.r,y:blob.y+Math.sin(a)*blob.r,vx:0,vy:0}});
- wall={x:W*.62,y:H*.52,len:Math.min(W*.42,230),angle:-.18,thickness:11};
- target.active=false;
+const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+const VERT=`#version 300 es
+precision highp float;
+const vec2 P[3]=vec2[3](vec2(-1.,-1.),vec2(3.,-1.),vec2(-1.,3.));
+out vec2 uv;
+void main(){vec2 p=P[gl_VertexID];uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}`;
+const FRAG=`#version 300 es
+precision highp float;
+in vec2 uv;out vec4 frag;
+uniform vec2 res,center,axis,wallA,wallB;
+uniform float radius,aspect,time,squash,velocity,wallWidth;
+uniform vec4 drops[40];uniform int dropCount;
+uniform vec4 rings[8];uniform int ringCount;
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float sdSeg(vec2 p,vec2 a,vec2 b){vec2 v=b-a;float t=clamp(dot(p-a,v)/dot(v,v),0.,1.);return length(p-a-v*t);}
+vec3 studio(vec3 d){
+ vec3 sky=mix(vec3(.22,.25,.29),vec3(.96,.97,.98),smoothstep(-.25,.85,d.y));
+ vec3 floor=mix(vec3(.055,.065,.075),vec3(.62,.65,.68),smoothstep(-.8,.2,d.y));
+ vec3 c=mix(floor,sky,smoothstep(-.12,.12,d.y));
+ float softbox=exp(-pow((d.x+.43)*2.4,2.)-pow((d.y-.55)*1.25,2.));
+ float strip=exp(-pow((d.x-.72)*12.,2.))*smoothstep(-.6,.8,d.y);
+ float darkFlag=exp(-pow((d.x-.12)*5.,2.)-pow((d.y-.1)*2.,2.));
+ c+=vec3(.65,.68,.72)*softbox+vec3(.52,.56,.6)*strip;
+ c*=1.-.72*darkFlag;
+ return c;
 }
-addEventListener('resize',resize);
-function ends(){const dx=Math.cos(wall.angle)*wall.len/2,dy=Math.sin(wall.angle)*wall.len/2;return[{x:wall.x-dx,y:wall.y-dy},{x:wall.x+dx,y:wall.y+dy}]}
-function collide(p,r){
- const [a,b]=ends(),dx=b.x-a.x,dy=b.y-a.y;
- const t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy),0,1);
- const qx=a.x+t*dx,qy=a.y+t*dy,ox=p.x-qx,oy=p.y-qy,d=Math.hypot(ox,oy)||.001,min=r+wall.thickness/2;
- if(d<min){const nx=ox/d,ny=oy/d;p.x+=nx*(min-d);p.y+=ny*(min-d);const vn=p.vx*nx+p.vy*ny;if(vn<0){p.vx-=1.5*vn*nx;p.vy-=1.5*vn*ny;p.vx*=.94;p.vy*=.94}}
-}
-function update(dt){
- if(target.active){
-  const dx=target.x-blob.x,dy=target.y-blob.y,d=Math.hypot(dx,dy)||1;
-  blob.vx+=dx/d*560*dt;blob.vy+=dy/d*560*dt;
-  if(d<18&&Math.hypot(blob.vx,blob.vy)<30)target.active=false;
+void main(){
+ vec2 p=vec2(uv.x*res.x,(1.-uv.y)*res.y);
+ vec2 q=p-center;
+ float r=length(q);
+ float sx=max(.72,1.-squash*.17),sy=max(.72,1.+squash*.12);
+ vec2 local=vec2(q.x/sx,q.y/sy);
+ float d=length(local)-radius;
+ // rounded liquid extensions from the moving body, rendered as smooth metaballs
+ float field=exp(-max(d,-20.)/max(radius*.13,2.));
+ for(int i=0;i<40;i++){if(i>=dropCount)break;vec4 b=drops[i];float di=length(p-b.xy)-b.z;field+=exp(-max(di,-10.)/max(b.z*.48,1.));}
+ float surface=-log(max(field,1e-7))*max(radius*.13,2.);
+ float rippleGlow=0.;
+ for(int i=0;i<8;i++){if(i>=ringCount)break;vec4 rr=rings[i];float dist=length(p-rr.xy);float wave=dist-rr.z;float fade=1.-smoothstep(rr.w*.55,rr.w,wave);rippleGlow+=exp(-abs(wave)*.12)*fade;}
+ // background paper, extremely subtle warm vignette and grain
+ vec3 bg=vec3(.933,.914,.875);
+ float vignette=smoothstep(1.3,.12,length((uv-.5)*vec2(1.,.82)));
+ bg*=.985+.015*vignette;
+ bg+=(hash(floor(p*.7))-0.5)*.006;
+ // wall shadow and satin stone surface
+ float wd=sdSeg(p,wallA,wallB)-wallWidth*.5;
+ float wallShadow=1.-smoothstep(-1.,5.,wd-4.);
+ bg=mix(bg,bg*.82,wallShadow*.20);
+ float wallMask=1.-smoothstep(-.9,.9,wd);
+ vec2 wv=normalize(wallB-wallA);
+ float sheen=.5+.5*sin(dot(p,wv)*.028);
+ vec3 wallCol=mix(vec3(.36,.34,.31),vec3(.66,.63,.58),sheen*.42);
+ wallCol+=.07*exp(-pow(wd/(wallWidth*.18),2.));
+ bg=mix(bg,wallCol,wallMask);
+ // soft contact shadow below the liquid
+ float shadow=exp(-pow(length(vec2(q.x*.82,q.y+radius*.55))/(radius*1.35),2.))*smoothstep(radius*.9,0.,abs(d+5.));
+ bg=mix(bg,bg*.66,shadow*.24);
+ if(surface<radius*.02){
+   float h=max(.001,1.5);
+   float dx= -log(max(exp(-max(length(vec2((q.x+h)/sx,q.y/sy)-vec2(0.,0.))-radius)/max(radius*.13,2.)),1e-7));
+   // analytic normal of the dominant smooth surface
+   vec2 n2=normalize(vec2(local.x/(sx*sx),local.y/(sy*sy))+vec2(.0001));
+   float edge=smoothstep(2.5,-2.5,surface);
+   float z=sqrt(max(.05,1.-dot(n2,n2)*.56));
+   vec3 n=normalize(vec3(n2*.72,z));
+   vec3 reflected=reflect(vec3(0.,0.,-1.),n);
+   vec3 metal=studio(reflected);
+   float fresnel=pow(1.-max(n.z,0.),4.);
+   metal=mix(metal,vec3(.92,.94,.96),fresnel*.55);
+   float highlight=pow(max(dot(n,normalize(vec3(-.48,.62,.62))),0.),110.);
+   metal+=vec3(.85,.88,.92)*highlight*.55;
+   float rim=exp(-abs(surface)*.16);
+   metal+=vec3(.16,.18,.2)*rim;
+   float ripple=rippleGlow*.10;
+   metal+=vec3(.28,.3,.32)*ripple;
+   float motionLight=clamp(abs(velocity)/800.,0.,1.);
+   metal+=vec3(.025,.03,.035)*motionLight;
+   vec3 col=mix(bg,metal,edge);
+   float aa=1.-smoothstep(-1.2,1.2,surface);
+   bg=mix(bg,col,aa);
  }
- blob.vx*=Math.pow(.986,dt*60);blob.vy*=Math.pow(.986,dt*60);
- blob.x+=blob.vx*dt;blob.y+=blob.vy*dt;
- blob.x=clamp(blob.x,blob.r+2,W-blob.r-2);blob.y=clamp(blob.y,blob.r+2,H-blob.r-2);
- let cx=0,cy=0;
- for(let i=0;i<COUNT;i++){
-  const p=blob.points[i],a=i*TAU/COUNT;
-  const tx=blob.x+Math.cos(a)*blob.r,ty=blob.y+Math.sin(a)*blob.r;
-  p.vx+=(blob.vx+(tx-p.x)*24)*dt;p.vy+=(blob.vy+(ty-p.y)*24)*dt;
-  p.vx*=Math.pow(.91,dt*60);p.vy*=Math.pow(.91,dt*60);
+ // soft expanding click ripples on the paper surface
+ float ringsInk=0.;
+ for(int i=0;i<8;i++){if(i>=ringCount)break;vec4 rr=rings[i];float dist=length(p-rr.xy);float wave=abs(dist-rr.z);ringsInk+=exp(-wave*wave/(1.4+rr.w*.018))*rr.w;}
+ bg=mix(bg,vec3(.52,.52,.49),clamp(ringsInk*.018,0.,.12));
+ frag=vec4(clamp(bg,0.,1.),1.);
+}`;
+function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
+const program=gl.createProgram();gl.attachShader(program,shader(gl.VERTEX_SHADER,VERT));gl.attachShader(program,shader(gl.FRAGMENT_SHADER,FRAG));gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);
+const U={};['res','center','axis','wallA','wallB','radius','aspect','time','squash','velocity','wallWidth','drops','dropCount','rings','ringCount'].forEach(k=>U[k]=gl.getUniformLocation(program,k));
+const body={x:0,y:0,vx:0,vy:0,r:0,angle:0,spin:0,squash:0,squashV:0,points:[]};
+let wall={a:{x:0,y:0},b:{x:0,y:0},width:10};
+function layout(){
+ const rect=canvas.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);
+ W=Math.max(1,rect.width);H=Math.max(1,rect.height);
+ canvas.width=Math.max(1,Math.round(W*DPR));canvas.height=Math.max(1,Math.round(H*DPR));gl.viewport(0,0,canvas.width,canvas.height);
+ body.r=clamp(Math.min(W,H)*.082,25,43);
+ if(!body.points.length){body.x=W*.25;body.y=H*.5;body.points=Array.from({length:40},(_,i)=>{const a=i*TAU/40;return{x:body.x+Math.cos(a)*body.r,y:body.y+Math.sin(a)*body.r,vx:0,vy:0,rest:body.r,angle:a}})}
+ body.x=clamp(body.x,body.r,W-body.r);body.y=clamp(body.y,body.r,H-body.r);
+ // keep the single wall comfortably visible on narrow phones and tablets
+ const length=clamp(Math.min(W*.48,H*.34),Math.min(112,W*.35),300);
+ const cx=W*.64,cy=H*.53,ang=-.18;
+ wall.width=clamp(Math.min(W,H)*.018,7,12);
+ wall.a={x:cx-Math.cos(ang)*length*.5,y:cy-Math.sin(ang)*length*.5};
+ wall.b={x:cx+Math.cos(ang)*length*.5,y:cy+Math.sin(ang)*length*.5};
+ pointer.hasTarget=false;
+}
+function resize(){layout();draw()}
+const ro=new ResizeObserver(resize);ro.observe(document.body);
+window.addEventListener('resize',resize,{passive:true});
+if(window.visualViewport){visualViewport.addEventListener('resize',resize,{passive:true});visualViewport.addEventListener('scroll',resize,{passive:true})}
+function segmentInfo(x,y){
+ const ax=wall.a.x,ay=wall.a.y,bx=wall.b.x,by=wall.b.y,dx=bx-ax,dy=by-ay;
+ const t=clamp(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy),0,1);
+ const qx=ax+dx*t,qy=ay+dy*t,ox=x-qx,oy=y-qy,d=Math.hypot(ox,oy)||.0001;
+ return{qx,qy,dx:ox/d,dy:oy/d,d,t};
+}
+function pushRipple(x,y,energy=1){
+ ripples.push({x,y,r:2,max:clamp(30+energy*24,42,100),life:0,duration:.72+energy*.18,energy});
+ if(ripples.length>8)ripples.shift();
+ // A restrained crown of tiny droplets appears only for a strong direct tap.
+ if(energy>.72){for(let i=0;i<5;i++){const a=TAU*i/5+Math.random()*.25,s=55+Math.random()*75;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-35,r:1.1+Math.random()*1.2,life:0,ttl:.36})}}
+}
+function setTarget(x,y,isTap){
+ const pad=body.r*.92;
+ pointer.x=clamp(x,pad,W-pad);pointer.y=clamp(y,pad,H-pad);pointer.hasTarget=true;
+ if(isTap){pushRipple(x,y,1);const dx=pointer.x-body.x,dy=pointer.y-body.y,d=Math.hypot(dx,dy)||1;
+  body.vx+=dx/d*52;body.vy+=dy/d*52;body.squashV+=.7;}
+}
+function pointerPos(e){const r=canvas.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}}
+canvas.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'&&e.button!==0)return;const p=pointerPos(e);pointer.down=true;try{canvas.setPointerCapture(e.pointerId)}catch(_){}setTarget(p.x,p.y,true)});
+canvas.addEventListener('pointermove',e=>{if(!pointer.down)return;const p=pointerPos(e);setTarget(p.x,p.y,false)});
+function release(e){pointer.down=false;try{if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}catch(_){}}
+canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',()=>{pointer.down=false});
+function collideBounds(p){
+ let hit=0;
+ if(p.x<body.r){p.x=body.r;if(p.vx<0){hit=-p.vx;p.vx=Math.abs(p.vx)*.22;p.vy*=.91}}
+ if(p.x>W-body.r){p.x=W-body.r;if(p.vx>0){hit=p.vx;p.vx=-Math.abs(p.vx)*.22;p.vy*=.91}}
+ if(p.y<body.r){p.y=body.r;if(p.vy<0){hit=Math.max(hit,-p.vy);p.vy=Math.abs(p.vy)*.22;p.vx*=.91}}
+ if(p.y>H-body.r){p.y=H-body.r;if(p.vy>0){hit=Math.max(hit,p.vy);p.vy=-Math.abs(p.vy)*.22;p.vx*=.91}}
+ return hit;
+}
+function collideWall(p){
+ const c=segmentInfo(p.x,p.y),min=body.r*.18+wall.width*.5;
+ if(c.d<min){const pen=min-c.d;p.x+=c.dx*pen;p.y+=c.dy*pen;
+  const vn=p.vx*c.dx+p.vy*c.dy;
+  if(vn<0){const impulse=-vn;p.vx-=1.28*vn*c.dx;p.vy-=1.28*vn*c.dy;p.vx*=.94;p.vy*=.94;
+   body.squashV+=clamp(impulse/360,0,1.6);body.spin+=clamp((p.x-body.x)*p.vy-(p.y-body.y)*p.vx,-8000,8000)*.000002;
+   if(impulse>100&&Math.random()<.34)pushRipple(c.qx,c.qy,clamp(impulse/500,.4,1));}
+ }
+}
+function step(dt){
+ simTime+=dt;
+ const speed=Math.hypot(body.vx,body.vy);
+ if(pointer.hasTarget){
+  const dx=pointer.x-body.x,dy=pointer.y-body.y,d=Math.hypot(dx,dy)||1;
+  const force=clamp(d*5.6,0,1450);
+  body.vx+=dx/d*force*dt;body.vy+=dy/d*force*dt;
+  if(d<8&&speed<24&&!pointer.down)pointer.hasTarget=false;
+ }
+ // viscosity rises gently at low speed; momentum remains visible
+ const damp=Math.exp(-dt*(1.35+Math.min(speed/900,1)*.45));
+ body.vx*=damp;body.vy*=damp;
+ body.x+=body.vx*dt;body.y+=body.vy*dt;
+ const cx=body.x,cy=body.y;
+ let impact=0;
+ for(const p of body.points){
+  const ca=Math.cos(p.angle+body.angle),sa=Math.sin(p.angle+body.angle);
+  const stretch=clamp((body.vx*ca+body.vy*sa)/700,-.14,.22);
+  const rest=body.r*(1+stretch-body.squash*.12);
+  const tx=cx+ca*rest,ty=cy+sa*rest;
+  const spring=46,neighbor=11;
+  p.vx+=(body.vx+(tx-p.x)*spring)*dt;p.vy+=(body.vy+(ty-p.y)*spring)*dt;
+  p.vx*=Math.exp(-dt*7.2);p.vy*=Math.exp(-dt*7.2);
   p.x+=p.vx*dt;p.y+=p.vy*dt;
-  p.vx+=(blob.x-p.x)*2.8*dt;p.vy+=(blob.y-p.y)*2.8*dt;
-  p.x=clamp(p.x,blob.r*.55,W-blob.r*.55);p.y=clamp(p.y,blob.r*.55,H-blob.r*.55);
-  collide(p,5);cx+=p.x;cy+=p.y;
+  const radial=Math.hypot(p.x-cx,p.y-cy)||1,nx=(p.x-cx)/radial,ny=(p.y-cy)/radial;
+  p.vx+=(cx+nx*rest-p.x)*neighbor*dt;p.vy+=(cy+ny*rest-p.y)*neighbor*dt;
+  impact=Math.max(impact,collideBounds(p));
+  collideWall(p);
  }
- blob.x=cx/COUNT;blob.y=cy/COUNT;
- const center={x:blob.x,y:blob.y,vx:blob.vx,vy:blob.vy};collide(center,blob.r*.72);
- blob.x=center.x;blob.y=center.y;blob.vx=center.vx;blob.vy=center.vy;
+ // area-preserving soft body: correct its centroid and let collision impulses feed back into the main mass
+ let mx=0,my=0;for(const p of body.points){mx+=p.x;my+=p.y}mx/=body.points.length;my/=body.points.length;
+ const shiftX=mx-cx,shiftY=my-cy;
+ body.x+=shiftX*.48;body.y+=shiftY*.48;
+ body.vx+=shiftX*2.2;body.vy+=shiftY*2.2;
+ body.angle+=body.spin*dt;body.spin*=Math.exp(-dt*3.4);
+ body.squashV+=(impact/420-body.squash*18-body.squashV*7)*dt;
+ body.squash=clamp(body.squash+body.squashV*dt,-.5,1.6);
+ // relax the contour towards a near-circular rest state without snapping it
+ for(let i=0;i<body.points.length;i++){const p=body.points[i],a=p.angle+body.angle;const targetX=body.x+Math.cos(a)*body.r,targetY=body.y+Math.sin(a)*body.r;p.vx+=(targetX-p.x)*.45*dt;p.vy+=(targetY-p.y)*.45*dt}
+ ripples=ripples.filter(r=>{r.life+=dt;const t=clamp(r.life/r.duration,0,1);r.r=r.max*(1-Math.pow(1-t,2));return t<1});
+ particles=particles.filter(p=>{p.life+=dt;p.vy+=210*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-dt*2.8);p.vy*=Math.exp(-dt*1.8);return p.life<p.ttl});
 }
 function draw(){
- ctx.clearRect(0,0,W,H);
- // warm ivory paper
- ctx.fillStyle='#eee9df';ctx.fillRect(0,0,W,H);
- // a single quiet wall
- const [a,b]=ends();ctx.lineCap='round';
- ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
- ctx.strokeStyle='#d0c8ba';ctx.lineWidth=wall.thickness+5;ctx.stroke();
- ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
- const wg=ctx.createLinearGradient(a.x,a.y,b.x,b.y);
- wg.addColorStop(0,'#8c857a');wg.addColorStop(.5,'#5e5a53');wg.addColorStop(1,'#aaa294');
- ctx.strokeStyle=wg;ctx.lineWidth=wall.thickness;ctx.stroke();
- // one deformable mercury drop
- ctx.beginPath();
- for(let i=0;i<COUNT;i++){const p=blob.points[i],q=blob.points[(i+1)%COUNT],mx=(p.x+q.x)/2,my=(p.y+q.y)/2;if(i===0)ctx.moveTo(mx,my);ctx.quadraticCurveTo(p.x,p.y,mx,my)}
- ctx.closePath();
- const r=blob.r;
- const g=ctx.createRadialGradient(blob.x-r*.42,blob.y-r*.48,2,blob.x+r*.12,blob.y+r*.18,r*1.5);
- g.addColorStop(0,'#ffffff');g.addColorStop(.18,'#dce0e1');g.addColorStop(.38,'#879096');g.addColorStop(.53,'#f9faf8');g.addColorStop(.72,'#687178');g.addColorStop(.9,'#30383c');g.addColorStop(1,'#b9c0c0');
- ctx.fillStyle=g;ctx.shadowColor='#777f8060';ctx.shadowBlur=12;ctx.fill();ctx.shadowBlur=0;
- ctx.strokeStyle='#fff9';ctx.lineWidth=1.1;ctx.stroke();
- ctx.beginPath();ctx.ellipse(blob.x-r*.28,blob.y-r*.43,r*.32,r*.12,-.55,0,TAU);ctx.fillStyle='#ffffffc9';ctx.fill();
+ if(!gl||gl.isContextLost())return;
+ gl.viewport(0,0,canvas.width,canvas.height);gl.useProgram(program);
+ gl.uniform2f(U.res,canvas.width,canvas.height);gl.uniform2f(U.center,body.x*DPR,body.y*DPR);
+ gl.uniform2f(U.axis,Math.cos(body.angle),Math.sin(body.angle));gl.uniform2f(U.wallA,wall.a.x*DPR,wall.a.y*DPR);gl.uniform2f(U.wallB,wall.b.x*DPR,wall.b.y*DPR);
+ gl.uniform1f(U.radius,body.r*DPR);gl.uniform1f(U.aspect,W/H);gl.uniform1f(U.time,simTime);gl.uniform1f(U.squash,body.squash);gl.uniform1f(U.velocity,Math.hypot(body.vx,body.vy));gl.uniform1f(U.wallWidth,wall.width*DPR);
+ const drops=new Float32Array(160);let count=0;
+ for(const p of particles){if(count>=40)break;drops.set([p.x*DPR,p.y*DPR,p.r*DPR,0],count*4);count++}
+ gl.uniform4fv(U.drops,drops);gl.uniform1i(U.dropCount,count);
+ const rr=new Float32Array(32);let rc=0;
+ for(const r of ripples){if(rc>=8)break;const alpha=(1-r.life/r.duration)*r.energy;rr.set([r.x*DPR,r.y*DPR,r.r*DPR,alpha],rc*4);rc++}
+ gl.uniform4fv(U.rings,rr);gl.uniform1i(U.ringCount,rc);
+ gl.drawArrays(gl.TRIANGLES,0,3);
 }
-function frame(t){const dt=Math.min((t-last)/1000||.016,.025);last=t;update(dt);draw();requestAnimationFrame(frame)}
-function point(e){target.x=e.clientX;target.y=e.clientY;target.active=true}
-canvas.addEventListener('pointerdown',point);
-canvas.addEventListener('pointermove',e=>{if(e.buttons||e.pressure>0)point(e)});
-resize();requestAnimationFrame(frame);
+function frame(now){const dt=Math.min((now-last)/1000||1/60,.024);last=now;let left=dt;while(left>0){const h=Math.min(left,1/120);step(h);left-=h}draw();raf=requestAnimationFrame(frame)}
+layout();last=performance.now();raf=requestAnimationFrame(frame);
+document.addEventListener('visibilitychange',()=>{if(document.hidden){cancelAnimationFrame(raf);last=0}else{last=performance.now();raf=requestAnimationFrame(frame)}});
 })();
 </script>
 </body>
