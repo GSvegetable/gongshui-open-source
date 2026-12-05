@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Chrome Cube</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:radial-gradient(ellipse 75% 65% at 50% 42%,#b6b7bc 0%,#9b9ca1 45%,#6c6d73 100%)}
+canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+body::after{content:"";position:fixed;left:0;top:0;right:0;bottom:0;pointer-events:none;opacity:.07;mix-blend-mode:overlay;background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>")}
+</style>
+</head>
+<body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  var FLOOR = -1.0;
+
+  var renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.outputEncoding = THREE.sRGBEncoding;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  document.body.appendChild(renderer.domElement);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(26, 1, 0.1, 100);
+
+  /* =====================================================
+     HDR photo studio: big top softbox, two strip lights,
+     black flags, gradient backdrop, real floor + horizon
+     ===================================================== */
+  function makeEnv() {
+    var s = new THREE.Scene();
+
+    // backdrop dome (slightly cool gray)
+    var c = document.createElement('canvas');
+    c.width = 16; c.height = 512;
+    var g = c.getContext('2d');
+    var grd = g.createLinearGradient(0, 0, 0, 512);
+    grd.addColorStop(0.00, '#d4d7dd');
+    grd.addColorStop(0.42, '#aeb1b8');
+    grd.addColorStop(0.50, '#9a9da4');
+    grd.addColorStop(0.56, '#6e7178');
+    grd.addColorStop(1.00, '#41434a');
+    g.fillStyle = grd; g.fillRect(0, 0, 16, 512);
+    var tex = new THREE.CanvasTexture(c);
+    tex.encoding = THREE.sRGBEncoding;
+    s.add(new THREE.Mesh(
+      new THREE.SphereGeometry(60, 32, 32),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide })
+    ));
+
+    // floor disc with soft falloff (creates the horizon line in reflections)
+    var fc = document.createElement('canvas');
+    fc.width = fc.height = 256;
+    var fg = fc.getContext('2d');
+    var fr = fg.createRadialGradient(128, 128, 0, 128, 128, 128);
+    fr.addColorStop(0.0, '#8e9096');
+    fr.addColorStop(0.5, '#767980');
+    fr.addColorStop(1.0, '#5d6067');
+    fg.fillStyle = fr; fg.fillRect(0, 0, 256, 256);
+    var ft = new THREE.CanvasTexture(fc);
+    ft.encoding = THREE.sRGBEncoding;
+    var floor = new THREE.Mesh(
+      new THREE.CircleGeometry(40, 64),
+      new THREE.MeshBasicMaterial({ map: ft })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = FLOOR;
+    s.add(floor);
+
+    function panel(x, y, z, w, h, k) {
+      var m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w, h),
+        new THREE.MeshBasicMaterial({
+          color: new THREE.Color(1, 1, 1).multiplyScalar(k),
+          side: THREE.DoubleSide
+        })
+      );
+      m.position.set(x, y, z);
+      m.lookAt(0, 0, 0);
+      s.add(m);
+    }
+    // lights (values > 1 are real HDR highlights)
+    panel(-3, 8, 3, 9, 5, 5);        // large overhead softbox
+    panel(-8, 2, -2, 1.2, 9, 14);    // left strip light
+    panel(8, 3, -3, 1.0, 10, 10);    // right strip light
+    panel(6, 1, 7, 3, 6, 1.6);       // soft front fill
+    panel(0, 6, -8, 12, 2, 3);       // rear rim light
+    // black flags (carve the deep contrast chrome needs)
+    panel(7, 0, 2, 2, 10, 0);
+    panel(4, 1, 8, 2.5, 9, 0);
+    panel(-4, -0.5, 9, 1.5, 8, 0);
+
+    var pm = new THREE.PMREMGenerator(renderer);
+    var env = pm.fromScene(s, 0).texture;
+    pm.dispose();
+    return env;
+  }
+
+  /* =====================================================
+     Geometry: C-infinity smooth superellipsoid "soft cube"
+     + domain-warped smooth noise + one flowing fold.
+     Normals are analytic (finite difference of the surface
+     function), so reflections are perfectly smooth.
+     ===================================================== */
+  var perm = new Uint8Array(512);
+  (function () {
+    var p = [], i, s = 1337;
+    for (i = 0; i < 256; i++) p[i] = i;
+    function rnd() { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }
+    for (i = 255; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)); var t = p[i]; p[i] = p[j]; p[j] = t; }
+    for (i = 0; i < 512; i++) perm[i] = p[i & 255];
+  })();
+  function fade(t) { return t * t * t * (t * (t * 6 - 15) + 10); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function grad(h, x, y, z) {
+    h &= 15;
+    var u = h < 8 ? x : y, v = h < 4 ? y : (h === 12 || h === 14 ? x : z);
+    return ((h & 1) ? -u : u) + ((h & 2) ? -v : v);
+  }
+  function noise(x, y, z) {
+    var fx = Math.floor(x), fy = Math.floor(y), fz = Math.floor(z);
+    var X = fx & 255, Y = fy & 255, Z = fz & 255;
+    x -= fx; y -= fy; z -= fz;
+    var u = fade(x), v = fade(y), w = fade(z);
+    var A = perm[X] + Y, AA = perm[A] + Z, AB = perm[A + 1] + Z;
+    var B = perm[X + 1] + Y, BA = perm[B] + Z, BB = perm[B + 1] + Z;
+    return lerp(
+      lerp(lerp(grad(perm[AA], x, y, z), grad(perm[BA], x - 1, y, z), u),
+           lerp(grad(perm[AB], x, y - 1, z), grad(perm[BB], x - 1, y - 1, z), u), v),
+      lerp(lerp(grad(perm[AA + 1], x, y, z - 1), grad(perm[BA + 1], x - 1, y, z - 1), u),
+           lerp(grad(perm[AB + 1], x, y - 1, z - 1), grad(perm[BB + 1], x - 1, y - 1, z - 1), u), v),
+      w);
+  }
+
+  // fold plane / mask directions (precomputed)
+  var NX = -0.597, NY = -0.697, NZ = 0.398;
+  var MX = -0.251, MY = -0.251, MZ = 0.935;
+
+  // radius of the surface along unit direction (x, y, z)
+  function radius(x, y, z) {
+    var x2 = x * x, y2 = y * y, z2 = z * z;
+    var x4 = x2 * x2, y4 = y2 * y2, z4 = z2 * z2;
+    var base = Math.pow(x4 * x4 + y4 * y4 + z4 * z4, -0.125);   // superellipsoid, n = 8
+
+    // domain-warped smooth noise: slow, liquid, large-scale forms
+    var px = x * 1.25 + 3.1, py = y * 1.25 + 1.7, pz = z * 1.25 + 5.3;
+    var qx = noise(px + 1.7, py + 9.2, pz + 3.3);
+    var qy = noise(px + 8.3, py + 2.8, pz + 7.1);
+    var qz = noise(px + 4.1, py + 6.6, pz + 0.9);
+    var ax = px + 0.9 * qx, ay = py + 0.9 * qy, az = pz + 0.9 * qz;
+    var d = 0.20 * noise(ax, ay, az) + 0.05 * noise(ax * 2.1 + 11, ay * 2.1 + 4, az * 2.1 + 7);
+
+    // gentle dish in every face center (rolled rim appears around it)
+    d -= 0.09 * (x4 * x4 * x2 + y4 * y4 * y2 + z4 * z4 * z2);
+
+    // one flowing fold: a smooth shoulder with a narrow groove at its foot
+    var dn = x * NX + y * NY + z * NZ - 0.05;
+    var mk = Math.exp(-3 * (1 - (x * MX + y * MY + z * MZ)));
+    var gg = dn + 0.03;
+    d += mk * (0.075 * Math.tanh(dn / 0.17) - 0.04 * Math.exp(-(gg * gg) / 0.0036));
+
+    return base + d;
+  }
+
+  function surf(x, y, z, out) {
+    var l = Math.sqrt(x * x + y * y + z * z);
+    x /= l; y /= l; z /= l;
+    var r = radius(x, y, z);
+    return out.set(x * r, y * r, z * r);
+  }
+
+  function makeGeometry() {
+    var N = 128;
+    var geo = new THREE.BoxGeometry(2, 2, 2, N, N, N);
+    var pos = geo.attributes.position;
+    var nor = geo.attributes.normal;
+    var w = new THREE.Vector3(), a = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3();
+    var p0 = new THREE.Vector3(), p1 = new THREE.Vector3(), d1 = new THREE.Vector3(), d2 = new THREE.Vector3();
+    var q = new THREE.Vector3(), n = new THREE.Vector3();
+    var e = 0.0015;
+
+    for (var i = 0; i < pos.count; i++) {
+      w.fromBufferAttribute(pos, i).normalize();
+      surf(w.x, w.y, w.z, p0);
+      pos.setXYZ(i, p0.x, p0.y, p0.z);
+
+      if (Math.abs(w.x) < 0.6) a.set(1, 0, 0); else a.set(0, 1, 0);
+      t1.crossVectors(w, a).normalize();
+      t2.crossVectors(w, t1);
+
+      surf(w.x + e * t1.x, w.y + e * t1.y, w.z + e * t1.z, p0);
+      surf(w.x - e * t1.x, w.y - e * t1.y, w.z - e * t1.z, p1);
+      d1.subVectors(p0, p1);
+      surf(w.x + e * t2.x, w.y + e * t2.y, w.z + e * t2.z, p0);
+      surf(w.x - e * t2.x, w.y - e * t2.y, w.z - e * t2.z, p1);
+      d2.subVectors(p0, p1);
+
+      n.crossVectors(d1, d2).normalize();
+      nor.setXYZ(i, n.x, n.y, n.z);
+    }
+    geo.computeBoundingSphere();
+    return geo;
+  }
+
+  var geo = makeGeometry();
+  var mat = new THREE.MeshStandardMaterial({
+    color: 0xf4f5f7,
+    metalness: 1,
+    roughness: 0.025,
+    envMap: makeEnv(),
+    envMapIntensity: 1.15
+  });
+
+  var cube = new THREE.Mesh(geo, mat);
+  scene.add(cube);
+
+  /* ---------- floor reflection that fades with distance ---------- */
+  var mmat = mat.clone();
+  mmat.transparent = true;
+  mmat.depthWrite = false;
+  mmat.onBeforeCompile = function (sh) {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vWY;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvWY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vWY;')
+      .replace('#include <dithering_fragment>',
+        '#include <dithering_fragment>\nfloat dd = (' + FLOOR.toFixed(3) + ') - vWY;\n' +
+        'gl_FragColor.a *= 0.40 * exp(-dd * 1.6) * smoothstep(0.0, 0.05, dd);');
+  };
+  var mirrorGroup = new THREE.Group();
+  mirrorGroup.position.y = 2 * FLOOR;
+  mirrorGroup.scale.y = -1;
+  var mirror = new THREE.Mesh(geo, mmat);
+  mirror.renderOrder = 1;
+  mirrorGroup.add(mirror);
+  scene.add(mirrorGroup);
+
+  /* ---------- two-layer contact shadow ---------- */
+  (function () {
+    var c = document.createElement('canvas');
+    c.width = c.height = 256;
+    var g = c.getContext('2d');
+    var rg = g.createRadialGradient(128, 128, 0, 128, 128, 128);
+    rg.addColorStop(0.00, 'rgba(0,0,0,0.60)');
+    rg.addColorStop(0.25, 'rgba(0,0,0,0.34)');
+    rg.addColorStop(0.60, 'rgba(0,0,0,0.10)');
+    rg.addColorStop(1.00, 'rgba(0,0,0,0)');
+    g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
+    var sh = new THREE.Mesh(
+      new THREE.PlaneGeometry(4.4, 4.4),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })
+    );
+    sh.rotation.x = -Math.PI / 2;
+    sh.position.y = FLOOR + 0.005;
+    sh.renderOrder = 0;
+    scene.add(sh);
+  })();
+
+  /* ---------- interaction: slow auto-rotate, hover tilt, drag with inertia ---------- */
+  var AUTO = 0.16;                       // rad/s
+  var yaw = 0.5, vel = AUTO;
+  var hoverX = 0, hoverY = 0, tgtX = 0, tgtY = 0, offX = 0;
+  var dragging = false, lx = 0, ly = 0;
+  var el = renderer.domElement;
+
+  window.addEventListener('pointermove', function (e) {
+    tgtY = (e.clientX / window.innerWidth - 0.5) * 0.35;
+    tgtX = (e.clientY / window.innerHeight - 0.5) * 0.3;
+    if (dragging) {
+      var dx = e.clientX - lx, dy = e.clientY - ly;
+      lx = e.clientX; ly = e.clientY;
+      yaw += dx * 0.01;
+      vel = Math.max(-6, Math.min(6, dx * 0.01 * 60));
+      offX += dy * 0.006;
+    }
+  });
+  el.addEventListener('pointerdown', function (e) { dragging = true; lx = e.clientX; ly = e.clientY; el.setPointerCapture(e.pointerId); });
+  var up = function () { dragging = false; };
+  el.addEventListener('pointerup', up);
+  el.addEventListener('pointercancel', up);
+
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight, a = w / h;
+    renderer.setSize(w, h);
+    camera.aspect = a;
+    camera.position.set(0, 0.7, 9 * Math.max(1, 0.9 / a));
+    camera.lookAt(0, -0.1, 0);
+    camera.updateProjectionMatrix();
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  var clock = new THREE.Clock();
+  (function loop() {
+    requestAnimationFrame(loop);
+    var dt = Math.min(clock.getDelta(), 0.05);
+    if (!dragging) {
+      yaw += vel * dt;
+      vel += (AUTO - vel) * (1 - Math.exp(-dt * 0.8));
+      offX *= Math.exp(-dt * 3);
+    }
+    hoverX += (tgtX - hoverX) * 0.06;
+    hoverY += (tgtY - hoverY) * 0.06;
+    cube.rotation.set(0.14 + hoverX + offX, yaw + hoverY, 0.03);
+    mirror.rotation.copy(cube.rotation);
+    renderer.render(scene, camera);
+  })();
+})();
+</script>
+</body>
+</html>
