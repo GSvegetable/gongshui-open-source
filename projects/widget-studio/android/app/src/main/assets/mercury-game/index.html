@@ -107,7 +107,7 @@ void main(){
  // soft expanding click ripples on the paper surface
  float ringsInk=0.;
  for(int i=0;i<8;i++){if(i>=ringCount)break;vec4 rr=rings[i];float dist=length(p-rr.xy);float wave=abs(dist-rr.z);ringsInk+=exp(-wave*wave/(1.4+rr.w*.018))*rr.w;}
- bg=mix(bg,vec3(.52,.52,.49),clamp(ringsInk*.018,0.,.12));
+ bg=mix(bg,vec3(.52,.52,.49),clamp(ringsInk*.075,0.,.16));
  frag=vec4(clamp(bg,0.,1.),1.);
 }`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(s));return s}
@@ -144,8 +144,7 @@ function segmentInfo(x,y){
  return{qx,qy,dx:ox/d,dy:oy/d,d,t};
 }
 function pushRipple(x,y,energy=1){
- ripples.push({x,y,r:2,max:clamp(30+energy*24,42,100),life:0,duration:.72+energy*.18,energy});
- if(ripples.length>8)ripples.shift();
+ const max=clamp(30+energy*24,42,100);\n for(let i=0;i<3;i++)ripples.push({x,y,r:2,max:max*(1-i*.16),life:0,delay:i*.105,duration:.76-i*.045,energy:energy*(1-i*.22)});\n while(ripples.length>12)ripples.shift();
  // A restrained crown of tiny droplets appears only for a strong direct tap.
  if(energy>.72){for(let i=0;i<5;i++){const a=TAU*i/5+Math.random()*.25,s=55+Math.random()*75;particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s-35,r:1.1+Math.random()*1.2,life:0,ttl:.36})}}
 }
@@ -224,7 +223,7 @@ function step(dt){
  body.squash=clamp(body.squash+body.squashV*dt,-.5,1.6);
  // relax the contour towards a near-circular rest state without snapping it
  for(let i=0;i<body.points.length;i++){const p=body.points[i],a=p.angle+body.angle;const targetX=body.x+Math.cos(a)*body.r,targetY=body.y+Math.sin(a)*body.r;p.vx+=(targetX-p.x)*.45*dt;p.vy+=(targetY-p.y)*.45*dt}
- ripples=ripples.filter(r=>{r.life+=dt;const t=clamp(r.life/r.duration,0,1);r.r=r.max*(1-Math.pow(1-t,2));return t<1});
+ ripples=ripples.filter(r=>{r.life+=dt;const age=Math.max(0,r.life-r.delay),t=clamp(age/r.duration,0,1);r.r=r.max*(1-Math.pow(1-t,2));return r.life<r.delay+r.duration});
  particles=particles.filter(p=>{p.life+=dt;p.vy+=210*dt;p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=Math.exp(-dt*2.8);p.vy*=Math.exp(-dt*1.8);return p.life<p.ttl});
 }
 function draw(){
@@ -237,7 +236,7 @@ function draw(){
  for(const p of particles){if(count>=40)break;drops.set([p.x*DPR,p.y*DPR,p.r*DPR,0],count*4);count++}
  gl.uniform4fv(U.drops,drops);gl.uniform1i(U.dropCount,count);
  const rr=new Float32Array(32);let rc=0;
- for(const r of ripples){if(rc>=8)break;const alpha=(1-r.life/r.duration)*r.energy;rr.set([r.x*DPR,r.y*DPR,r.r*DPR,alpha],rc*4);rc++}
+ for(const r of ripples){if(rc>=8)break;if(r.life<r.delay)continue;const alpha=(1-(r.life-r.delay)/r.duration)*r.energy;rr.set([r.x*DPR,r.y*DPR,r.r*DPR,alpha],rc*4);rc++}
  gl.uniform4fv(U.rings,rr);gl.uniform1i(U.ringCount,rc);
  gl.drawArrays(gl.TRIANGLES,0,3);
 }
