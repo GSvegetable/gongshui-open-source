@@ -211,6 +211,14 @@ function step(dt){
  const shiftX=mx-cx,shiftY=my-cy;
  body.x+=shiftX*.48;body.y+=shiftY*.48;
  body.vx+=shiftX*2.2;body.vy+=shiftY*2.2;
+ // Resolve the visible body as a rounded mass against the actual viewport and the wall capsule.
+ const edgePad=body.r*1.08;
+ if(body.x<edgePad){body.x=edgePad;if(body.vx<0)body.vx=Math.abs(body.vx)*.2}
+ if(body.x>W-edgePad){body.x=W-edgePad;if(body.vx>0)body.vx=-Math.abs(body.vx)*.2}
+ if(body.y<edgePad){body.y=edgePad;if(body.vy<0)body.vy=Math.abs(body.vy)*.2}
+ if(body.y>H-edgePad){body.y=H-edgePad;if(body.vy>0)body.vy=-Math.abs(body.vy)*.2}
+ const wc=segmentInfo(body.x,body.y),wallReach=body.r+wall.width*.5;
+ if(wc.d<wallReach){const pen=wallReach-wc.d;body.x+=wc.dx*pen;body.y+=wc.dy*pen;const vn=body.vx*wc.dx+body.vy*wc.dy;if(vn<0){body.vx-=1.24*vn*wc.dx;body.vy-=1.24*vn*wc.dy;body.squashV+=clamp(-vn/340,0,1.8)}}
  body.angle+=body.spin*dt;body.spin*=Math.exp(-dt*3.4);
  body.squashV+=(impact/420-body.squash*18-body.squashV*7)*dt;
  body.squash=clamp(body.squash+body.squashV*dt,-.5,1.6);
