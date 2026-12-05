@@ -15,6 +15,7 @@ This repository is the source of truth for the independently developed works dis
 | 4 | The Bookmark Hall | `projects/bookmark-hall/` | `/bookmark-hall/` | 1.1.0 |
 | 5 | Navigation Interaction System | `projects/navigation-interaction/` | `/navigation-interaction/` | 1.1.0 |
 | 6 | Liquid Mercury Toggle | `projects/liquid-toggle/` | `/liquid-toggle/` | 1.0.0 |
+| 7 | Chrome Cube | `projects/chrome-cube/` | `/chrome-cube/` | V4 (V3 archive) |
 
 The 3_sy Dual-Rail Card Space is also published from `projects/3-sy/`; its unique editable source remains [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy). It is shown as a special spanning artwork card on the website rather than a normal searchable/detail catalog entry.
 
