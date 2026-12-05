@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 - 2026-12-05
+
+- 移除仅模拟外观的原生静态水银球交互。
+- 将原作品 Mercury Switch V4 的 HTML 与 JavaScript 原样打包进 APK。
+- 桌面小组件点击后打开沉浸式 Android WebView，直接运行原作 WebGL2 液态物理与镜面渲染。
+- 启用硬件加速；原作品文件与网页仓库保持不变。
+- 明确 Android RemoteViews 无法在桌面卡片内部承载 WebGL2 的平台限制。
+
 ## 0.2.0 - 2026-12-05
 
 - 新增水银液态开关桌面小组件。
