@@ -124,3 +124,6 @@
 - Added WebGL2 metaball rendering, reflective chrome shading, spring physics, drag trails, droplets and a Canvas 2D fallback.
 - Added an isolated iframe embed loader and a documented host API.
 - Hardened form association, form reset/state restoration, disabled-fieldset behavior and composed input/change events.
+
+## 2026-12-05
+- The standalone embed loader now retains already-loaded engine versions in hidden frames, allowing subsequent version changes to reuse the loaded document without reloading its assets. Artwork engines and their visual/physics behavior are unchanged.
