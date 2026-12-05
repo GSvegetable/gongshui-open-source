@@ -15,8 +15,8 @@ const integrations = fs.readFileSync(path.join(root, 'docs', 'INTEGRATIONS.md'),
 assert.match(embed, /GongshuiEmbedRuntime\.mount/);
 assert.match(embed, /preview\.html/);
 assert.match(embed, /data-scene/);
-assert.match(embed, /data-weather/);
-assert.match(embed, /data-start-night/);
+assert.match(embed, /'weather'/);
+assert.match(embed, /'start-night'/);
 assert.match(embed, /setScene/);
 assert.doesNotMatch(embed, /pixel-daylight-switch\/app\.js/);
 assert.match(runtime, /referrerPolicy = 'strict-origin-when-cross-origin'/);
