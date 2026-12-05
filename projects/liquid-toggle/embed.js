@@ -101,7 +101,7 @@
   };
   const onLoad = () => {
     loadedVersions.add(initialVersion);
-    if (frame === initialFrame) activateFrame(initialVersion, initialFrame);
+    if (frame === initialFrame && !pendingVersion) activateFrame(initialVersion, initialFrame);
     else initialFrame.style.display = 'none';
   };
   const initialFrame = frame;
