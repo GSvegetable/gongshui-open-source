@@ -4,4 +4,6 @@
     <string name="widget_name">Widget Studio</string>
     <string name="widget_subtitle">桌面组件容器已就绪</string>
     <string name="widget_description">Widget Studio 桌面小组件基础示例</string>
+    <string name="mercury_widget_name">水银液态开关</string>
+    <string name="mercury_widget_description">点击桌面上的液态水银开关，在 ON 与 OFF 之间切换</string>
 </resources>

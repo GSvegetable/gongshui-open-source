@@ -62,7 +62,6 @@ class LiquidMercuryWidgetProvider : AppWidgetProvider() {
                 .getBoolean("checked_$id", false)
             val views = RemoteViews(context.packageName, R.layout.widget_liquid_mercury)
             views.setImageViewBitmap(R.id.mercury_art, drawWidget(context, checked))
-            views.setTextViewText(R.id.mercury_state, if (checked) "ON" else "OFF")
             val toggle = Intent(context, LiquidMercuryWidgetProvider::class.java).apply {
                 action = ACTION_TOGGLE
                 putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
