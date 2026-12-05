@@ -1,90 +1,103 @@
-# Gongshui UI Components — Embed Guide
+# Gongshui Embed Standard
 
-本仓库不是只能整体展示的作品集。多个独立项目提供 script-only 自动挂载模式、可选容器模式、独立 API 和可组合配置。使用者不必复制仓库源码，也不必依赖 Gongshui.com。
+宫水的独立作品以独立页面运行。宿主网站不复制作品渲染器。每件作品提供稳定的公开 `embed.js` 入口，第三方网站不需要复制作品源码，也不依赖宫水.com。
 
-## 一行嵌入
+## 最简单的嵌入方式
 
-将对应 script 放到希望组件出现的位置即可，加载器会自动创建容器：
+把对应的一行 script 放在希望作品出现的位置。加载器会创建响应式容器：
 
 ```html
+<!-- Pixel Daylight Switch -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/pixel-daylight-switch/embed.js"></script>
+
+<!-- Pixel Orbit -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/embed.js" data-scene="planet" data-composition="full"></script>
+
+<!-- Contributors Globe -->
 <script src="https://gsvegetable.github.io/gongshui-open-source/contributors-globe/embed.js" data-pins="0" data-controls="0" data-search="0"></script>
-<script src="https://gsvegetable.github.io/gongshui-open-source/bookmark-hall/embed.js" data-icons="0"></script>
-<script src="https://gsvegetable.github.io/gongshui-open-source/navigation-interaction/embed.js" data-sample="7"></script>
+
+<!-- Bookmark Hall -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/bookmark-hall/embed.js" data-controls="0"></script>
+
+<!-- Red -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/red/embed.js"></script>
+
+<!-- Liquid Mercury Toggle -->
 <script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js"></script>
+
+<!-- Dual-Track Card Space -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/3-sy/embed.js"></script>
+
+<!-- Chrome Cube -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/chrome-cube/embed.js"></script>
+
+<!-- Marimba -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/marimba/embed.js"></script>
 ```
 
-每个 script 应独立使用在自己的插入位置。若需要精确控制尺寸或布局，使用容器 + script：
+每个 script 应放在各自希望显示作品的位置。需要精确控制布局、尺寸或挂载时机时，使用容器加 script：
 
 ```html
-<div id="component" style="width:100%;height:420px"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/contributors-globe/embed.js" data-target="component"></script>
+<div id="my-gongshui-work" style="width:100%;height:420px"></div>
+<script
+  src="https://gsvegetable.github.io/gongshui-open-source/red/embed.js"
+  data-target="my-gongshui-work"
+  data-loading="lazy"
+  data-label="Red visual study">
+</script>
 ```
 
-## 通用能力
+## 统一合同
 
-- 自动创建容器或挂载到 `data-target` 指定的元素
-- 自定义宽度、高度、宽高比、语言、加载策略
-- iframe 隔离组件 CSS 与宿主页面样式
-- `api.ready` 等待组件文档加载
-- 事件订阅返回 unsubscribe 函数
-- `destroy()` 移除 iframe、监听器和观察器，并恢复宿主容器原内容与样式
-- 消息通信校验 iframe 来源与 origin；加载前 API 调用会排队
+九件作品均提供独立的 `embed.js` 入口，默认使用跨域 iframe 隔离宿主 DOM、CSS 和运行时。每件作品保留自己的专属参数和 API，不强迫作品拥有相同的视觉、交互或数据模型。
 
-## Contributors Globe
+共享 iframe 运行时位于 `/_embed/runtime.js`。Pixel Daylight Switch、Pixel Orbit、Contributors Globe、Bookmark Hall、Red、Chrome Cube、Marimba 和 Dual-Track Card Space 的 loader 使用该运行时。Liquid Mercury Toggle 保留独立 loader，因为它需要管理多个已加载版本的 iframe 缓存；它遵循相同的公开生命周期和消息来源校验约定。
 
-只要地球、不显示旗帜/按钮/搜索：
+基础 API：
+- `element`、`iframe`、`ready`
+- `postMessage(message))、`onMessage(callback)`
+- `destroy()`
 
-```html
-<script src="https://gsvegetable.github.io/gongshui-open-source/contributors-globe/embed.js" data-pins="0" data-controls="0" data-search="0"></script>
-```
+共享运行时支持 `data-target`、`data-width`、`data-height`、`data-ratio`、`data-min-height`、`data-label`、`data-loading`、`data-lang` 和 `data-timeout`。`data-frame-class` 与 `data-ready-on-load` 是宫水网站预览适配选项。
 
-只隐藏投稿者提交入口、保留昼夜切换：`data-flag="0"`。隐藏投稿者标记：`data-pins="0"`。隐藏搜索：`data-search="0"`。
+## 项目专属 API
 
-API：`selectWork(id)`、`onOpenWork(callback)`、`setLanguage(lang)`、`ready`、`destroy()`。
+### Pixel Daylight Switch
 
-## Bookmark Hall
+`data-scene` 支持 `countryside`、`japanese-street`、`apartment`、`seaside`、`mountain-cabin`。API：`setScene(scene)`。渲染器始终留在独立 preview iframe 中。
 
-长廊不限制为两件收藏。通过 `setItems(array)` 传入 1–300 条记录（默认）；`data-max-items` 可将上限调低，最大 300。一个对象也必须放进数组。数据由集成方管理，组件不写入账号或浏览器存储。
+### Pixel Orbit
 
-```js
-const hall = document.querySelector('[data-gongshui-embed="bookmark-hall"]').gongshuiEmbed;
-await hall.ready;
-hall.setItems([{ id: 'one', title: 'Only one', src: 'https://example.com' }]);
-hall.setItems([itemA, itemB, itemC, itemD]);
-```
+`data-scene` 支持 `countryside`、`planet`、`world`；`data-composition` 支持 `art`、`full`。作品保留专用版本缓存与场景展示控制器。
 
-`data-icons="0"` 隐藏按钮图标但保留按钮；`data-controls="0"` 隐藏整组 HUD。API：`setItems(items)`、`onOpen(callback)`、`setLanguage(lang)`、`controls.advance/back/openCurrent`、`ready`、`destroy()`。
+### Contributors Globe
 
-每条数据的必需字段为 `id` 和 `title`。可选字段：`en`、`desc`、`src`、`github`、`ratio`、`folder`。
+参数：`data-flag`、`data-pins`、`data-search`、`data-controls`、`data-contributors-src`、`data-submit-url`。API：`selectWork(id)`、`onOpenWork(callback)`、`setNight(boolean)`、`setLanguage(lang)`。
 
-## Navigation Interaction
+### Bookmark Hall
 
-只取一个按钮：`data-sample="7"`。单按钮默认紧凑为 84×84 px；可用 `data-button-size` 调整按钮本体尺寸。多个按钮：`data-samples="0,2,7,14"`。完整展示不传筛选属性。索引始终对应原始 0–23 样本编号。
+通过 `setItems(array)` 注入最多 300 条公开记录。API：`setItems(items)`、`onOpen(callback)`、`setLanguage(lang)`、`controls.advance/back/openCurrent`。数据由集成方管理，组件不写入账号或浏览器存储。
 
-API：`select(index)`、`onSelect(callback)`、`reset()`、`setLanguage(lang)`、`ready`、`destroy()`。
+### Liquid Mercury Toggle
 
-## Liquid Mercury Toggle
+参数：`data-engine`、`data-checked`、`data-disabled`、`data-glow`。API：`setChecked(boolean)`、`setGlow(color)`、`setDisabled(boolean)`、`setMode(mode)`、`setVersion(version)`、`toggle()`、`onChange(callback)`。已加载版本会保留在 iframe 缓存中，回切不重复加载。
 
-将水银液态开关作为独立预览嵌入：
+### Chrome Cube
 
-```html
-<div id="mercury-toggle" style="width:100%;aspect-ratio:2.14"></div>
-<script src="https://gsvegetable.github.io/gongshui-open-source/liquid-toggle/embed.js?v=1.0.0" data-target="mercury-toggle"></script>
-```
+默认嵌入 V4；网站适配器可在保留的 iframe 容器内切换 V3/V4。
 
-API：`setChecked(boolean)`、`setGlow(color)`、`setDisabled(boolean)`、`toggle()`、`onChange(callback)`、`ready`、`destroy()`。若要直接使用 Web Component，可加载 `liquid-toggle/liquid-toggle.js`，然后在页面中放置 `<liquid-toggle>`。组件主渲染使用 WebGL2，缺少 WebGL2 时降级为 Canvas 2D；不依赖外部库。
+### Red、Dual-Track Card Space、Marimba
 
-## 使用许可
+提供标准 iframe 生命周期 API。Marimba 必须由用户主动操作后启动声音；嵌入方不得尝试绕过浏览器的用户手势音频策略。
 
-各项目按自身目录中的许可证和说明使用；本仓库没有统一许可证。Liquid Mercury Toggle 保留作者版权，本目录不额外授予再分发或商用许可。第三方图片、贴图、图标、地理数据和依赖库不因位于仓库中而自动获得授权。使用者应核对对应声明，并确保对自己传入的内容拥有展示权。
+## 安全、隐私与许可
 
-## English overview
+- iframe 不读取宿主账号、Cookie、localStorage 或 Supabase 凭据。
+- 接收消息必须同时校验 `event.source` 和 `event.origin`，并验证消息类型与字段。
+- 不把不可信用户数据拼接为 HTML；注入数据必须按项目 schema 校验。
+- 默认懒加载；重型作品只在接近可视区域或用户主动打开时加载。
+- 每个项目按自身目录中的许可证和说明使用。仓库没有自动覆盖所有作品的统一授权；第三方图片、贴图、图标、地理数据和依赖库也不会因位于仓库中而自动获得商用授权。
 
-The standalone embed projects can be installed with a single `<script>` tag; each loader creates a mount element automatically. Use `data-target` when you want to provide your own container. Each generated element exposes a project-specific `.gongshuiEmbed` API with a `ready` promise and `destroy()` lifecycle method.
+## 维护规则
 
-- **Contributors Globe:** `data-pins="0"`, `data-search="0"`, and `data-controls="0"` produce a clean globe. `data-flag="0"` hides only the flag submission link.
-- **Bookmark Hall:** call `setItems(array)` after `await api.ready`. A one-item array and multi-item arrays are both supported; the default maximum is 300.
-- **Navigation Interaction:** use `data-sample="7"` for one button or `data-samples="0,2,7"` for a subset of the 24 buttons.
-- **Liquid Mercury Toggle:** embed the isolated WebGL2 / Canvas 2D switch and control its state through the exposed API.
-
-See each project's README for copy/paste examples, complete options, data schemas, callbacks, and license boundaries.
+新增作品必须放在独立作品目录中，并提供 `embed.js`、独立入口、README、CHANGELOG、许可说明和加载验证。网站仓库只登记作品元数据、卡片、详情面板与宿主业务适配；禁止复制作品的 Canvas/WebGL 渲染核心。专属 API 必须由作品自己的 loader 明确提供，网站侧不得访问 iframe 内部 DOM。
