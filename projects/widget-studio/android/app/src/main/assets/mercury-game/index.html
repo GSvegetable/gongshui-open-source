@@ -79,14 +79,14 @@ void main(){
  wallCol+=.07*exp(-pow(wd/(wallWidth*.18),2.));
  bg=mix(bg,wallCol,wallMask);
  // soft contact shadow below the liquid
- float shadow=exp(-pow(length(vec2(q.x*.82,q.y+radius*.55))/(radius*1.35),2.))*smoothstep(radius*.9,0.,abs(d+5.));
+ float shadow=exp(-pow(length(vec2(q.x*.82,q.y+radius*.55))/(radius*1.35),2.))*(1.-smoothstep(0.,radius*.9,abs(d+5.)));
  bg=mix(bg,bg*.66,shadow*.24);
  if(surface<radius*.02){
    float h=max(.001,1.5);
    float dx= -log(max(exp(-max(length(vec2((q.x+h)/sx,q.y/sy)-vec2(0.,0.))-radius)/max(radius*.13,2.)),1e-7));
    // analytic normal of the dominant smooth surface
    vec2 n2=normalize(vec2(local.x/(sx*sx),local.y/(sy*sy))+vec2(.0001));
-   float edge=smoothstep(2.5,-2.5,surface);
+   float edge=1.-smoothstep(-2.5,2.5,surface);
    float z=sqrt(max(.05,1.-dot(n2,n2)*.56));
    vec3 n=normalize(vec3(n2*.72,z));
    vec3 reflected=reflect(vec3(0.,0.,-1.),n);
@@ -119,11 +119,12 @@ const U={};['res','center','axis','wallA','wallB','radius','aspect','time','squa
 const body={x:0,y:0,vx:0,vy:0,r:0,angle:0,spin:0,squash:0,squashV:0,points:[]};
 let wall={a:{x:0,y:0},b:{x:0,y:0},width:10};
 function layout(){
- const rect=canvas.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);
+ const oldW=W,oldH=H;const rect=canvas.getBoundingClientRect();DPR=Math.min(window.devicePixelRatio||1,2);
  W=Math.max(1,rect.width);H=Math.max(1,rect.height);
  canvas.width=Math.max(1,Math.round(W*DPR));canvas.height=Math.max(1,Math.round(H*DPR));gl.viewport(0,0,canvas.width,canvas.height);
  body.r=clamp(Math.min(W,H)*.082,25,43);
  if(!body.points.length){body.x=W*.25;body.y=H*.5;body.points=Array.from({length:40},(_,i)=>{const a=i*TAU/40;return{x:body.x+Math.cos(a)*body.r,y:body.y+Math.sin(a)*body.r,vx:0,vy:0,rest:body.r,angle:a}})}
+ else if(oldW>1&&oldH>1){const sx=W/oldW,sy=H/oldH;body.x*=sx;body.y*=sy;for(const p of body.points){p.x*=sx;p.y*=sy;p.vx*=sx;p.vy*=sy}}
  body.x=clamp(body.x,body.r,W-body.r);body.y=clamp(body.y,body.r,H-body.r);
  // keep the single wall comfortably visible on narrow phones and tablets
  const length=clamp(Math.min(W*.48,H*.34),Math.min(112,W*.35),300);
@@ -161,11 +162,11 @@ canvas.addEventListener('pointermove',e=>{if(!pointer.down)return;const p=pointe
 function release(e){pointer.down=false;try{if(canvas.hasPointerCapture(e.pointerId))canvas.releasePointerCapture(e.pointerId)}catch(_){}}
 canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);canvas.addEventListener('lostpointercapture',()=>{pointer.down=false});
 function collideBounds(p){
- let hit=0;
- if(p.x<body.r){p.x=body.r;if(p.vx<0){hit=-p.vx;p.vx=Math.abs(p.vx)*.22;p.vy*=.91}}
- if(p.x>W-body.r){p.x=W-body.r;if(p.vx>0){hit=p.vx;p.vx=-Math.abs(p.vx)*.22;p.vy*=.91}}
- if(p.y<body.r){p.y=body.r;if(p.vy<0){hit=Math.max(hit,-p.vy);p.vy=Math.abs(p.vy)*.22;p.vx*=.91}}
- if(p.y>H-body.r){p.y=H-body.r;if(p.vy>0){hit=Math.max(hit,p.vy);p.vy=-Math.abs(p.vy)*.22;p.vx*=.91}}
+ let hit=0;const edge=2.6;
+ if(p.x<edge){p.x=edge;if(p.vx<0){hit=-p.vx;p.vx=Math.abs(p.vx)*.22;p.vy*=.91}}
+ if(p.x>W-edge){p.x=W-edge;if(p.vx>0){hit=p.vx;p.vx=-Math.abs(p.vx)*.22;p.vy*=.91}}
+ if(p.y<edge){p.y=edge;if(p.vy<0){hit=Math.max(hit,-p.vy);p.vy=Math.abs(p.vy)*.22;p.vx*=.91}}
+ if(p.y>H-edge){p.y=H-edge;if(p.vy>0){hit=Math.max(hit,p.vy);p.vy=-Math.abs(p.vy)*.22;p.vx*=.91}}
  return hit;
 }
 function collideWall(p){
