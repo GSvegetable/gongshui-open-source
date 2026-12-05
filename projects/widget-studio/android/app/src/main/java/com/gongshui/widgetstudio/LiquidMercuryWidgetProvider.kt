@@ -17,8 +17,8 @@ import android.graphics.Typeface
 import android.widget.RemoteViews
 
 /**
- * Launcher tile for the original Mercury Switch V4 experience.
- * Tapping opens the exact bundled WebGL2 component in an immersive WebView.
+ * Launcher tile for the Mercury Lab physics game.
+ * Tapping opens the bundled Mercury Lab physics game.
  */
 class LiquidMercuryWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -31,7 +31,7 @@ class LiquidMercuryWidgetProvider : AppWidgetProvider() {
             views.setImageViewBitmap(R.id.mercury_art, drawWidget(context))
             val launch = Intent(context, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                putExtra("open_experience", "mercury-switch-v4")
+                putExtra("open_experience", "mercury-lab")
             }
             val pending = PendingIntent.getActivity(
                 context, id, launch,
@@ -59,7 +59,7 @@ class LiquidMercuryWidgetProvider : AppWidgetProvider() {
             p.color = Color.rgb(154, 164, 180)
             p.textSize = 9f
             p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            canvas.drawText("GONGSHUI  /  MERCURY SWITCH V4", 18f, 22f, p)
+            canvas.drawText("GONGSHUI  /  MERCURY LAB", 18f, 22f, p)
 
             val left = 20f
             val right = 300f
@@ -104,11 +104,11 @@ class LiquidMercuryWidgetProvider : AppWidgetProvider() {
             p.color = Color.rgb(125, 136, 153)
             p.textSize = 10f
             p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            canvas.drawText("TAP TO EXPERIENCE", 188f, 25f, p)
+            canvas.drawText("TAP TO PLAY", 188f, 25f, p)
             p.color = Color.rgb(112, 122, 139)
             p.textSize = 8f
             p.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            canvas.drawText("ORIGINAL WEBGL2 LIQUID PHYSICS", 18f, 108f, p)
+            canvas.drawText("GRAVITY  /  LIQUID  /  OBSTACLES", 18f, 108f, p)
             return bitmap
         }
     }
