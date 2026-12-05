@@ -108,6 +108,11 @@ jobs:
         with:
           path: _site
 
+      # The Pages artifact can take a moment to appear in the workflow-run artifact API.
+      # Avoid a race where deploy-pages starts before the artifact metadata is queryable.
+      - name: Wait for Pages artifact registration
+        run: sleep 6
+
       - name: Deploy site
         id: deployment
         uses: actions/deploy-pages@v4
