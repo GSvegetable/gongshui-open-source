@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "projects/_embed/**"
       - "projects/pixel-orbit/**"
       - "projects/pixel-daylight-switch/**"
       - "projects/contributors-globe/**"
@@ -48,6 +49,15 @@ jobs:
           npm ci
           npm run build
 
+      - name: Validate embed entry points
+        run: |
+          node --check projects/_embed/runtime.js
+          node --check projects/pixel-daylight-switch/embed.js
+          node --check projects/red/embed.js
+          node --check projects/chrome-cube/embed.js
+          node --check projects/marimba/embed.js
+          node --check projects/3-sy/embed.js
+
       - name: Validate Liquid Mercury Toggle
         run: |
           node --check projects/liquid-toggle/liquid-toggle.js
@@ -65,20 +75,32 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba
+          cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
           cp -a projects/contributors-globe/. _site/contributors-globe/
           cp -a projects/bookmark-hall/. _site/bookmark-hall/
           cp -a projects/3-sy/dist/. _site/3-sy/
+          cp projects/3-sy/embed.js _site/3-sy/embed.js
           cp -a projects/liquid-toggle/. _site/liquid-toggle/
           cp -a projects/red/. _site/red/
           cp -a projects/chrome-cube/. _site/chrome-cube/
           cp -a projects/marimba/. _site/marimba/
           touch _site/.nojekyll
 
-      - name: Verify standalone entry points
+      - name: Verify standalone and embed entry points
         run: |
+          test -s _site/_embed/runtime.js
+          test -s _site/embed.js
+          test -s _site/pixel-daylight-switch/embed.js
+          test -s _site/contributors-globe/embed.js
+          test -s _site/bookmark-hall/embed.js
+          test -s _site/3-sy/embed.js
+          test -s _site/liquid-toggle/embed.js
+          test -s _site/red/embed.js
+          test -s _site/chrome-cube/embed.js
+          test -s _site/marimba/embed.js
           test -s _site/contributors-globe/index.html
           test -s _site/bookmark-hall/index.html
           test -s _site/contributors-globe/data/contributors.json
@@ -100,7 +122,6 @@ jobs:
           test -s _site/liquid-toggle/versions/1.7.3/liquid-toggle.js
           test -s _site/liquid-toggle/versions/4.0.0/index.html
           test -s _site/liquid-toggle/versions/4.0.0/mercury-switch-v4.js
-          test -s _site/liquid-toggle/embed.js
           test -n "$(ls _site/3-sy/assets/*.js 2>/dev/null)"
 
       - name: Upload consolidated site
