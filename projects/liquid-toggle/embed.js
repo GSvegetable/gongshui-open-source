@@ -48,34 +48,63 @@
   frame.title = script.getAttribute('data-label') || 'Liquid Mercury Toggle · 水银液态开关';
   frame.loading = script.getAttribute('data-loading') || 'eager';
   frame.referrerPolicy = 'strict-origin-when-cross-origin';
-  frame.style.cssText = 'display:block;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;';
+  frame.style.cssText = 'position:absolute;inset:0;display:block;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;';
   const frameOrigin = new URL(frame.src).origin;
   const listeners = new Set();
   const pending = [];
   let frameReady = false;
-  let pendingFrame = null;
+  const initialVersion = currentVersion;
+  const frames = new Map([[currentVersion, frame]]);
+  const loadedVersions = new Set();
+  let pendingVersion = null;
+  let api;
   let currentChecked = script.getAttribute('data-checked') === 'true';
   let currentDisabled = script.getAttribute('data-disabled') === 'true';
   let currentGlow = script.getAttribute('data-glow') || '';
   let currentMode = 'return';
   let destroyed = false;
-  let versionRequest = 0;
   let resolveReady;
   const ready = new Promise(resolve => { resolveReady = resolve; });
+  const flushFrame = target => {
+    if (!target?.contentWindow) return;
+    while (pending.length) target.contentWindow.postMessage(pending.shift(), frameOrigin);
+    if (currentChecked) target.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
+    if (currentDisabled) target.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
+    if (currentGlow) target.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:glow', color: currentGlow }, frameOrigin);
+    if (currentVersion === 'legacy') target.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:mode', mode: currentMode }, frameOrigin);
+    target.contentWindow.postMessage({ type: 'gongshui:embed:ping' }, frameOrigin);
+  };
+  const activateFrame = (version, target) => {
+    const previous = frame;
+    if (previous && previous !== target) {
+      previous.style.display = 'none';
+      previous.style.opacity = '0';
+      previous.style.pointerEvents = 'none';
+    }
+    frame = target;
+    currentVersion = version;
+    frameReady = true;
+    pendingVersion = null;
+    api.iframe = target;
+    target.style.display = 'block';
+    target.style.position = 'absolute';
+    target.style.inset = '0';
+    target.style.opacity = '1';
+    target.style.pointerEvents = 'auto';
+    flushFrame(target);
+    resolveReady(true);
+  };
   const send = message => {
     if (destroyed || !frame.contentWindow) return;
     if (!frameReady) pending.push(message);
     else frame.contentWindow.postMessage(message, frameOrigin);
   };
   const onLoad = () => {
-    frameReady = true;
-    resolveReady(true);
-    while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
-    if (currentChecked) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
-    if (currentDisabled) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
-    if (currentGlow) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:glow', color: currentGlow }, frameOrigin);
-    frame.contentWindow.postMessage({ type: 'gongshui:embed:ping' }, frameOrigin);
+    loadedVersions.add(initialVersion);
+    if (frame === initialFrame) activateFrame(initialVersion, initialFrame);
+    else initialFrame.style.display = 'none';
   };
+  const initialFrame = frame;
   const onMessage = event => {
     if (event.source !== frame.contentWindow || event.origin !== frameOrigin || !event.data) return;
     if (event.data.type !== 'gongshui:liquid-toggle:change') return;
@@ -87,7 +116,7 @@
   frame.addEventListener('load', onLoad);
   window.addEventListener('message', onMessage);
   slot.replaceChildren(frame);
-  const api = {
+  api = {
     element: slot, iframe: frame, ready,
     setChecked(checked) { currentChecked = !!checked; send({ type: 'gongshui:liquid-toggle:set', checked: currentChecked }); },
     setGlow(color) { currentGlow = String(color || ''); send({ type: 'gongshui:liquid-toggle:glow', color: currentGlow }); },
@@ -95,51 +124,41 @@
     setMode(mode) { if (['return', 'pulse', 'gyro'].includes(mode)) { currentMode = mode; send({ type: 'gongshui:liquid-toggle:mode', mode }); } },
     setVersion(version) {
       const next = ['legacy','math','math2','v4'].includes(version) ? version : 'math2';
-      if (destroyed || (next === currentVersion && !pendingFrame)) return;
-      if (pendingFrame) pendingFrame.remove();
-      const previousVersion = currentVersion;
-      const previousFrame = frame;
-      const request = ++versionRequest;
+      if (destroyed) return;
+      if (next === currentVersion) {
+        pendingVersion = null;
+        return;
+      }
+      const cached = frames.get(next);
+      if (cached && loadedVersions.has(next)) {
+        activateFrame(next, cached);
+        return;
+      }
+      pendingVersion = next;
+      if (cached) return;
+
       const nextFrame = document.createElement('iframe');
-      pendingFrame = nextFrame;
-      nextFrame.title = previousFrame.title;
+      nextFrame.title = initialFrame.title;
       nextFrame.loading = 'eager';
-      nextFrame.referrerPolicy = previousFrame.referrerPolicy;
-      nextFrame.style.cssText = previousFrame.style.cssText + 'position:absolute;inset:0;opacity:0;pointer-events:none;';
-      nextFrame.src = makeFrameUrl(next).href;
+      nextFrame.referrerPolicy = initialFrame.referrerPolicy;
+      nextFrame.style.cssText = 'position:absolute;inset:0;display:none;width:100%;height:100%;border:0;margin:0;padding:0;background:transparent;opacity:0;pointer-events:none;';
+      frames.set(next, nextFrame);
       nextFrame.addEventListener('load', () => {
-        if (destroyed || request !== versionRequest || pendingFrame !== nextFrame) {
+        if (destroyed) {
           nextFrame.remove();
+          frames.delete(next);
           return;
         }
-        frame = nextFrame;
-        pendingFrame = null;
-        currentVersion = next;
-        api.iframe = frame;
-        frameReady = true;
-        resolveReady(true);
-        while (pending.length) frame.contentWindow.postMessage(pending.shift(), frameOrigin);
-        if (currentChecked) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:set', checked: true }, frameOrigin);
-        if (currentDisabled) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:disabled', disabled: true }, frameOrigin);
-        if (currentGlow) frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:glow', color: currentGlow }, frameOrigin);
-        if (next === 'legacy') frame.contentWindow.postMessage({ type: 'gongshui:liquid-toggle:mode', mode: currentMode }, frameOrigin);
-        frame.contentWindow.postMessage({ type: 'gongshui:embed:ping' }, frameOrigin);
-        requestAnimationFrame(() => requestAnimationFrame(() => {
-          if (destroyed || request !== versionRequest || frame !== nextFrame) return;
-          frame.style.position = 'relative';
-          frame.style.inset = 'auto';
-          frame.style.opacity = '1';
-          frame.style.pointerEvents = 'auto';
-          previousFrame.remove();
-        }));
+        loadedVersions.add(next);
+        if (pendingVersion === next) activateFrame(next, nextFrame);
       }, { once: true });
       nextFrame.addEventListener('error', () => {
-        if (request !== versionRequest || pendingFrame !== nextFrame) return;
-        pendingFrame = null;
-        currentVersion = previousVersion;
+        frames.delete(next);
+        if (pendingVersion === next) pendingVersion = null;
         nextFrame.remove();
       }, { once: true });
       slot.appendChild(nextFrame);
+      nextFrame.src = makeFrameUrl(next).href;
     },
     getVersion() { return currentVersion; },
     toggle() { currentChecked = !currentChecked; send({ type: 'gongshui:liquid-toggle:set', checked: currentChecked }); },
@@ -153,8 +172,8 @@
       destroyed = true; resolveReady(false); listeners.clear(); pending.length = 0;
       frame.removeEventListener('load', onLoad);
       window.removeEventListener('message', onMessage);
-      if (pendingFrame) pendingFrame.remove();
-      frame.remove();
+      frames.forEach(cachedFrame => cachedFrame.remove());
+      frames.clear();
       if (ownsSlot) slot.remove();
       else {
         slot.replaceChildren(...previousChildren);
