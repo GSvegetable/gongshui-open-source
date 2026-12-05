@@ -16,7 +16,6 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.widget.RemoteViews
-import kotlin.math.min
 
 /**
  * Native home-screen adaptation of Gongshui's Liquid Mercury Toggle.
@@ -96,7 +95,6 @@ class LiquidMercuryWidgetProvider : AppWidgetProvider() {
             p.color = Color.rgb(154, 164, 180)
             p.textSize = 9f
             p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            p.letterSpacing = 0.18f
             canvas.drawText("GONGSHUI  /  MERCURY SWITCH", 18f, 22f, p)
 
             val left = 20f
@@ -149,12 +147,10 @@ class LiquidMercuryWidgetProvider : AppWidgetProvider() {
             p.color = if (checked) Color.rgb(224, 232, 243) else Color.rgb(125, 136, 153)
             p.textSize = 10f
             p.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            p.letterSpacing = .16f
             canvas.drawText(if (checked) "ON" else "OFF", 270f, 25f, p)
             p.color = Color.rgb(112, 122, 139)
             p.textSize = 8f
             p.typeface = Typeface.create("sans-serif", Typeface.NORMAL)
-            p.letterSpacing = .08f
             canvas.drawText("TAP TO TOGGLE", 18f, 108f, p)
             return bitmap
         }
