@@ -179,7 +179,7 @@ void main(){
     half:gl.getUniformLocation(program,'uHalf')
   };
 
-  let width=1,height=1,dpr=1,raf=0;
+  let width=1,height=1,dpr=1;
   function resize(){
     dpr=Math.min(window.devicePixelRatio||1,2);
     width=Math.max(1,Math.round(innerWidth*dpr));
@@ -187,8 +187,9 @@ void main(){
     canvas.width=width;
     canvas.height=height;
     gl.viewport(0,0,width,height);
+    draw();
   }
-  function render(){
+  function draw(){
     const shortSide=Math.min(width,height);
     const halfWidth=Math.min(shortSide*PARAMS.halfWidth,236*dpr);
     const halfHeight=halfWidth*(PARAMS.halfHeight/PARAMS.halfWidth);
@@ -197,16 +198,10 @@ void main(){
     gl.uniform2f(uniforms.center,width*0.5,height*PARAMS.centerY);
     gl.uniform2f(uniforms.half,halfWidth,halfHeight);
     gl.drawArrays(gl.TRIANGLES,0,6);
-    raf=requestAnimationFrame(render);
   }
   const observer=new ResizeObserver(resize);
   observer.observe(document.documentElement);
   resize();
-  raf=requestAnimationFrame(render);
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden) cancelAnimationFrame(raf);
-    else raf=requestAnimationFrame(render);
-  });
 })();
 </script>
 </body>
