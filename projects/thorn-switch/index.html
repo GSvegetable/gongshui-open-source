@@ -79,19 +79,20 @@ const R=rng(11);
 const ZAX=new Vector3(0,0,1),YAX=new Vector3(0,1,0);
 
 /* ---------- 荆棘藤：绕着球面缠绕 ---------- */
-const NV=72,NS=160,RS=6;
+const NV=84,NS=192,RS=8;
 const vineMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,side:THREE.DoubleSide});
 const vines=[],thornList=[];
 function perp(n){const a=Math.abs(n.x)<.8?new Vector3(1,0,0):new Vector3(0,1,0);return a.cross(n).normalize()}
 for(let j=0;j<NV;j++){
  const n=new Vector3(R()-.5,R()-.5,R()-.5).normalize();
  const u=perp(n),w=new Vector3().crossVectors(n,u);
- const A=.18+R()*.22,k=2+Math.floor(R()*3),ph=R()*TAU,ph2=R()*TAU;
+ const A=.12+R()*.34,k=1+Math.floor(R()*4),ph=R()*TAU,ph2=R()*TAU;
+ const shell=RC*(.14+.82*Math.cbrt((j+R())/NV));
  const pts=[];
- for(let i=0;i<36;i++){const t=i/36*TAU;
+ for(let i=0;i<48;i++){const t=i/48*TAU;
   const dir=u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w,Math.sin(t)).addScaledVector(n,A*Math.sin(k*t+ph)).normalize();
-  const shell=RC*(.18+.78*Math.cbrt((j+R())/NV));
-  pts.push(dir.multiplyScalar(shell+1.8+1.2*Math.sin(3*t+ph2)));
+  const wobble=1.1*Math.sin(3*t+ph2)+.55*Math.sin(7*t+ph);
+  pts.push(dir.multiplyScalar(shell+wobble));
  }
  const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');
  const P=[],T=[],Nn=[],B=[];
@@ -108,11 +109,11 @@ for(let j=0;j<NV;j++){
  for(let i=0;i<NS;i++)for(let a=0;a<RS;a++){const v0=i*RS+a,v1=i*RS+(a+1)%RS,v2=(i+1)*RS+a,v3=(i+1)*RS+(a+1)%RS;idx.push(v0,v2,v1,v1,v2,v3)}
  geo.setIndex(idx);
  const mesh=new THREE.Mesh(geo,vineMat);mesh.castShadow=true;mesh.frustumCulled=false;ballSpin.add(mesh);
- vines.push({geo,P,T,Nn,B,ph:R()*TAU,ph2:R()*TAU,r0:1.25,thr:Array.from({length:NS/8},()=>.5+.65*R())});
- for(let q=0;q<26;q++){
+ vines.push({geo,P,T,Nn,B,ph:R()*TAU,ph2:R()*TAU,r0:.72+R()*1.05,thr:Array.from({length:NS/8},()=>.35+.9*R())});
+ for(let q=0;q<18+Math.floor(R()*20);q++){
   const i=Math.floor(R()*NS);
   const dir=Nn[i].clone().addScaledVector(T[i],(R()-.5)*1.1).addScaledVector(B[i],(R()-.5)*1.1).normalize();
-  thornList.push({j,i,pos:P[i].clone().addScaledVector(dir,-.3),q:new Quaternion().setFromUnitVectors(YAX,dir),len:5+R()*3.5});
+  thornList.push({j,i,pos:P[i].clone().addScaledVector(dir,-.3),q:new Quaternion().setFromUnitVectors(YAX,dir),len:3.8+R()*6.2});
  }
 }
 const thornGeo=new THREE.ConeGeometry(1,1,5);thornGeo.translate(0,.5,0);
@@ -146,9 +147,9 @@ function updateThorns(d){
 }
 
 /* ---------- 小玫瑰 ---------- */
-const GN=7,petalIdx=[];
+const GN=15,petalIdx=[];
 for(let j=0;j<GN-1;j++)for(let i=0;i<GN-1;i++){const a=j*GN+i;petalIdx.push(a,a+GN,a+1,a+1,a+GN,a+GN+1)}
-const widthProf=v=>v<=.55?.3+.7*Math.sin(v/.55*Math.PI/2):Math.sqrt(Math.max(0,1-((v-.55)/.45)**2));
+const widthProf=v=>v<=.58?.24+.76*Math.sin(v/.58*Math.PI/2):Math.sqrt(Math.max(0,1-((v-.58)/.42)**2));
 const petalMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:0,side:THREE.DoubleSide});
 const LAYERS=[
  {n:6,rho:.62,h:0,Ln:1,Wd:.62,tau:1.15},
@@ -158,29 +159,41 @@ const LAYERS=[
 ];
 function fillPetal(p,d){
  const pos=p.geo.attributes.position.array,col=p.geo.attributes.color.array;
- const k=1-.35*d,base=ramp(C_PETAL,d);
- const dark=mix(base,[28,0,14],.5),lite=mix(base,[255,205,220],.4*(1-d)+.05);
+ const k=1-.38*d,base=mix(ramp(C_PETAL,d),p.tint,.34);
+ const dark=mix(base,[24,9,13],.48),lite=mix(base,[255,224,218],.34*(1-d)+.025);
  let o=0;
- for(let j=0;j<GN;j++){const v=j/(GN-1),w=widthProf(v),t1=Math.pow(v,.6);
-  for(let i=0;i<GN;i++){const u=i/(GN-1)*2-1,uw=u*w,e=Math.min(1,uw*uw*.7*v);
-   pos[o]=uw*p.Wd*k*(1-.25*d);
-   pos[o+1]=v*p.Ln*k*(1-.15*d);
-   pos[o+2]=(p.cup*uw*uw*p.Wd*.7+(-p.curl*(1-d)+1.1*d)*Math.pow(v,2.2)*p.Ln*.35+d*Math.sin(i*2.1+p.ph)*Math.cos(j*1.9+p.ph*1.3)*p.Wd*.14)*k;
-   for(let q=0;q<3;q++){let c=dark[q]+(base[q]-dark[q])*t1;c+=(lite[q]-c)*e;col[o+q]=c/255}
+ for(let j=0;j<GN;j++){
+  const v=j/(GN-1),w=widthProf(v),t1=Math.pow(v,.62);
+  for(let i=0;i<GN;i++){
+   const u=i/(GN-1)*2-1;
+   const edgeWave=Math.sin(u*8.5+p.edgePhase)*.035+Math.sin(u*15+p.edgePhase*1.7)*.014;
+   const uw=u*w*(1+edgeWave*v);
+   const asym=1+p.asym*Math.sin(v*4.2+p.ph+u*2.4);
+   const e=Math.min(1,Math.pow(Math.abs(uw),1.7)*.78*v);
+   const vein=Math.exp(-Math.abs(u)*18)*Math.sin(v*34+p.ph)*.018;
+   pos[o]=uw*p.Wd*k*asym;
+   pos[o+1]=v*p.Ln*k*(1+.025*Math.sin(u*5+p.ph));
+   pos[o+2]=(p.cup*uw*uw*p.Wd*.72+(-p.curl*(1-d)+p.fold)*Math.pow(v,2.15)*p.Ln*.34+edgeWave*Math.pow(v,2)*p.Ln*.65+vein+d*Math.sin(i*1.7+p.ph)*Math.cos(j*1.35+p.ph*1.3)*p.Wd*.13)*k;
+   for(let q=0;q<3;q++){
+    let c=dark[q]+(base[q]-dark[q])*t1;
+    c+=(lite[q]-c)*e;c+=p.shade*(q===0?1:q===1?.35:-.15)*(1-v);
+    col[o+q]=clamp(c/255);
+   }
    o+=3;
-  }}
+  }
+ }
  p.geo.attributes.position.needsUpdate=true;p.geo.attributes.color.needsUpdate=true;p.geo.computeVertexNormals();
 }
 const NR=64,roses=[];
 for(let i=0;i<NR;i++){
  const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.25;
  const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
- const size=3.8+R()*1.7;
+ const size=3.1+R()*3.0;
  const g=new THREE.Group();
  const depth=RC*(.16+.76*Math.cbrt((i+.5)/NR));
  g.position.copy(dir).multiplyScalar(depth);ballSpin.add(g);
  const qBase=new Quaternion().setFromUnitVectors(ZAX,dir).multiply(new Quaternion().setFromAxisAngle(ZAX,R()*TAU));
- const rose={g,qBase,size,dphi:R()*TAU,droop:.5+R()*.6,petals:[]};
+ const rose={g,qBase,size,dphi:R()*TAU,droop:.25+R()*.95,petals:[]};
  LAYERS.forEach((Ly,Li)=>{for(let k=0;k<Ly.n;k++){
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(GN*GN*3),3));
@@ -188,7 +201,7 @@ for(let i=0;i<NR;i++){
   geo.setIndex(petalIdx);
   const mesh=new THREE.Mesh(geo,petalMat);mesh.castShadow=true;mesh.frustumCulled=false;g.add(mesh);
   rose.petals.push({mesh,geo,L:Li,rose,a:k/Ly.n*TAU+Li*.55+R()*.5,ph:R()*TAU,
-   Wd:Ly.Wd*size*(.9+R()*.2),Ln:Ly.Ln*size*(.9+R()*.2),cup:.7+R()*.5,curl:.3+R()*.6,tauJ:(R()-.5)*.18,
+   Wd:Ly.Wd*size*(.78+R()*.42),Ln:Ly.Ln*size*(.78+R()*.42),cup:.45+R()*.9,curl:.18+R()*.95,fold:(R()-.5)*.28,edgePhase:R()*TAU,asym:(R()-.5)*.16,shade:(R()-.5)*18,tint:[R()*26-13,R()*18-9,R()*18-9],tauJ:(R()-.5)*.3,
    g:1});
  }});
  roses.push(rose);
