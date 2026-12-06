@@ -44,7 +44,7 @@ const C_THORN=[[0,'#9a4b3c'],[.5,'#5e4636'],[1,'#1c1816']];
 /* ---------- 渲染器 / 场景 ---------- */
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
 renderer.setClearColor(0x000000,0);
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled=false;
 const scene=new THREE.Scene();
 const fov=12,dist=(H/2)/Math.tan(fov*Math.PI/360);
 const camera=new THREE.PerspectiveCamera(fov,2,10,2000);
@@ -52,10 +52,7 @@ camera.position.set(0,0,dist);camera.lookAt(0,0,0);
 
 scene.add(new THREE.HemisphereLight(0xfff4ea,0x6b4a3f,.38));
 const sun=new THREE.DirectionalLight(0xfff1e0,.9);
-sun.position.set(-110,150,300);sun.castShadow=true;
-sun.shadow.mapSize.set(2048,2048);
-Object.assign(sun.shadow.camera,{left:-220,right:220,top:140,bottom:-140,near:50,far:800});
-sun.shadow.bias=-.0006;sun.shadow.normalBias=.6;sun.shadow.radius=3;
+sun.position.set(-110,150,300);sun.castShadow=false;
 scene.add(sun);
 const fill=new THREE.DirectionalLight(0xcfe0ff,.22);fill.position.set(150,-80,200);scene.add(fill);
 
@@ -79,7 +76,7 @@ const R=rng(11);
 const ZAX=new Vector3(0,0,1),YAX=new Vector3(0,1,0);
 
 /* ---------- 荆棘藤：绕着球面缠绕 ---------- */
-const NV=84,NS=192,RS=8;
+const NV=48,NS=112,RS=6;
 const vineMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,side:THREE.DoubleSide});
 const vines=[],thornList=[];
 function perp(n){const a=Math.abs(n.x)<.8?new Vector3(1,0,0):new Vector3(0,1,0);return a.cross(n).normalize()}
@@ -243,7 +240,7 @@ for(let i=0;i<NR;i++){
 /* ---------- 状态 ---------- */
 let state=0,x=X0,vel=0,d=0,dT=0,toggles=0,builtD=-1;
 let dragging=false,moved=false,sx=0,gdx=0;
-let dt=.016,T=0,last=performance.now(),lastBg='';
+let dt=.016,T=0,last=performance.now(),lastBg='',lastBuild=0,lastPaintD=-1,raf=0,activeUntil=0,inView=true;
 /* 花瓣始终留在花朵上，不生成掉落物 */
 
 function rebuild(){
@@ -281,49 +278,61 @@ function colors(){
  setc(vineMat,ramp(C_VINE,d));
  setc(thornMat,ramp(C_THORN,d));
 }
+function invalidate(ms=900){
+ activeUntil=Math.max(activeUntil,performance.now()+ms);
+ if(!raf&&inView&&!document.hidden)raf=requestAnimationFrame(frame);
+}
 function frame(now){
+ raf=0;
+ if(!inView||document.hidden)return;
  dt=Math.min(.05,(now-last)/1000);last=now;T=now/1000;
  if(!dragging){const tx=state?X1:X0;vel+=(170*(tx-x)-15*vel)*dt;x+=vel*dt}
  x=clamp(x,X0-4,X1+4);
  d+=(dT-d)*(1-Math.exp(-dt*1.8));if(Math.abs(dT-d)<.0004)d=dT;
- if(builtD!==d&&(builtD<0||Math.abs(d-builtD)>.0015||d===dT)){rebuild();builtD=d}
+ const moving=dragging||Math.abs(vel)>.08||Math.abs(dT-d)>.0005||builtD<0||now<activeUntil;
+ if(builtD!==d&&(builtD<0||now-lastBuild>90||Math.abs(d-builtD)>.018||d===dT)){
+  rebuild();builtD=d;lastBuild=now;
+ }
  ballRoot.position.set(x,0,Z0);
- ballSpin.rotation.set(Math.sin(T*.8)*.05*(1-d),(x-X0)/36+Math.sin(T*1.1)*.05*(1-d),0);
- updateRoses();colors();
+ ballSpin.rotation.set(0,(x-X0)/36,0);
+ if(moving){updateRoses();colors()}
  renderer.render(scene,camera);
  rs.classList.toggle('show',dT>=1&&d>.97);
- requestAnimationFrame(frame);
+ if(moving)raf=requestAnimationFrame(frame);
 }
 function resize(){
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));
  renderer.setSize(cv.clientWidth,cv.clientHeight,false);
- camera.aspect=cv.clientWidth/cv.clientHeight;camera.updateProjectionMatrix();
+ camera.aspect=cv.clientWidth/cv.clientHeight;camera.updateProjectionMatrix();invalidate(200);
 }
 
 /* ---------- 交互：点击切换，也可拖动 ---------- */
 const toLocal=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W-W/2,y:-((e.clientY-r.top)/r.height*H-H/2)}};
 function reg(){toggles++;dT=Math.min(1,toggles/N)}
-function flip(){state=1-state;reg()}
+function flip(){state=1-state;reg();invalidate(1800)}
 cv.addEventListener('pointerdown',e=>{
  const p=toLocal(e);
  if(Math.abs(p.x)>L+TR+10||Math.abs(p.y)>TR+10)return;
- cv.setPointerCapture(e.pointerId);dragging=true;moved=false;sx=p.x;gdx=x-p.x;
+ cv.setPointerCapture(e.pointerId);dragging=true;moved=false;sx=p.x;gdx=x-p.x;invalidate(1800);
 });
 cv.addEventListener('pointermove',e=>{
  if(!dragging)return;const p=toLocal(e);
  if(Math.abs(p.x-sx)>5)moved=true;
- if(moved){x=clamp(p.x+gdx,X0-3,X1+3);vel=0}
+ if(moved){x=clamp(p.x+gdx,X0-3,X1+3);vel=0;invalidate(1800)}
 });
 const up=()=>{
  if(!dragging)return;dragging=false;
  if(!moved)flip();
- else{const tg=x>0?1:0;if(tg!==state){state=tg;reg()}}
+ else{const tg=x>0?1:0;if(tg!==state){state=tg;reg()}invalidate(1800)}
 };
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip()}});
-rs.onclick=()=>{toggles=0;dT=0};
+rs.onclick=()=>{toggles=0;dT=0;invalidate(1800)};
 addEventListener('resize',resize);
-resize();requestAnimationFrame(frame);
+const visibility=new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;if(inView){last=performance.now();invalidate(300)}else if(raf){cancelAnimationFrame(raf);raf=0}},{threshold:0.01});
+visibility.observe(cv);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){last=performance.now();invalidate(300)}else if(raf){cancelAnimationFrame(raf);raf=0}});
+resize();invalidate(300);
 })();
 </script>
 </body>
