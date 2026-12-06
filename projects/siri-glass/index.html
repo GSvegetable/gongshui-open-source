@@ -490,7 +490,7 @@ function pointInsideCapsule(e){
   const hx=(Math.max(44,Math.min(58,window.innerWidth*.16))*(BW/window.innerWidth))*(1-t)+(BW*P.halfX*P.master)*t;
   const hy=16*(BW/window.innerWidth)*(1-t)+(BW*P.halfY*P.master)*t;
   const expandedHalfY=BW*P.halfY*P.master;
-  const cx=BW*(.5+(P.posX-.5)*t),cy=(42*(BH/window.innerHeight))*(1-t)+(BH-(P.anchorY*(BH/window.innerHeight)+expandedHalfY))*t;
+  const cx=BW*(.5+(P.posX-.5)*t),cy=(42*(BH/window.innerHeight))*(1-t)+(P.anchorY*(BH/window.innerHeight)+expandedHalfY)*t;
   const dx=Math.abs(px*(BW/r.width)-cx),dy=Math.abs(py*(BH/r.height)-cy),capX=Math.max(0,hx-hy);
   return (dx<=capX&&dy<=hy)||(dx>capX&&(dx-capX)*(dx-capX)+dy*dy<=hy*hy);
 }
