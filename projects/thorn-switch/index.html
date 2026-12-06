@@ -146,7 +146,7 @@ function updateThorns(d){
 }
 
 /* ---------- 小玫瑰 ---------- */
-const GN=19,petalIdx=[];
+const GN=17,petalIdx=[];
 for(let j=0;j<GN-1;j++)for(let i=0;i<GN-1;i++){const a=j*GN+i;petalIdx.push(a,a+GN,a+1,a+1,a+GN,a+GN+1)}
 const widthProf=v=>v<=.58?.24+.76*Math.sin(v/.58*Math.PI/2):Math.sqrt(Math.max(0,1-((v-.58)/.42)**2));
 const petalMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:0,side:THREE.DoubleSide});
@@ -186,7 +186,6 @@ function fillPetal(p,d){
  p.geo.attributes.position.needsUpdate=true;p.geo.attributes.color.needsUpdate=true;p.geo.computeVertexNormals();
 }
 const leafMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0,side:THREE.DoubleSide});
-const veinMat=new THREE.LineBasicMaterial({color:0x9aa36a,transparent:true,opacity:.46});
 const stemMat=new THREE.MeshStandardMaterial({color:0x52663a,roughness:.92});
 function makeLeaf(len,wid,phase){
  const rows=19,cols=11,pos=[],idx=[],colors=[];
@@ -197,7 +196,7 @@ function makeLeaf(len,wid,phase){
    const serration=(.035*Math.sin(v*len*3.1+phase)+.018*Math.sin(v*len*6.7+phase*1.7))*Math.pow(Math.abs(u),7);
    const w=baseW*(1+serration);
    pos.push(u*w,v*len,Math.sin(v*Math.PI)*.72*(1-Math.abs(u))+Math.sin(v*11+phase)*.055*Math.abs(u));
-   const shade=.78+.19*Math.sin(v*Math.PI)+.05*Math.cos(u*3+phase);colors.push(.20*shade,.34*shade,.13*shade);
+   const shade=.78+.19*Math.sin(v*Math.PI)+.05*Math.cos(u*3+phase)+.12*Math.exp(-Math.abs(u)*24);colors.push(.20*shade,.34*shade,.13*shade);
   }
  }
  for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
@@ -205,15 +204,11 @@ function makeLeaf(len,wid,phase){
  }
  const geo=new THREE.BufferGeometry();
  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
- const leaf=new THREE.Mesh(geo,leafMat);leaf.castShadow=true;
- const vp=[];
- for(let side=-1;side<=1;side+=2)for(let k=1;k<=4;k++){const v=k/5,u=side*.82,w=Math.pow(Math.sin(Math.PI*v),.78)*wid;const z=Math.sin(v*Math.PI)*.72*(1-Math.abs(u))+.012;vp.push(u*w,v*len,z,0,v*len*.98,z+.018)}
- for(let k=1;k<=9;k++){const v=k/10;vp.push(0,v*len,Math.sin(v*Math.PI)*.72,0,v*len+.045,Math.sin(v*Math.PI)*.72+.012)}
- const vg=new THREE.BufferGeometry();vg.setAttribute('position',new THREE.Float32BufferAttribute(vp,3));leaf.add(new THREE.LineSegments(vg,veinMat));return leaf;
+ const leaf=new THREE.Mesh(geo,leafMat);leaf.castShadow=true;return leaf;
 }
 const stemGeo=new THREE.CylinderGeometry(.42,.68,1,7,1);
 const calyxGeo=new THREE.ConeGeometry(.72,.9,5);
-const NR=76,roses=[];
+const NR=64,roses=[];
 for(let i=0;i<NR;i++){
  const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.25;
  const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
