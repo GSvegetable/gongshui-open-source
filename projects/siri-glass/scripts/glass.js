@@ -26,7 +26,9 @@ uniform float uTime;
 uniform sampler2D uBg;   // 壁纸贴图
 
 uniform vec4  uBubble;   // cx, cy, halfX, halfY（画布局部，y 向下）
-uniform float uRadius;   // 圆角半径
+uniform vec4  uPill;     // 胶囊：cx, cy, halfX, halfY
+uniform vec4  uSq;       // 超椭圆：cx, cy, halfX, halfY
+uniform float uProg;     // 形变进度 0..1
 uniform float uSplitY;   // 黑顶与玻璃的分界（局部 y）
 uniform float uSoft;     // 分界过渡宽度
 uniform float uVoice;    // 音量 0..1
@@ -38,17 +40,33 @@ uniform float uDisp;
 uniform int   uSpecN;
 uniform float uGate;    // 展开度：波纹只在气泡打开时出现
 uniform float uCurve;   // 黑顶下边界的下凹量
+uniform float uIntro;    // 波纹入场进度 0..1
 
 const float PI = 3.14159265359;
 
-float sdRoundRect(vec2 p, vec2 b, float r){
+/* 胶囊（灵动岛） */
+float sdPill(vec2 p, vec2 b, float r){
   vec2 q = abs(p) - b + vec2(r);
   return min(max(q.x, q.y), 0.0) + length(max(q, 0.0)) - r;
 }
 
+/* 连续曲率的超椭圆（squircle），n=2.4 逼近 iOS 的圆角 */
+float sdSquircle(vec2 p, vec2 b){
+  vec2 n = abs(p / max(b, vec2(0.001)));
+  float f = pow(pow(n.x, 2.4) + pow(n.y, 2.4), 1.0 / 2.4) - 1.0;
+  return f * min(b.x, b.y);
+}
+
+/* 胶囊 ⇄ 超椭圆：两个距离场按形变进度线性插值 */
+float shapeSDF(vec2 p){
+  float d1 = sdPill(p - uPill.xy, uPill.zw, uPill.w);
+  float d2 = sdSquircle(p - uSq.xy, uSq.zw);
+  return mix(d1, d2, uProg);
+}
+
 /* 穹顶高度剖面：h(x) = (1-(1-x)^4)^(1/4) */
-float heightAt(vec2 p, vec4 d, float r, float bezel){
-  float sd = sdRoundRect(p - d.xy, d.zw, r);
+float heightAt(vec2 p, float bezel){
+  float sd = shapeSDF(p);
   float x = clamp(-sd / max(bezel, 1.0), 0.0, 1.0);
   return pow(max(1.0 - pow(1.0 - x, 4.0), 0.0), 0.25);
 }
@@ -83,27 +101,68 @@ vec3 envColor(vec3 d){
   return c;
 }
 
-/* Siri 波纹：白芯 + 柔和彩色晕，相位可偏移（用于制造红/绿/蓝的错位彩边） */
-vec3 siriWave(vec2 p, float t, float amp, float phaseShift){
-  float env = smoothstep(1.04, 0.28, abs(p.x));
+/* 体积感纺锤波纹
+ * · 包络 pow(sin(nx*PI), 2.6) 让两端收尖
+ * · 四层谐波各有振幅 / 粗细 / 相位权重
+ * · 芯部 w = (thick/(dist+0.32*thick))^1.5 —— 平台芯 + 洛伦兹柔晕
+ * · 多层在中央交汇、密度过阈值时烧出白核
+ */
+vec3 siriSpindle(vec2 wp, float t, float intro, float gate){
+  const float SPINDLE_W = 2.30;
+  const float PIN_TAPER = 3.4;
+  const float LINE_THICK = 0.082;
+  const float Y_SCALE = 0.135;
+  const float X_SCALE = 1.60;
+  const float GLOW_FALLOFF = 1.35;
+  const float EDGE_FADE = 0.22;
+
+  vec3 cols[4];
+  cols[0] = vec3(0.98, 0.12, 0.12);
+  cols[1] = vec3(0.00, 1.00, 0.53);
+  cols[2] = vec3(0.00, 0.18, 1.00);
+  cols[3] = vec3(1.00, 0.58, 0.05);
+
+  float ampW[4];   ampW[0] = 1.30; ampW[1] = 0.70; ampW[2] = 1.22; ampW[3] = 0.72;
+  float thW[4];    thW[0]  = 1.35; thW[1]  = 0.72; thW[2]  = 1.30; thW[3]  = 0.75;
+  float phW[4];    phW[0]  = 0.00; phW[1]  = 0.38; phW[2]  = 0.75; phW[3]  = 1.15;
+
+  float nx = wp.x / SPINDLE_W + 0.5;
+  if(nx <= 0.0 || nx >= 1.0) return vec3(0.0);
+
+  float env = pow(max(sin(nx * PI), 0.0), PIN_TAPER);
+  float fade = smoothstep(0.0, EDGE_FADE, nx) * smoothstep(1.0, 1.0 - EDGE_FADE, nx);
+
   vec3 col = vec3(0.0);
+  float density = 0.0;
+  float hits = 0.0;
+
   for(int i = 0; i < 4; i++){
     float fi = float(i);
-    float freq = 1.05 + fi * 0.17;
-    float speed = 1.0 + fi * 0.10;
-    float a = (0.50 - fi * 0.04) * amp * (0.62 + 0.38 * sin(t * 0.9 + fi * 1.6));
-    float y = env * a * sin(PI * freq * p.x * 0.5 + t * speed + fi * 0.85 + phaseShift);
-    float d = abs(p.y - y);
-    float core = exp(-pow(d / 0.038, 2.0));
-    float halo = exp(-pow(d / 0.150, 2.0));
-    vec3 c;
-    if(i == 0)      c = vec3(1.00, 1.00, 1.00);
-    else if(i == 1) c = vec3(1.00, 0.30, 0.42);
-    else if(i == 2) c = vec3(0.30, 1.00, 0.66);
-    else            c = vec3(0.28, 0.60, 1.00);
-    col += c * (core * 0.95 + halo * 0.26);
+    /* 逐层错峰入场 */
+    float prog = clamp((intro - fi * 0.14) / 0.58, 0.0, 1.0);
+    prog = prog * prog * (3.0 - 2.0 * prog);
+    if(prog <= 0.001) continue;
+
+    float harmonic = 1.0 + 0.12 * sin(t * 1.5 + fi * 1.3);
+    float amp = ampW[i] * harmonic * Y_SCALE * env;
+    float ph = -4.1 * phW[i] * prog;
+    float waveY = sin(wp.x * X_SCALE + t + ph) * amp;
+
+    float dist = abs(wp.y - waveY);
+    float thick = LINE_THICK * env * thW[i];
+    float w = pow(clamp(thick / (dist + thick * 0.32), 0.0, 1.0), GLOW_FALLOFF);
+
+    col += w * cols[i] * fade * prog;
+    density += w * fade * prog;
+    hits += smoothstep(thick * 2.2, 0.0, dist) * prog;
   }
-  return col;
+
+  /* 中央密度过阈值 → 白核 */
+  if(density > 4.6 && hits >= 2.3){
+    float f = smoothstep(4.6, 8.2, density);
+    col = mix(col, vec3(1.0) * 2.2, f * 0.85);
+  }
+  return col * gate;
 }
 
 void main(){
@@ -113,7 +172,7 @@ void main(){
 
   vec3 bg = texture(uBg, uv).rgb;
 
-  float d = sdRoundRect(c - uBubble.xy, uBubble.zw, uRadius);
+  float d = shapeSDF(c);
 
   /* 气泡落在壁纸上的软阴影 */
   vec2 sq = (c - (uBubble.xy + vec2(10.0, 16.0))) / uBubble.zw;
@@ -125,9 +184,9 @@ void main(){
     float mask = 1.0 - smoothstep(-0.7, 0.7, d);
 
     float e = 1.25;
-    float hC = heightAt(c, uBubble, uRadius, uBezel);
-    float hX = heightAt(c + vec2(e, 0.0), uBubble, uRadius, uBezel);
-    float hY = heightAt(c + vec2(0.0, e), uBubble, uRadius, uBezel);
+    float hC = heightAt(c, uBezel);
+    float hX = heightAt(c + vec2(e, 0.0), uBezel);
+    float hY = heightAt(c + vec2(0.0, e), uBezel);
     vec2 gradH = vec2(hX - hC, hY - hC) / e;
 
     vec3 I = vec3(0.0, 0.0, -1.0);
@@ -176,15 +235,11 @@ void main(){
     glass += innerLine * vec3(0.90, 0.92, 0.98) * (0.10 + 0.30 * bottom);
 
     /* 语音波纹：三条相位错开的曲线，红、绿、蓝自然分开成彩边 */
-    float amp = max(uVoice, uSpeak * 0.9);
     vec3 wave = vec3(0.0);
-    if(amp > 0.01){
-      vec2 wp = (c + midOff - uBubble.xy) / (uBubble.zw * vec2(0.90, 0.78));
-      float ph = 0.26;
-      vec3 wR = siriWave(wp, uTime, amp, -ph);
-      vec3 wG = siriWave(wp, uTime, amp, 0.0);
-      vec3 wB = siriWave(wp, uTime, amp, ph);
-      wave = vec3(wR.r, wG.g, wB.b);
+    if(uIntro > 0.001){
+      vec2 wp = (c + midOff - uBubble.xy) / uBubble.z;   // 以半宽归一
+      wp.y -= 0.05;                                   // 落在玻璃区中部
+      wave = siriSpindle(wp, uTime, uIntro, uGate);
     }
 
     /* 黑顶：气泡上半部分保持纯黑，下边界是一条微微下凹的软曲线 */
@@ -350,7 +405,6 @@ void main(){
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
 
     gl.uniform4f(u('uBubble'), s.bubble[0], s.bubble[1], s.bubble[2], s.bubble[3]);
-    gl.uniform1f(u('uRadius'), s.radius);
     gl.uniform1f(u('uSplitY'), s.splitY);
     gl.uniform1f(u('uSoft'), s.soft);
     gl.uniform1f(u('uVoice'), s.voice);
@@ -362,6 +416,10 @@ void main(){
     gl.uniform1i(u('uSpecN'), s.specN || 9);
     gl.uniform1f(u('uGate'), s.gate);
     gl.uniform1f(u('uCurve'), s.curve);
+    gl.uniform1f(u('uIntro'), s.intro);
+    gl.uniform4f(u('uPill'), s.pill[0], s.pill[1], s.pill[2], s.pill[3]);
+    gl.uniform4f(u('uSq'), s.sq[0], s.sq[1], s.sq[2], s.sq[3]);
+    gl.uniform1f(u('uProg'), s.prog);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

@@ -18,18 +18,33 @@ https://gsvegetable.github.io/gongshui-open-source/siri-glass/
 
 气泡打开后可以对着麦克风说话，波纹会跟着你的音量变化。
 
-## 材质是怎么做的
+## 它是怎么做出来的
 
-参考 Apple 公开的 Liquid Glass 三种观感，本作品用的是其中的 **crystal**（iOS 27 Siri 水滴那一档）：无磨砂、无薄纱、整体穹顶折射、边缘出现倒像与彩虹带、底缘一道强高光。
+### 形状
 
-逐像素流程：
+灵动岛本身是一个胶囊；展开后是一个 **n = 2.4 的超椭圆**（squircle，逼近 iOS 的连续曲率）。
+两个形状的距离场按形变进度线性插值，所以是「同一个东西长大」，而不是换了一张图形。顶部固定锚点，
+气泡只往下长。
 
-1. **形状** —— 圆角矩形 SDF；圆角半径从胶囊的 h/2 过渡到 squircle 的 0.48w，顶部固定锚点，所以是「同一个东西长大」而不是换了个图形。
-2. **黑顶** —— 气泡上半部分保持纯黑，下边界是一条微微下凹的软曲线，光晕会溢到黑区里。
-3. **折射** —— 视线按斯涅尔定律 refract(I, N, 1/n) 折射后投影回壁纸平面，中心清澈、边缘把背后的内容拉弯。
-4. **色散** —— 9 个波长各自折射，按 CIE 1931 色彩匹配函数加权合成，边缘因此出现连续彩虹。
-5. **反射** —— Schlick 菲涅尔 + 程序化环境（左上主光、天顶冷光、地面回弹），底缘一道细亮线。
-6. **波纹** —— 四条几乎重合的正弦曲线合成一条厚缎带；红、绿、蓝以不同相位偏移各算一遍，彩边自然分开，不需要额外描边。
+### 材质
+
+取 Apple Liquid Glass 三种观感里的 **crystal**（iOS 27 Siri 水滴那一档）：无磨砂、无薄纱、
+整体穹顶折射、边缘出现倒像与彩虹带、底缘一道强高光。
+
+1. **折射** —— 视线按斯涅尔定律 refract(I, N, 1/n) 折射后投影回壁纸平面。
+2. **色散** —— 9 个波长各自折射，按 CIE 1931 色彩匹配函数加权合成，边缘因此出现连续彩虹。
+3. **反射** —— Schlick 菲涅尔 + 程序化环境（左上主光、天顶冷光、地面回弹），底缘一道细亮线。
+4. **黑顶** —— 气泡上半保持纯黑，下边界是一条微微下凹的软曲线，波纹的光晕会溢进黑区。
+
+### 波纹（体积纺锤）
+
+真机上的 Siri 波纹不是几条线，而是一根**发光纺锤**：两端收尖，中间白核，上下泛出彩色边。做法：
+
+- 包络 pow(sin(nx·π), 3.4) 控制厚度，让两端收成尖角；
+- 四层谐波各有振幅 / 粗细 / 相位权重，逐层错峰入场；
+- 芯部用洛伦兹剖面 w = (thick / (dist + 0.32·thick))^1.35 —— 平台芯 + 柔晕；
+- 多层在中央交汇、累积密度过阈值时烧出白核；
+- 红、绿、蓝按相位错开，彩边自然分开，不需要额外描边。
 
 ## 性能
 
@@ -50,6 +65,8 @@ embed.js                   站点嵌入入口
 ## 参考
 
 - Apple —— Liquid Glass 概览与 [HIG · Materials](https://developer.apple.com/design/human-interface-guidelines/materials)
+- [neeldedkawala/ios-siri-animation](https://github.com/neeldedkawala/ios-siri-animation) —— 体积纺锤波纹与超椭圆形变的主要参考
+- [aaaa-zhen/glsl-playground](https://github.com/aaaa-zhen/glsl-playground) —— 液态玻璃材质与 Lorentzian 发光线的参考
 - [lzq20121022-tech/the-best-liquid-glass](https://github.com/lzq20121022-tech/the-best-liquid-glass) —— 液态玻璃的光学拆解与 crystal 档描述
 - [Hikaru17zx/SiriGlass](https://github.com/Hikaru17zx/SiriGlass) —— 「Siri drop」从灵动岛流出的行为参考
 - Wyman, Sloan & Shirley —— *Simple Analytic Approximations to the CIE XYZ Color Matching Functions*（色散加权）

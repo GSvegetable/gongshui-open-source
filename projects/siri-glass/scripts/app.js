@@ -48,8 +48,8 @@
       this.islandHalfX = Math.round(clamp(W * 0.16, 56, 76));
       this.islandHalfY = this.islandHalfX * (37.33 / 126);
       this.islandTop = Math.round(11 * (this.islandHalfX / 63));
-      this.bubbleHalfX = Math.round(clamp(Math.min(W * 0.28, H * 0.20), 86, 165));
-      this.bubbleHalfY = Math.round(this.bubbleHalfX * 0.85);
+      this.bubbleHalfX = Math.round(clamp(Math.min(W * 0.26, H * 0.19), 82, 160));
+      this.bubbleHalfY = Math.round(this.bubbleHalfX * 0.78);
       this.bubbleBottom = this.islandTop + this.bubbleHalfY * 2;
       return this;
     }
@@ -59,6 +59,7 @@
 
   const morph = { value: 0, vel: 0, target: 0 };
   let open = false;
+  let intro = 0;
 
   function toggle() {
     open = !open;
@@ -117,13 +118,13 @@
 
     if (renderer) {
       L.compute();
-      const halfX = lerp(L.islandHalfX, L.bubbleHalfX, eased);
-      const halfY = lerp(L.islandHalfY, L.bubbleHalfY, eased);
       const top = L.islandTop;
-      const radius = lerp(L.islandHalfY, L.bubbleHalfX * 0.48, eased);
-      const height = halfY * 2;
-      const blackDepth = Math.min(height, Math.max(L.islandHalfY * 2, height * 0.42));
-      const splitY = top + blackDepth;
+      /* 胶囊 ⇄ 超椭圆：两个形状各自固定，按进度插值距离场 */
+      const pillCy = L.islandTop + L.islandHalfY;
+      const sqCy = L.islandTop + L.bubbleHalfY;
+      const curCy = lerp(pillCy, sqCy, eased);
+      const curHalfX = lerp(L.islandHalfX, L.bubbleHalfX, eased);
+      const curHalfY = lerp(L.islandHalfY, L.bubbleHalfY, eased);
 
       const margin = 46;
       const canvasW = Math.min(window.innerWidth, L.bubbleHalfX * 2 + margin * 2);
@@ -132,21 +133,28 @@
       renderer.setViewport(canvasLeft, 0, canvasW, canvasH, dpr);
 
       const cx = (window.innerWidth / 2 - canvasLeft) * dpr;
-      const cy = (top + halfY) * dpr;
+      const cy = curCy * dpr;
+
+      /* 波纹入场：气泡撑开后逐层错峰亮起 */
+      intro += (open ? dt / 0.65 : -dt / 0.35);
+      intro = Math.max(0, Math.min(1, intro));
 
       const level = 0.42 + 0.58 * Math.max(voice.level, 0.30 + 0.18 * Math.sin(now / 900));
       renderer.render({
         time: now / 1000,
-        bubble: [cx, cy, halfX * dpr, halfY * dpr],
-        radius: radius * dpr,
-        splitY: splitY * dpr,
+        bubble: [cx, cy, curHalfX * dpr, curHalfY * dpr],
+        pill: [cx, pillCy * dpr, L.islandHalfX * dpr, L.islandHalfY * dpr],
+        sq: [cx, sqCy * dpr, L.bubbleHalfX * dpr, L.bubbleHalfY * dpr],
+        prog: eased,
+        splitY: (top + Math.min(curHalfY * 2, Math.max(L.islandHalfY * 2, curHalfY * 0.84))) * dpr,
         soft: lerp(1.2, 13, eased) * dpr,
         gate: eased,
-        curve: eased * halfY * dpr * 0.10,
+        curve: eased * curHalfY * dpr * 0.10,
+        intro: intro,
         voice: level,
         speak: voice.speaking ? 1 : 0,
-        thickness: halfY * dpr * 0.62,
-        bezel: halfY * dpr * 1.05,
+        thickness: curHalfY * dpr * 0.62,
+        bezel: curHalfY * dpr * 1.05,
         ior: 1.50,
         disp: 0.085,
         specN: quality.spec
