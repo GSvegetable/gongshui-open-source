@@ -332,24 +332,28 @@ function makeBg(mode){
   } else if(mode===1){ // 壁纸渐变
     const g=x.createLinearGradient(0,0,BW,BW);g.addColorStop(0,'#ff7e5f');g.addColorStop(.5,'#feb47b');g.addColorStop(1,'#7b6cff');
     x.fillStyle=g;x.fillRect(0,0,BW,BH);
-  } else { // subdued dark grid
-    x.fillStyle='#080a0d';x.fillRect(0,0,BW,BH);
-    const step = Math.max(28, Math.round(36 * (window.devicePixelRatio || 1)));
-    x.lineWidth = Math.max(1, (window.devicePixelRatio || 1) * 0.65);
-    x.strokeStyle='rgba(185,198,218,0.19)';
+  } else { // dense day/night grid
+    const day = mode===3;
+    x.fillStyle=day?'#f5f6f8':'#080a0d';x.fillRect(0,0,BW,BH);
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    const step=Math.max(10,Math.round(18*dpr));
+    x.lineWidth=Math.max(1,dpr*.55);
+    x.strokeStyle=day?'rgba(45,55,70,.16)':'rgba(185,198,218,.22)';
     x.beginPath();
     for(let i=0;i<=BW;i+=step){x.moveTo(i,0);x.lineTo(i,BH);}
     for(let y=0;y<=BH;y+=step){x.moveTo(0,y);x.lineTo(BW,y);}
     x.stroke();
-    x.lineWidth = Math.max(1, (window.devicePixelRatio || 1));
-    x.strokeStyle='rgba(185,198,218,0.30)';
+    x.lineWidth=Math.max(1,dpr*.8);
+    x.strokeStyle=day?'rgba(45,55,70,.12)':'rgba(185,198,218,.16)';
     x.beginPath();
     for(let i=0;i<=BW;i+=step*4){x.moveTo(i,0);x.lineTo(i,BH);}
     for(let y=0;y<=BH;y+=step*4){x.moveTo(0,y);x.lineTo(BW,y);}
     x.stroke();
-    const shade=x.createRadialGradient(BW*.5,BH*.5,BH*.12,BW*.5,BH*.5,BH*.82);
-    shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.24)');
-    x.fillStyle=shade;x.fillRect(0,0,BW,BH);
+    if(!day){
+      const shade=x.createRadialGradient(BW*.5,BH*.5,BH*.12,BW*.5,BH*.5,BH*.82);
+      shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.20)');
+      x.fillStyle=shade;x.fillRect(0,0,BW,BH);
+    }
   }
   return c;
 }
@@ -383,7 +387,7 @@ function coverCrop(img){
   return c;
 }
 computeSize();
-setBg(makeBg(2));
+let isDay=false;\nsetBg(makeBg(2));
 document.querySelectorAll('.bgmode').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.bgmode').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   setBg(makeBg(+b.dataset.bg));});
@@ -393,7 +397,7 @@ document.getElementById('bgfile').onchange=e=>{
   img.src=URL.createObjectURL(f);};
 
 // ── 滑块 ──
-const P={};
+const P={posX:0.5};
 function bind(id,key,scale,fmt){const s=document.getElementById(id),v=document.getElementById('v'+id);
   function up(){P[key]=s.value*scale;v.textContent=fmt?fmt(P[key]):P[key].toFixed(0); if(typeof requestRender!=="undefined")requestRender();}s.oninput=up;up();}
 bind('SC','master',0.01,x=>x.toFixed(2)); bind('PY','posY',0.01,x=>x.toFixed(2));
@@ -408,34 +412,75 @@ bind('EB','edgeBleed',0.01,x=>x.toFixed(2));
 bind('WV','waveAmp',0.01,x=>x.toFixed(2)); bind('WS','waveScale',0.01,x=>x.toFixed(2));
 P.waveAmp = 0; // no Siri Wave in this isolated glass-material preview
 
-// Touch/mouse drag: move the capsule vertically without scrolling the page.
-let dragStartY=0, dragStartPos=0, dragging=false;
-cv.addEventListener('pointerdown',e=>{
+// Pointer gestures: one finger/mouse drags in both axes; two fingers pinch-scale.
+const activePointers=new Map();
+let gesture='idle', dragOrigin=null, pinchOrigin=null, tapCandidate=null;
+function pointInsideCapsule(e){
+  const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const cx=r.width*P.posX,cy=r.height*(1-P.posY);
+  const hx=r.width*P.halfX*P.master,hy=r.width*P.halfY*P.master;
+  const dx=Math.abs(px-cx),dy=Math.abs(py-cy),capX=Math.max(0,hx-hy);
+  return (dx<=capX&&dy<=hy)||(dx>capX&&(dx-capX)*(dx-capX)+dy*dy<=hy*hy);
+}
+function clampPosition(){
   const r=cv.getBoundingClientRect();
-  const px=e.clientX-r.left, py=e.clientY-r.top;
-  const cx=r.width*0.5, cy=r.height*(1-P.posY);
-  const hx=r.width*P.halfX*P.master, hy=r.width*P.halfY*P.master;
-  const dx=Math.abs(px-cx), dy=Math.abs(py-cy);
-  const capsuleX=Math.max(0,hx-hy);
-  const inside=(dx<=capsuleX && dy<=hy) || (dx>capsuleX && Math.pow(dx-capsuleX,2)+dy*dy<=hy*hy);
-  if(!inside)return;
-  dragging=true;dragStartY=e.clientY;dragStartPos=P.posY;
-  cv.style.cursor='grabbing';
+  const hx=r.width*P.halfX*P.master,hy=r.width*P.halfY*P.master;
+  P.posX=Math.max(hx/Math.max(r.width,1),Math.min(1-hx/Math.max(r.width,1),P.posX));
+  P.posY=Math.max(hy/Math.max(r.height,1),Math.min(1-hy/Math.max(r.height,1),P.posY));
+}
+cv.addEventListener('pointerdown',e=>{
+  const inside=pointInsideCapsule(e);
+  activePointers.set(e.pointerId,{x:e.clientX,y:e.clientY,inside});
   cv.setPointerCapture(e.pointerId);
+  if(activePointers.size===1){
+    tapCandidate={x:e.clientX,y:e.clientY,inside,moved:false};
+    if(inside){
+      gesture='drag';
+      dragOrigin={x:e.clientX,y:e.clientY,posX:P.posX,posY:P.posY};
+      cv.style.cursor='grabbing';
+    }else gesture='tap';
+  }else if(activePointers.size===2&&[...activePointers.values()].every(p=>p.inside)){
+    const pts=[...activePointers.values()];
+    gesture='pinch';tapCandidate=null;
+    pinchOrigin={distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),scale:P.master};
+  }else{
+    gesture='multi';tapCandidate=null;
+  }
   e.preventDefault();
 });
 cv.addEventListener('pointermove',e=>{
-  if(!dragging)return;
-  const r=cv.getBoundingClientRect();
-  const hy=r.width*P.halfY*P.master;
-  const margin=hy/Math.max(r.height,1);
-  P.posY=Math.max(margin,Math.min(1-margin,dragStartPos+(e.clientY-dragStartY)/Math.max(r.height,1)));
-  requestRender();
-  e.preventDefault();
+  if(!activePointers.has(e.pointerId))return;
+  const prev=activePointers.get(e.pointerId);
+  activePointers.set(e.pointerId,{...prev,x:e.clientX,y:e.clientY});
+  if(tapCandidate&&Math.hypot(e.clientX-tapCandidate.x,e.clientY-tapCandidate.y)>8)tapCandidate.moved=true;
+  if(gesture==='drag'&&dragOrigin&&activePointers.size===1){
+    const r=cv.getBoundingClientRect();
+    P.posX=dragOrigin.posX+(e.clientX-dragOrigin.x)/Math.max(r.width,1);
+    P.posY=dragOrigin.posY-(e.clientY-dragOrigin.y)/Math.max(r.height,1);
+    clampPosition();requestRender();e.preventDefault();
+  }else if(gesture==='pinch'&&pinchOrigin&&activePointers.size===2){
+    const pts=[...activePointers.values()];
+    const distance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+    P.master=Math.max(.55,Math.min(1.65,pinchOrigin.scale*distance/Math.max(pinchOrigin.distance,1)));
+    clampPosition();requestRender();e.preventDefault();
+  }
 });
-function endDrag(){dragging=false;cv.style.cursor='grab';}
-cv.addEventListener('pointerup',endDrag);
-cv.addEventListener('pointercancel',endDrag);
+function finishPointer(e){
+  if(tapCandidate&&activePointers.size===1&&gesture==='tap'&&!tapCandidate.moved&&!tapCandidate.inside){
+    isDay=!isDay;setBg(makeBg(isDay?3:2));
+  }
+  activePointers.delete(e.pointerId);
+  if(activePointers.size===0){
+    gesture='idle';dragOrigin=null;pinchOrigin=null;tapCandidate=null;cv.style.cursor='grab';
+  }else if(activePointers.size===1&&gesture==='pinch'){
+    const p=[...activePointers.values()][0];
+    gesture=p.inside?'drag':'multi';
+    dragOrigin=p.inside?{x:p.x,y:p.y,posX:P.posX,posY:P.posY}:null;
+    pinchOrigin=null;
+  }
+}
+cv.addEventListener('pointerup',finishPointer);
+cv.addEventListener('pointercancel',finishPointer);
 
 // ── Siri Wave 动画开关 ──
 let waveOn=false; const waveT0=performance.now();
@@ -454,7 +499,7 @@ function render(){
   if(!fboA){ fboA=makeFBO(BW,BH); fboB=makeFBO(BW,BH);
     fboH=makeFBO(BW>>1,BH>>1); fboQ=makeFBO(BW>>2,BH>>2); fboQ2=makeFBO(BW>>2,BH>>2);
     blurKey=''; }
-  const half=[BW*P.halfX*P.master, BW*P.halfY*P.master], center=[BW/2, BH*(1.0-P.posY)];
+  const half=[BW*P.halfX*P.master, BW*P.halfY*P.master], center=[BW*P.posX, BH*(1.0-P.posY)];
   const corner=BW*P.halfY*P.corner*P.master;
 
   const k = P.blur+'|'+BW+'x'+BH+'|'+bgVer;
