@@ -107,7 +107,7 @@ uniform sampler2D iBg;     // 原始清晰背景（泡外用）
 uniform sampler2D iBlur;   // 已模糊的背景（透镜采样它）
 uniform vec2 uHalf, uCenter;
 uniform float uCorner, uRefraction, uBand, uDome, uAberration;
-uniform float uTopDarken, uBlack0, uBlack1, uEdgeBleed;
+uniform float uTopDarken, uBlack0, uBlack1, uEdgeBleed, uBlackCapHeight;
 uniform float iTime, uWaveAmp, uWaveScale, uZoom, uScale;
 
 // ── 圆角矩形 SDF ──
@@ -207,8 +207,10 @@ void main(){
 
   // ── 上半黑镜面（柔过渡）──
   float ny = -c.y / uHalf.y;
-  float blackMask = smoothstep(uBlack0, uBlack1, ny);
-  blackMask = blackMask*blackMask*(3.0-2.0*blackMask);
+  // Fixed-height black cap attached to the top edge; it does not stretch with the lens.
+  float capEdge = -uHalf.y + min(uBlackCapHeight, uHalf.y*2.0);
+  float blackMask = 1.0 - smoothstep(capEdge-2.0, capEdge+2.0, c.y);
+  blackMask = clamp(blackMask,0.0,1.0);
   col = mix(col, vec3(0.012,0.015,0.025), blackMask*uTopDarken);
 
   // ── Siri Wave：光源在玻璃后方，坐标经透镜折射（与背景同一位移场，阻尼 0.5
@@ -439,7 +441,7 @@ document.getElementById('bgfile').onchange=e=>{
   img.src=URL.createObjectURL(f);};
 
 // ── 滑块 ──
-const P={posX:0.5};
+const P={posX:0.5,anchorY:42};
 function bind(id,key,scale,fmt){const s=document.getElementById(id),v=document.getElementById('v'+id);
   function up(){P[key]=s.value*scale;v.textContent=fmt?fmt(P[key]):P[key].toFixed(0); if(typeof requestRender!=="undefined")requestRender();}s.oninput=up;up();}
 bind('SC','master',0.01,x=>x.toFixed(2)); bind('PY','posY',0.01,x=>x.toFixed(2));
@@ -455,19 +457,26 @@ bind('WV','waveAmp',0.01,x=>x.toFixed(2)); bind('WS','waveScale',0.01,x=>x.toFix
 P.waveAmp = 0; // no Siri Wave in this isolated glass-material preview
 
 // Morph state: 0 = compact Dynamic Island, 1 = expanded liquid-glass object.
-let morphProgress=0, morphFrame=0, morphAnimating=false, holdTimer=null, holdFired=false;
+let morphProgress=0, morphVelocity=0, morphTarget=0, morphFrame=0, morphAnimating=false, holdTimer=null, holdFired=false;
+// Second-order spring with fixed substeps; reversing direction preserves current velocity.
 function animateMorph(target){
-  cancelAnimationFrame(morphFrame);
-  const from=morphProgress, start=performance.now(), duration=760;
+  morphTarget=target;
+  if(morphAnimating)return;
   morphAnimating=true;
+  let last=performance.now();
   const tick=now=>{
-    const t=Math.min(1,(now-start)/duration);
-    // Soft, critically-damped-feeling ease with a tiny controlled overshoot.
-    const e=1-Math.pow(1-t,4);
-    morphProgress=from+(target-from)*e;
+    const dt=Math.min((now-last)/1000,0.033); last=now;
+    const h=dt/4;
+    for(let i=0;i<4;i++){
+      const acceleration=450*(morphTarget-morphProgress)-28*morphVelocity;
+      morphVelocity+=acceleration*h;
+      morphProgress+=morphVelocity*h;
+    }
+    if(Math.abs(morphTarget-morphProgress)<0.0005&&Math.abs(morphVelocity)<0.005){
+      morphProgress=morphTarget; morphVelocity=0; morphAnimating=false;
+    }
     requestRender();
-    if(t<1) morphFrame=requestAnimationFrame(tick);
-    else { morphProgress=target; morphAnimating=false; requestRender(); }
+    if(morphAnimating)morphFrame=requestAnimationFrame(tick);
   };
   morphFrame=requestAnimationFrame(tick);
 }
@@ -480,7 +489,8 @@ function pointInsideCapsule(e){
   const t=morphProgress*morphProgress*(3-2*morphProgress);
   const hx=(Math.max(44,Math.min(58,window.innerWidth*.16))*(BW/window.innerWidth))*(1-t)+(BW*P.halfX*P.master)*t;
   const hy=16*(BW/window.innerWidth)*(1-t)+(BW*P.halfY*P.master)*t;
-  const cx=BW*(.5+(P.posX-.5)*t),cy=(42*(BH/window.innerHeight))*(1-t)+(BH*P.posY)*t;
+  const expandedHalfY=BW*P.halfY*P.master;
+  const cx=BW*(.5+(P.posX-.5)*t),cy=(42*(BH/window.innerHeight))*(1-t)+(BH-(P.anchorY*(BH/window.innerHeight)+expandedHalfY))*t;
   const dx=Math.abs(px*(BW/r.width)-cx),dy=Math.abs(py*(BH/r.height)-cy),capX=Math.max(0,hx-hy);
   return (dx<=capX&&dy<=hy)||(dx>capX&&(dx-capX)*(dx-capX)+dy*dy<=hy*hy);
 }
@@ -488,7 +498,7 @@ function clampPosition(){
   const r=cv.getBoundingClientRect();
   const hx=r.width*P.halfX*P.master,hy=r.width*P.halfY*P.master;
   P.posX=Math.max(hx/Math.max(r.width,1),Math.min(1-hx/Math.max(r.width,1),P.posX));
-  P.posY=Math.max(hy/Math.max(r.height,1),Math.min(1-hy/Math.max(r.height,1),P.posY));
+  P.anchorY=Math.max(8,Math.min(Math.max(8,r.height-2*hy-8),P.anchorY));
 }
 cv.addEventListener('pointerdown',e=>{
   const inside=pointInsideCapsule(e);
@@ -504,7 +514,7 @@ cv.addEventListener('pointerdown',e=>{
         if(!morphAnimating) animateMorph(morphProgress<.5?1:0);
         gesture='hold';
       }, morphProgress<.5?430:620);
-      dragOrigin={x:e.clientX,y:e.clientY,posX:P.posX,posY:P.posY};
+      dragOrigin={x:e.clientX,y:e.clientY,posX:P.posX,anchorY:P.anchorY};
       cv.style.cursor='grabbing';
     }else gesture='tap';
   }else if(activePointers.size===2&&[...activePointers.values()].every(p=>p.inside)){
@@ -527,7 +537,7 @@ cv.addEventListener('pointermove',e=>{
   if(gesture==='press'&&dragOrigin&&morphProgress>.5&&activePointers.size===1&&moved>8){
     const r=cv.getBoundingClientRect();
     P.posX=dragOrigin.posX+(e.clientX-dragOrigin.x)/Math.max(r.width,1);
-    P.posY=dragOrigin.posY+(e.clientY-dragOrigin.y)/Math.max(r.height,1);
+    P.anchorY=dragOrigin.anchorY+(e.clientY-dragOrigin.y);
     clampPosition();requestRender();e.preventDefault();
   }else if(gesture==='pinch'&&pinchOrigin&&activePointers.size===2){
     const pts=[...activePointers.values()];
@@ -544,7 +554,7 @@ function finishPointer(e){
   }else if(activePointers.size===1&&gesture==='pinch'){
     const p=[...activePointers.values()][0];
     gesture=p.inside?'press':'multi';
-    dragOrigin=p.inside?{x:p.x,y:p.y,posX:P.posX,posY:P.posY}:null;
+    dragOrigin=p.inside?{x:p.x,y:p.y,posX:P.posX,anchorY:P.anchorY}:null;
     pinchOrigin=null;
   }
 }
@@ -569,15 +579,16 @@ function render(){
     fboH=makeFBO(BW>>1,BH>>1); fboQ=makeFBO(BW>>2,BH>>2); fboQ2=makeFBO(BW>>2,BH>>2);
     blurKey=''; }
   // Island-to-glass morph: the compact island and expanded lens share one continuous SDF.
-  const m=morphProgress, ease=m*m*(3-2*m);
+  const m=Math.max(0,Math.min(1,morphProgress)), ease=m;
   const fullHalfX=BW*P.halfX*P.master, fullHalfY=BW*P.halfY*P.master;
   const isPressed=gesture==='press'&&!holdFired&&m<.5;
   const pressX=isPressed?1.035:1, pressY=isPressed?.92:1;
   const islandHalfX= Math.max(44, Math.min(58, window.innerWidth*0.16))*(BW/window.innerWidth)*pressX;
   const islandHalfY= 16*(BW/window.innerWidth)*pressY;
   const half=[islandHalfX+(fullHalfX-islandHalfX)*ease, islandHalfY+(fullHalfY-islandHalfY)*ease];
-  const islandCenterY=42*(BH/window.innerHeight);
-  const center=[BW*(0.5+(P.posX-0.5)*ease), (BH-islandCenterY)+(BH*(1.0-P.posY)-(BH-islandCenterY))*ease];
+  // Fixed top anchor: the lens grows downward from the original island position.
+  const topAnchorY=P.anchorY*(BH/window.innerHeight);
+  const center=[BW*(0.5+(P.posX-0.5)*ease), BH-(topAnchorY+half[1])];
   const corner=islandHalfY+(BW*P.halfY*P.corner*P.master-islandHalfY)*ease;
 
   const k = P.blur+'|'+BW+'x'+BH+'|'+bgVer;
@@ -630,6 +641,7 @@ function render(){
   gl.uniform1f(uloc(pComp,'uTopDarken'),1+(P.topDarken-1)*ease);
   gl.uniform1f(uloc(pComp,'uBlack0'),-2+(P.black0+2)*ease);
   gl.uniform1f(uloc(pComp,'uBlack1'),-1+(P.black1+1)*ease);
+  gl.uniform1f(uloc(pComp,'uBlackCapHeight'),Math.max(16,32*(BW/window.innerWidth)));
   gl.uniform1f(uloc(pComp,'uEdgeBleed'),P.edgeBleed*ease);
   gl.uniform1f(uloc(pComp,'iTime'),(performance.now()-waveT0)/1000);
   gl.uniform1f(uloc(pComp,'uWaveAmp'), waveOn ? P.waveAmp*ease : 0.0);
