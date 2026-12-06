@@ -108,6 +108,8 @@ jobs:
           test -s _site/marimba/embed.js
           test -s _site/siri-glass/embed.js
           test -s _site/siri-glass/index.html
+          test -s _site/siri-glass/versions/2.3.0/index.html
+          test -s _site/siri-glass/versions/2.3.0/scripts/glass.js
           test -s _site/contributors-globe/index.html
           test -s _site/bookmark-hall/index.html
           test -s _site/contributors-globe/data/contributors.json
