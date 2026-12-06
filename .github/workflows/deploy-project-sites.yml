@@ -14,6 +14,7 @@ on:
       - "projects/chrome-cube/**"
       - "projects/marimba/**"
       - "projects/siri-glass/**"
+      - "projects/thorn-switch/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -79,7 +80,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -92,6 +93,7 @@ jobs:
           cp -a projects/chrome-cube/. _site/chrome-cube/
           cp -a projects/marimba/. _site/marimba/
           cp -a projects/siri-glass/. _site/siri-glass/
+          cp -a projects/thorn-switch/. _site/thorn-switch/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -108,6 +110,7 @@ jobs:
           test -s _site/marimba/embed.js
           test -s _site/siri-glass/embed.js
           test -s _site/siri-glass/index.html
+          test -s _site/thorn-switch/index.html
           test -s _site/siri-glass/versions/2.3.0/index.html
           test -s _site/siri-glass/versions/2.3.0/scripts/glass.js
           test -s _site/contributors-globe/index.html
