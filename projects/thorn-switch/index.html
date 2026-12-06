@@ -107,14 +107,15 @@ function petalGeometry(){
  const g=new BG();g.setAttribute('position',new FBA(verts,3));g.setIndex(idx);g.computeVertexNormals();return g;
 }
 const petalGeo=petalGeometry();
+const roseGroups=[],flowerPetals=[],fallingPetals=[];
 function addRose(parent,dir,scale=1){
- const rose=new Group();rose.position.copy(dir).multiplyScalar(47.5);rose.quaternion.setFromUnitVectors(new V3(0,0,1),dir.clone().normalize());rose.rotateZ(rand()*Math.PI*2);parent.add(rose);
+ const rose=new Group();rose.position.copy(dir).multiplyScalar(47.5);rose.quaternion.setFromUnitVectors(new V3(0,0,1),dir.clone().normalize());rose.rotateZ(rand()*Math.PI*2);rose.userData.phase=rand()*Math.PI*2;rose.userData.tilt=rand()*.12+.04;parent.add(rose);roseGroups.push(rose);
  for(let layer=0;layer<4;layer++){
   const count=[7,6,5,4][layer],radius=[7.5,5.5,3.7,2][layer],tilt=[.25,.58,.86,1.05][layer];
   for(let i=0;i<count;i++){
    const petal=new Mesh(petalGeo,pick(petalMats));petal.rotation.z=i/count*Math.PI*2+layer*.48;
    petal.rotation.x=tilt+(rand()-.5)*.18;petal.position.set(Math.cos(petal.rotation.z)*radius,Math.sin(petal.rotation.z)*radius,layer*1.4);
-   petal.scale.setScalar(scale*(1-layer*.12)*(.88+rand()*.2));petal.castShadow=true;petal.receiveShadow=true;rose.add(petal);
+   petal.scale.setScalar(scale*(1-layer*.12)*(.88+rand()*.2));petal.castShadow=true;petal.receiveShadow=true;petal.userData.decayAt=.28+rand()*.68;petal.userData.detached=false;flowerPetals.push(petal);rose.add(petal);
   }
  }
  const heart=new Mesh(new Ico(2.4,1),new Std({color:0x261116,roughness:.8}));heart.position.z=5;rose.add(heart);
@@ -152,6 +153,7 @@ for(let i=0;i<38;i++){
  const shard=new Mesh(new Ico(2.1+rand()*2,0),pick(gemMats));shard.position.copy(d).multiplyScalar(51);shard.quaternion.setFromUnitVectors(new V3(0,1,0),d);shard.scale.set(.7,1.8,.65);shard.castShadow=true;ball.add(shard);
 }
 
+const basePetalColors=petalMats.map(m=>m.color.clone()),baseGemColors=gemMats.map(m=>m.color.clone());
 const debris=new Group();scene.add(debris);
 const debrisPetalGeo=petalGeo;
 let stampAt=null,trailCount=0;
@@ -192,6 +194,14 @@ function frame(now){
  if(!dragging){const a=(target-x)*14-velocity*7.2;velocity+=a*dt;x+=velocity*dt;if(Math.abs(target-x)<.3){x=target;velocity=0}}
  ballRoot.position.set(x,0,18);
  ball.rotation.set(Math.sin(time*.43)*.035*(1-decay),time*.22*(1-decay),Math.sin(time*.28)*.025);
+ // Flowers bow and shed petals as the life counter advances.
+ for(const rose of roseGroups){rose.rotation.x=Math.sin(time*.7+rose.userData.phase)*.025+decay*rose.userData.tilt;rose.rotation.y=Math.cos(time*.53+rose.userData.phase)*.025}
+ for(const petal of flowerPetals){if(!petal.userData.detached&&decay>=petal.userData.decayAt){scene.attach(petal);petal.userData.detached=true;fallingPetals.push({mesh:petal,v:new V3((rand()-.5)*24,12+rand()*18,(rand()-.5)*8),spin:(rand()-.5)*4})}}
+ fallingPetals.forEach((f,i)=>{f.v.y-=42*dt;f.mesh.position.addScaledVector(f.v,dt);f.mesh.rotation.x+=f.spin*dt;f.mesh.rotation.z+=f.spin*.7*dt;if(f.mesh.position.y<-88){scene.remove(f.mesh);fallingPetals.splice(i,1)}});
+ petalMats.forEach((m,i)=>m.color.copy(basePetalColors[i]).lerp(new Color(0x211b19),decay*.88));
+ gemMats.forEach((m,i)=>m.color.copy(baseGemColors[i]).lerp(new Color(0x292725),decay*.78));
+ darkStem.color.set(0x20291d).lerp(new Color(0x211b19),decay);
+ greenStem.color.set(0x39432b).lerp(new Color(0x211b19),decay);
  // The mass visibly compresses against the channel; the trail is stamped into the surface.
  const contact=Math.max(0,1-decay*.15);
  ballRoot.scale.set(1,1-.035*Math.abs(velocity)/190,1);
