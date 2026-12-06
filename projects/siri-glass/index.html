@@ -332,7 +332,7 @@ function makeBg(mode){
   } else if(mode===1){ // 壁纸渐变
     const g=x.createLinearGradient(0,0,BW,BW);g.addColorStop(0,'#ff7e5f');g.addColorStop(.5,'#feb47b');g.addColorStop(1,'#7b6cff');
     x.fillStyle=g;x.fillRect(0,0,BW,BH);
-  } else { // dense day/night grid
+  } else if(mode===2 || mode===3) { // dense night/day grid
     const day = mode===3;
     x.fillStyle=day?'#f5f6f8':'#080a0d';x.fillRect(0,0,BW,BH);
     const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -354,6 +354,27 @@ function makeBg(mode){
       shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.20)');
       x.fillStyle=shade;x.fillRect(0,0,BW,BH);
     }
+  } else { // typographic field
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    x.fillStyle='#101318';x.fillRect(0,0,BW,BH);
+    const size=Math.max(9,Math.round(11*dpr)), line=size*2.15;
+    const words='LIQUID  GLASS  LIGHT  REFRACTION  OPTICS  SURFACE  DEPTH  ';
+    x.font=`500 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    x.textBaseline='top';
+    for(let row=0,y=-size;y<BH+line;y+=line,row++){
+      const offset=(row%2)*size*3.2;
+      let xx=-offset, n=0;
+      while(xx<BW+BW*.35){
+        const word=words.slice((n*7+row*3)%words.length)+words;
+        x.fillStyle=(row%5===0)?'rgba(190,205,225,.34)':'rgba(155,171,194,.19)';
+        x.fillText(word,xx,y);
+        xx+=x.measureText(word).width;
+        n++;
+      }
+    }
+    const glow=x.createRadialGradient(BW*.5,BH*.48,0,BW*.5,BH*.48,BH*.72);
+    glow.addColorStop(0,'rgba(105,135,180,.12)');glow.addColorStop(1,'rgba(0,0,0,.28)');
+    x.fillStyle=glow;x.fillRect(0,0,BW,BH);
   }
   return c;
 }
@@ -387,11 +408,11 @@ function coverCrop(img){
   return c;
 }
 computeSize();
-let isDay=false;
-setBg(makeBg(2));
+let backgroundMode=2;
+setBg(makeBg(backgroundMode));
 document.querySelectorAll('.bgmode').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.bgmode').forEach(x=>x.classList.remove('on'));b.classList.add('on');
-  setBg(makeBg(+b.dataset.bg));});
+  backgroundMode=+b.dataset.bg;setBg(makeBg(backgroundMode));});
 document.getElementById('bgfile').onchange=e=>{
   const f=e.target.files[0];if(!f)return;const img=new Image();
   img.onload=()=>setBg(coverCrop(img));
@@ -457,7 +478,8 @@ cv.addEventListener('pointermove',e=>{
   if(gesture==='drag'&&dragOrigin&&activePointers.size===1){
     const r=cv.getBoundingClientRect();
     P.posX=dragOrigin.posX+(e.clientX-dragOrigin.x)/Math.max(r.width,1);
-    P.posY=dragOrigin.posY-(e.clientY-dragOrigin.y)/Math.max(r.height,1);
+    // Pointer coordinates grow downward, matching the visible screen direction.
+    P.posY=dragOrigin.posY+(e.clientY-dragOrigin.y)/Math.max(r.height,1);
     clampPosition();requestRender();e.preventDefault();
   }else if(gesture==='pinch'&&pinchOrigin&&activePointers.size===2){
     const pts=[...activePointers.values()];
@@ -468,7 +490,8 @@ cv.addEventListener('pointermove',e=>{
 });
 function finishPointer(e){
   if(tapCandidate&&activePointers.size===1&&gesture==='tap'&&!tapCandidate.moved&&!tapCandidate.inside){
-    isDay=!isDay;setBg(makeBg(isDay?3:2));
+    backgroundMode=backgroundMode===2?3:backgroundMode===3?4:2;
+    setBg(makeBg(backgroundMode));
   }
   activePointers.delete(e.pointerId);
   if(activePointers.size===0){
