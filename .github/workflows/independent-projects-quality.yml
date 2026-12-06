@@ -6,6 +6,7 @@ on:
       - "projects/contributors-globe/**"
       - "projects/bookmark-hall/**"
       - "projects/red/**"
+      - "projects/siri-glass/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -13,6 +14,7 @@ on:
       - "projects/contributors-globe/**"
       - "projects/bookmark-hall/**"
       - "projects/red/**"
+      - "projects/siri-glass/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -32,6 +34,10 @@ jobs:
           node --check projects/contributors-globe/scripts/globe.js
           node --check projects/bookmark-hall/embed.js
           node --check projects/bookmark-hall/scripts/bookmarks-corridor.js
+          node --check projects/siri-glass/embed.js
+          node --check projects/siri-glass/scripts/glass.js
+          node --check projects/siri-glass/scripts/voice.js
+          node --check projects/siri-glass/scripts/app.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -42,3 +48,8 @@ jobs:
           test -s projects/red/README.md
           grep -q 'background: #000' projects/red/index.html
           grep -q '纯黑' projects/red/index.html
+          test -s projects/siri-glass/index.html
+          test -s projects/siri-glass/styles/siri-glass.css
+          test -s projects/siri-glass/scripts/glass.js
+          grep -q 'Siri Glass' projects/siri-glass/index.html
+          grep -q 'siri-glass' projects/siri-glass/embed.js
