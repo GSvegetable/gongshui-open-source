@@ -3,211 +3,401 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#090b0e">
+<meta name="theme-color" content="#080a0d">
 <title>Siri Glass</title>
 <style>
-:root{color-scheme:dark;background:#090b0e}
+:root{color-scheme:dark;background:#080a0d}
 *{box-sizing:border-box}
 html,body{width:100%;height:100%;margin:0;overflow:hidden}
-body{background:#090b0e}
-canvas{display:block;width:100%;height:100%}
+body{background:#080a0d}
+#gl{display:block;width:100vw;height:100vh;height:100dvh}
+.no-webgl:after{
+ content:"";position:fixed;left:50%;top:48%;width:min(74vw,460px);
+ aspect-ratio:1.48;transform:translate(-50%,-50%);
+ border-radius:999px;background:linear-gradient(to bottom,#020304 0 49%,rgba(210,225,242,.13) 51%,rgba(225,235,248,.08));
+ border:1px solid rgba(220,232,248,.32);
+ box-shadow:0 18px 55px rgba(0,0,0,.55),inset 0 -2px 8px rgba(230,240,255,.18)
+}
 </style>
 </head>
 <body>
-<canvas id="glass" aria-label="Black and liquid glass capsule"></canvas>
-
+<canvas id="gl" aria-label="Siri liquid glass capsule"></canvas>
 <script id="vs" type="x-shader/x-vertex">
-attribute vec2 position;
-void main(){gl_Position=vec4(position,0.0,1.0);}
+attribute vec2 aPos; void main(){ gl_Position=vec4(aPos,0.,1.); }
 </script>
-
 <script id="fs" type="x-shader/x-fragment">
 precision highp float;
-uniform vec2 uResolution;
-uniform vec2 uCenter;
-uniform vec2 uHalf;
+uniform vec2 iRes;
+uniform sampler2D iBg;     // 原始清晰背景（泡外用）
+uniform sampler2D iBlur;   // 已模糊的背景（透镜采样它）
+uniform vec2 uHalf, uCenter;
+uniform float uCorner, uRefraction, uBand, uDome, uAberration;
+uniform float uTopDarken, uBlack0, uBlack1, uEdgeBleed;
+uniform float uZoom, uScale;
 
-const float REF_THICKNESS=20.0;
-const float REF_DISTANCE=0.05;
-const float REF_FACTOR=1.40;
-const float REF_DISPERSION=7.0;
-const float BLUR_RADIUS=1.0;
-const float GLARE_FACTOR=0.90;
-const float GLARE_RANGE=0.30;
-const float GLARE_HARDNESS=0.20;
-const float DARK_EDGE_FACTOR=0.60;
-const float DARK_EDGE_WIDTH=1.0;
-const float DARK_EDGE_RANGE=0.75;
-const float DARK_EDGE_FADE=0.67;
-const float SHADOW_FACTOR=0.15;
-const float SHADOW_EXPAND=25.0;
-const float TOP_DARKEN=0.93;
-const float BLACK_START=0.00;
-const float BLACK_END=0.10;
-
-float sdEllipse(vec2 p,vec2 r){
-  vec2 q=p/r;
-  float k0=length(q);
-  float k1=length(p/(r*r));
-  return k0*(k0-1.0)/max(k1,0.0001);
+// ── 圆角矩形 SDF ──
+float sdRoundRect(vec2 c, vec2 half_, float r){
+  vec2 cc = abs(c) - (half_ - vec2(r));
+  float outside = length(max(cc, 0.0)) - r;
+  float inside = min(max(cc.x, cc.y), 0.0);
+  return outside + inside;
 }
-vec3 gridScene(vec2 uv){
-  vec2 px=uv*uResolution;
-  float fineStep=34.0;
-  vec2 fc=mod(px+0.5*fineStep,fineStep)-0.5*fineStep;
-  float fineLine=1.0-smoothstep(0.55,1.15,min(abs(fc.x),abs(fc.y)));
-  float majorStep=170.0;
-  vec2 mc=mod(px+0.5*majorStep,majorStep)-0.5*majorStep;
-  float majorLine=1.0-smoothstep(0.8,1.8,min(abs(mc.x),abs(mc.y)));
-  vec3 base=vec3(0.030,0.036,0.044);
-  base+=vec3(0.055,0.063,0.075)*fineLine*0.48;
-  base+=vec3(0.085,0.095,0.11)*majorLine*0.52;
-  float vignette=1.0-smoothstep(0.18,1.12,length((uv-0.5)*vec2(1.0,0.82)));
-  return base*(0.64+0.36*vignette);
+// ── 解析 SDF 梯度（直接公式，不用 4 次采样）──
+vec2 gradSdRoundRect(vec2 c, vec2 half_, float r){
+  vec2 cc = abs(c) - (half_ - vec2(r));
+  if(cc.x >= 0.0 || cc.y >= 0.0){
+    return sign(c) * normalize(max(cc, 0.0) + 1e-6);
+  } else {
+    float gx = step(cc.y, cc.x);
+    return sign(c) * vec2(gx, 1.0 - gx);
+  }
 }
-vec3 softGrid(vec2 uv){
-  vec2 px=1.0/uResolution;
-  vec3 c=gridScene(uv)*0.40;
-  c+=gridScene(uv+px*vec2(BLUR_RADIUS,0.0))*0.15;
-  c+=gridScene(uv-px*vec2(BLUR_RADIUS,0.0))*0.15;
-  c+=gridScene(uv+px*vec2(0.0,BLUR_RADIUS))*0.15;
-  c+=gridScene(uv-px*vec2(0.0,BLUR_RADIUS))*0.15;
-  return c;
-}
-float circleMap(float x){return 1.0-sqrt(max(1.0-x*x,0.0));}
+// ── 圆映射：1−sqrt(1−x²)，物理正确的球面边缘 falloff ──
+float circleMap(float x){ return 1.0 - sqrt(max(1.0 - x*x, 0.0)); }
 
 void main(){
-  vec2 uv=gl_FragCoord.xy/uResolution;
-  vec2 p=gl_FragCoord.xy-uCenter;
-  float sd=sdEllipse(p,uHalf);
-  vec3 background=gridScene(uv);
+  vec2 fc = gl_FragCoord.xy;
+  vec2 uv = fc / iRes; vec2 uvf = vec2(uv.x, 1.0-uv.y);
+  vec2 c = fc - uCenter; c.y = -c.y;          // 相对泡中心，y 向下
+  float sd = sdRoundRect(c, uHalf, uCorner);
 
-  float shadowDist=sd+13.0;
-  float shadow=exp(-max(shadowDist,0.0)/SHADOW_EXPAND)*(1.0-smoothstep(-5.0,7.0,sd));
-  background*=1.0-shadow*SHADOW_FACTOR;
-  if(sd>1.6){gl_FragColor=vec4(background,1.0);return;}
+  // 泡外：原始清晰背景
+  if(sd > 1.0){ gl_FragColor = vec4(texture2D(iBg, uvf).rgb, 1.); return; }
+  sd = min(sd, 0.0);
 
-  float aa=1.0-smoothstep(-1.2,1.2,sd);
-  vec2 normal=normalize(p/(uHalf*uHalf)+vec2(0.00001));
-  float nx=p.x/uHalf.x;
-  float ny=p.y/uHalf.y;
+  // ── 折射：圆映射 falloff × refractionAmount ──
+  // refractionHeight = uBand（折射作用带宽），refractionAmount = uRefraction
+  float refractionHeight = uBand;
+  float x = 1.0 - (-sd / max(refractionHeight, 1.0));   // 边缘=0 中心→1
+  float d = circleMap(clamp(x, 0.0, 1.0)) * uRefraction;
 
-  float x=clamp(1.0+sd/max(REF_THICKNESS,1.0),0.0,1.0);
-  float bend=circleMap(x)*REF_THICKNESS*(REF_FACTOR-1.0)*(REF_DISTANCE*50.0)*(uResolution.y/1000.0);
-  vec2 offset=normal*bend/uResolution;
-  vec2 sampleUV=uv+offset;
-  vec2 chroma=normal*bend*(REF_DISPERSION/100.0)/uResolution;
+  // ── 梯度：解析 + depthEffect 混径向（球面深度感）──
+  float gradRadius = min(uCorner*1.5, min(uHalf.x, uHalf.y));
+  float depthEffect = uDome * 1.2;                       // 复用 dome 滑块当深度
+  vec2 grad = normalize(gradSdRoundRect(c, uHalf, gradRadius) + depthEffect * normalize(c + 1e-5));
+  vec2 gradUV = vec2(grad.x, -grad.y);
 
-  vec3 glass;
-  glass.r=softGrid(sampleUV+chroma).r;
-  glass.g=softGrid(sampleUV).g;
-  glass.b=softGrid(sampleUV-chroma).b;
-  
+  vec2 push = gradUV * d / iRes;
+  vec2 suv = uvf + push;                       // 折射后采样点
+  // ── 厚透镜整体放大：以玻璃中心为锚向内收缩采样（中心也有折射感）──
+  vec2 cuv = vec2(uCenter.x, iRes.y - uCenter.y) / iRes;
+  suv = cuv + (suv - cuv) / uZoom;
 
-  float blackMask=smoothstep(BLACK_START,BLACK_END,ny);
-  blackMask=blackMask*blackMask*(3.0-2.0*blackMask);
-  vec3 blackSurface=vec3(0.004,0.006,0.009);
-  float topReflection=exp(-pow((nx+0.24)*2.2,2.0))*exp(-pow((ny-0.77)*8.0,2.0));
-  blackSurface+=vec3(0.035,0.043,0.055)*topReflection*0.34;
-  vec3 color=mix(glass,blackSurface,blackMask*TOP_DARKEN);
+  // ── 色差：苹果 chromatic_aberration_lpf（3 通道独立 offset，对称无偏色）──
+  // R/G/B 三个 offset：G=0(基准)，R/B 沿折射方向反向偏移。
+  // 偏移=0 时三通道采同一点 → 不偏色（这是苹果不泛黄的关键）。
+  // 强度场用「四角强、中心/轴=0」的几何。
+  float dispI = uAberration * ((c.x * c.y) / (uHalf.x * uHalf.y)) / 30.0;
+  vec2 disp = gradUV * d * dispI / iRes;       // 偏移向量（与折射同向，随四角增强）
+  vec3 col;
+  col.r = texture2D(iBlur, suv + disp).r;      // R 正偏
+  col.g = texture2D(iBlur, suv).g;             // G 基准（不偏，保证无整体偏色）
+  col.b = texture2D(iBlur, suv - disp).b;      // B 反偏
 
-  float equator=exp(-pow((ny-0.015)/(0.015+GLARE_HARDNESS*0.06),2.0));
-  float horizontal=1.0-abs(nx)*0.32;
-  color+=vec3(0.78,0.84,0.92)*equator*horizontal*GLARE_FACTOR*GLARE_RANGE;
+  // ── 极淡玻璃体积色（冷调）──
+  col = mix(col, col*vec3(0.94,0.96,1.0)+vec3(0.01,0.012,0.02), 0.22);
 
-  float lower=1.0-smoothstep(-0.82,-0.02,ny);
-  float rim=exp(-pow((sd+DARK_EDGE_WIDTH*2.8)/max(DARK_EDGE_WIDTH*2.6,1.0),2.0));
-  float bottomArc=rim*lower*DARK_EDGE_RANGE*DARK_EDGE_FADE;
-  color+=vec3(0.55,0.66,0.80)*bottomArc*DARK_EDGE_FACTOR;
+  // ── 上半黑镜面（柔过渡）──
+  float ny = -c.y / uHalf.y;
+  float blackMask = smoothstep(uBlack0, uBlack1, ny);
+  blackMask = blackMask*blackMask*(3.0-2.0*blackMask);
+  col = mix(col, vec3(0.002,0.003,0.005), blackMask*uTopDarken);
 
-  float shell=exp(-pow((sd+DARK_EDGE_WIDTH*1.8)/max(DARK_EDGE_WIDTH*2.2,1.0),2.0));
-  float shellLight=0.22+0.78*(1.0-smoothstep(-0.95,-0.15,ny));
-  color+=vec3(0.19,0.23,0.29)*shell*shellLight*DARK_EDGE_FACTOR*0.58;
+  // ── 玻璃厚度内圈暗边（宽度随整体 scale）──
+  float innerEdge = smoothstep(0.0,18.0*uScale,-sd);
+  col *= mix(0.70,1.,innerEdge);
 
-  float softHighlight=exp(-pow((nx+0.38)*2.0,2.0))*exp(-pow((ny+0.48)*3.0,2.0));
-  color+=vec3(0.20,0.25,0.31)*softHighlight*(1.0-blackMask)*0.10;
+  // ── 赤道亮线 ──
+  float mid=(uBlack0+uBlack1)*0.5;
+  float eqLine = exp(-pow((ny-mid)/0.012,2.0));
+  float horiz = 1.0 - abs(c.x)/uHalf.x*0.3;
+  col += vec3(0.95,0.97,1.0)*eqLine*horiz*uEdgeBleed;
 
-  color=mix(background,color,aa);
-  gl_FragColor=vec4(color,1.0);
+  // ── 底部边缘反光弧 ──
+  float bottomRim = smoothstep(-14.0*uScale,-2.0*uScale,sd) * (1.0-smoothstep(-0.80,-0.15,ny));
+  col += vec3(0.85,0.88,0.95) * bottomRim * uEdgeBleed * 0.5;
+
+
+
+  // ── 玻璃壳细高光：贴边一圈细线，底部更亮，吃波的颜色（苹果的轮廓感）──
+  float shell = 1.0-smoothstep(0.0,3.0*uScale,abs(sd + 2.5*uScale));
+  float shellLit = 0.30 + 0.70*(1.0-smoothstep(-0.9,0.3,ny));
+  col += vec3(0.10,0.11,0.13) * shell * shellLit;
+
+  // ── 边缘抗锯齿 ──
+  float aa = 1.0-smoothstep(-1.5,1.5,sd);
+  col = mix(texture2D(iBg, uvf).rgb, col, aa);
+
+  gl_FragColor = vec4(col, 1.);
 }
 </script>
-
+<script id="fs-blur" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 iRes; uniform sampler2D iTex; uniform vec2 uDir; uniform float uBlur;
+void main(){
+  vec2 uv = gl_FragCoord.xy / iRes;
+  if(uBlur < 0.05){ gl_FragColor = texture2D(iTex, uv); return; }
+  vec2 step = uDir * uBlur / iRes;
+  // 9 抽样高斯（归一化权重）
+  float w[5];
+  w[0]=0.227027; w[1]=0.194595; w[2]=0.121622; w[3]=0.054054; w[4]=0.016216;
+  vec4 acc = texture2D(iTex, uv) * w[0];
+  for(int i=1;i<5;i++){
+    acc += texture2D(iTex, uv + step*float(i)) * w[i];
+    acc += texture2D(iTex, uv - step*float(i)) * w[i];
+  }
+  gl_FragColor = acc;
+}
+</script>
 <script>
 (() => {
   'use strict';
+
+  // Geometry and optical defaults copied from the upstream Siri glass study.
+  // Only the black seam, edge light and viewport scale are tuned for this clean preview.
   const PARAMS = Object.freeze({
-    halfWidth: 0.39,
-    halfHeight: 0.19,
-    centerY: 0.515
+    halfX: 0.37,
+    halfY: 0.25,
+    corner: 1.00,
+    refraction: 200,
+    band: 170,
+    dome: 0.40,
+    aberration: 10,
+    blur: 1.8,
+    zoom: 1.00,
+    topDarken: 1.00,
+    black0: -0.018,
+    black1: 0.018,
+    edgeBleed: 0.16,
+    maxDpr: 2,
+    centerY: 0.48
   });
 
-  const canvas=document.getElementById('glass');
-  const gl=canvas.getContext('webgl',{
-    alpha:false,antialias:true,depth:false,stencil:false,
-    premultipliedAlpha:false,preserveDrawingBuffer:false
+  const canvas = document.getElementById('gl');
+  const gl = canvas.getContext('webgl', {
+    alpha: false,
+    antialias: true,
+    depth: false,
+    stencil: false,
+    premultipliedAlpha: false,
+    preserveDrawingBuffer: false
   });
-  if(!gl){
+
+  if (!gl) {
     document.body.classList.add('no-webgl');
-    const fallback=document.createElement('style');
-    fallback.textContent='.no-webgl:after{content:"";position:fixed;width:min(78vw,470px);aspect-ratio:2.05;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:linear-gradient(to bottom,#030405 0 48%,rgba(190,205,220,.18) 50%,rgba(225,235,245,.08) 100%);border:1px solid rgba(230,240,255,.32);box-shadow:0 12px 60px #000}';
-    document.head.appendChild(fallback);
     return;
   }
 
-  function compile(type,source){
-    const shader=gl.createShader(type);
-    gl.shaderSource(shader,source);
+  function compile(type, source) {
+    const shader = gl.createShader(type);
+    gl.shaderSource(shader, source);
     gl.compileShader(shader);
-    if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS)){
-      const error=gl.getShaderInfoLog(shader);
+    if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+      const message = gl.getShaderInfoLog(shader);
       gl.deleteShader(shader);
-      throw new Error(error||'Shader compile failed');
+      throw new Error(message || 'GLSL compile failed');
     }
     return shader;
   }
 
-  const program=gl.createProgram();
-  gl.attachShader(program,compile(gl.VERTEX_SHADER,document.getElementById('vs').textContent));
-  gl.attachShader(program,compile(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent));
-  gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(program));
-
-  const buffer=gl.createBuffer();
-  gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-  gl.useProgram(program);
-  const position=gl.getAttribLocation(program,'position');
-  gl.enableVertexAttribArray(position);
-  gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
-
-  const uniforms={
-    resolution:gl.getUniformLocation(program,'uResolution'),
-    center:gl.getUniformLocation(program,'uCenter'),
-    half:gl.getUniformLocation(program,'uHalf')
-  };
-
-  let width=1,height=1,dpr=1;
-  function resize(){
-    dpr=Math.min(window.devicePixelRatio||1,2);
-    width=Math.max(1,Math.round(innerWidth*dpr));
-    height=Math.max(1,Math.round(innerHeight*dpr));
-    canvas.width=width;
-    canvas.height=height;
-    gl.viewport(0,0,width,height);
-    draw();
+  function makeProgram(fragmentId) {
+    const program = gl.createProgram();
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, document.getElementById('vs').textContent));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, document.getElementById(fragmentId).textContent));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(gl.getProgramInfoLog(program) || 'WebGL program link failed');
+    }
+    return program;
   }
-  function draw(){
-    const shortSide=Math.min(width,height);
-    const halfWidth=Math.min(shortSide*PARAMS.halfWidth,236*dpr);
-    const halfHeight=halfWidth*(PARAMS.halfHeight/PARAMS.halfWidth);
+
+  const compositeProgram = makeProgram('fs');
+  const blurProgram = makeProgram('fs-blur');
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 3,-1, -1,3]), gl.STATIC_DRAW);
+
+  function uniform(program, name) {
+    if (!program._uniforms) program._uniforms = {};
+    if (!(name in program._uniforms)) program._uniforms[name] = gl.getUniformLocation(program, name);
+    return program._uniforms[name];
+  }
+
+  function bindTriangle(program) {
     gl.useProgram(program);
-    gl.uniform2f(uniforms.resolution,width,height);
-    gl.uniform2f(uniforms.center,width*0.5,height*PARAMS.centerY);
-    gl.uniform2f(uniforms.half,halfWidth,halfHeight);
-    gl.drawArrays(gl.TRIANGLES,0,6);
+    const position = gl.getAttribLocation(program, 'aPos');
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.enableVertexAttribArray(position);
+    gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
   }
-  const observer=new ResizeObserver(resize);
+
+  function makeFramebuffer(width, height) {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+      throw new Error('WebGL framebuffer is incomplete');
+    }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    return { texture, framebuffer, width, height };
+  }
+
+  let width = 1, height = 1, dpr = 1;
+  let backgroundTexture = null;
+  let halfBuffer = null, quarterA = null, quarterB = null;
+  let blurTexture = null;
+
+  function makeGridBackground() {
+    const grid = document.createElement('canvas');
+    grid.width = width;
+    grid.height = height;
+    const ctx = grid.getContext('2d');
+
+    ctx.fillStyle = '#080a0d';
+    ctx.fillRect(0, 0, width, height);
+
+    const horizon = height * 0.51;
+    const fade = ctx.createLinearGradient(0, horizon - height * 0.035, 0, height * 0.76);
+    fade.addColorStop(0, 'rgba(8,10,13,0)');
+    fade.addColorStop(1, 'rgba(8,10,13,1)');
+    ctx.fillStyle = fade;
+    ctx.fillRect(0, horizon - height * 0.035, width, height * 0.49);
+
+    const step = 36 * dpr;
+    ctx.lineWidth = Math.max(1, dpr * 0.7);
+    ctx.strokeStyle = 'rgba(175,190,210,0.075)';
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += step) {
+      ctx.moveTo(Math.round(x) + 0.5, horizon);
+      ctx.lineTo(Math.round(x) + 0.5, height);
+    }
+    for (let y = horizon; y <= height; y += step) {
+      ctx.moveTo(0, Math.round(y) + 0.5);
+      ctx.lineTo(width, Math.round(y) + 0.5);
+    }
+    ctx.stroke();
+
+    const major = step * 4;
+    ctx.lineWidth = Math.max(1, dpr);
+    ctx.strokeStyle = 'rgba(190,205,225,0.12)';
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += major) {
+      ctx.moveTo(Math.round(x) + 0.5, horizon);
+      ctx.lineTo(Math.round(x) + 0.5, height);
+    }
+    for (let y = horizon; y <= height; y += major) {
+      ctx.moveTo(0, Math.round(y) + 0.5);
+      ctx.lineTo(width, Math.round(y) + 0.5);
+    }
+    ctx.stroke();
+
+    const vignette = ctx.createRadialGradient(width * 0.5, height * 0.5, height * 0.12, width * 0.5, height * 0.5, height * 0.8);
+    vignette.addColorStop(0, 'rgba(0,0,0,0)');
+    vignette.addColorStop(1, 'rgba(0,0,0,0.24)');
+    ctx.fillStyle = vignette;
+    ctx.fillRect(0, 0, width, height);
+    return grid;
+  }
+
+  function uploadBackground(grid) {
+    if (!backgroundTexture) backgroundTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, backgroundTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, grid);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  }
+
+  function passBlur(sourceTexture, target, dirX, dirY, blurAmount) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+    gl.viewport(0, 0, target.width, target.height);
+    bindTriangle(blurProgram);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, sourceTexture);
+    gl.uniform1i(uniform(blurProgram, 'iTex'), 0);
+    gl.uniform2f(uniform(blurProgram, 'iRes'), target.width, target.height);
+    gl.uniform2f(uniform(blurProgram, 'uDir'), dirX, dirY);
+    gl.uniform1f(uniform(blurProgram, 'uBlur'), blurAmount);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function render() {
+    const shortSide = Math.min(width, height);
+    const halfX = Math.min(shortSide * PARAMS.halfX, 250 * dpr);
+    const halfY = halfX * (PARAMS.halfY / PARAMS.halfX);
+    const center = [width * 0.5, height * PARAMS.centerY];
+    const corner = halfY * PARAMS.corner;
+
+    halfBuffer = makeFramebuffer(Math.max(1, width >> 1), Math.max(1, height >> 1));
+    quarterA = makeFramebuffer(Math.max(1, width >> 2), Math.max(1, height >> 2));
+    quarterB = makeFramebuffer(Math.max(1, width >> 2), Math.max(1, height >> 2));
+
+    // Downsample twice, then run separable Gaussian blur at quarter resolution.
+    passBlur(backgroundTexture, halfBuffer, 0, 0, 0);
+    passBlur(halfBuffer.texture, quarterA, 0, 0, 0);
+    const radius = PARAMS.blur / 4;
+    const passes = Math.max(1, Math.ceil(radius / 2.5));
+    const passRadius = radius / Math.sqrt(passes);
+    for (let i = 0; i < passes; i++) {
+      passBlur(quarterA.texture, quarterB, 1, 0, passRadius);
+      passBlur(quarterB.texture, quarterA, 0, 1, passRadius);
+    }
+    blurTexture = quarterA.texture;
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, width, height);
+    bindTriangle(compositeProgram);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, backgroundTexture);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, blurTexture);
+    gl.uniform1i(uniform(compositeProgram, 'iBg'), 0);
+    gl.uniform1i(uniform(compositeProgram, 'iBlur'), 1);
+    gl.uniform2f(uniform(compositeProgram, 'iRes'), width, height);
+    gl.uniform2f(uniform(compositeProgram, 'uHalf'), halfX, halfY);
+    gl.uniform2f(uniform(compositeProgram, 'uCenter'), center[0], center[1]);
+    gl.uniform1f(uniform(compositeProgram, 'uCorner'), corner);
+    gl.uniform1f(uniform(compositeProgram, 'uRefraction'), PARAMS.refraction);
+    gl.uniform1f(uniform(compositeProgram, 'uBand'), PARAMS.band);
+    gl.uniform1f(uniform(compositeProgram, 'uScale'), 1);
+    gl.uniform1f(uniform(compositeProgram, 'uDome'), PARAMS.dome);
+    gl.uniform1f(uniform(compositeProgram, 'uAberration'), PARAMS.aberration);
+    gl.uniform1f(uniform(compositeProgram, 'uTopDarken'), PARAMS.topDarken);
+    gl.uniform1f(uniform(compositeProgram, 'uBlack0'), PARAMS.black0);
+    gl.uniform1f(uniform(compositeProgram, 'uBlack1'), PARAMS.black1);
+    gl.uniform1f(uniform(compositeProgram, 'uEdgeBleed'), PARAMS.edgeBleed);
+    gl.uniform1f(uniform(compositeProgram, 'uZoom'), PARAMS.zoom);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, PARAMS.maxDpr);
+    width = Math.max(1, Math.round(window.innerWidth * dpr));
+    height = Math.max(1, Math.round(window.innerHeight * dpr));
+    canvas.width = width;
+    canvas.height = height;
+    gl.viewport(0, 0, width, height);
+
+    if (halfBuffer) gl.deleteFramebuffer(halfBuffer.framebuffer);
+    if (quarterA) gl.deleteFramebuffer(quarterA.framebuffer);
+    if (quarterB) gl.deleteFramebuffer(quarterB.framebuffer);
+    halfBuffer = quarterA = quarterB = null;
+
+    uploadBackground(makeGridBackground());
+    render();
+  }
+
+  const observer = new ResizeObserver(resize);
   observer.observe(document.documentElement);
+  window.addEventListener('orientationchange', resize, { passive: true });
   resize();
 })();
 </script>

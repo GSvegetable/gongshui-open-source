@@ -1,22 +1,38 @@
 # Siri Glass
 
-一个独立的 WebGL 液态玻璃视觉实验：上半部为黑色镜面，下半部为透明折射玻璃，背景只保留细网格。
+新版 Siri 黑顶液态玻璃胶囊的独立 WebGL 复刻。页面只保留气泡本身与下方网格，不含控制面板、文案或其他 UI。
 
-## 预览
+## 在线预览
 
 https://gsvegetable.github.io/gongshui-open-source/siri-glass/
 
-## 运行
+## 实现方式
 
-通过 HTTPS 或本地静态服务器打开 index.html。页面为单文件 WebGL 实现，无运行时依赖。
+本版直接以 [aaaa-zhen/glsl-playground](https://github.com/aaaa-zhen/glsl-playground) 的 `liquid-glass.html` 为主要技术参考，沿用其圆角矩形 SDF、解析法线、透镜折射、双通道色差、两次降采样与分离高斯模糊、黑色上半镜面和底部玻璃边缘处理。
 
-## 可微调参数
+移除了原项目的控制面板、壁纸上传、Siri Wave 动画及其他演示内容；保留单一气泡和网格背景。为避免 GLSL 中反向边界的 `smoothstep` 未定义行为，对边缘遮罩做了等价的有序重写。黑色/玻璃分界收窄到气泡中线，顶部压至近纯黑。
 
-index.html 中的 PARAMS 集中管理气泡宽高比例、位置。片元着色器顶部集中管理折射强度、折射带宽、dome、色差、模糊、黑色区域边界和边缘反光。后续视觉微调优先从这些常量开始。
+## 核心参数
 
-## 参考项目
+`index.html` 中的 `PARAMS` 集中管理后续调参：
 
-- [iyinchao/liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio) — MIT，约 882 Stars；参考液态玻璃折射与光学参数体系。
-- [aaaa-zhen/glsl-playground](https://github.com/aaaa-zhen/glsl-playground) — MIT，约 89 Stars；参考 Siri 黑顶镜面、玻璃下半部、赤道亮线与 GLSL 渲染思路。
+| 参数 | 当前值 | 含义 |
+|---|---:|---|
+| `halfX` / `halfY` | 0.37 / 0.25 | 气泡宽高比例 |
+| `corner` | 1.00 | 胶囊圆角 |
+| `refraction` | 200 | 折射强度 |
+| `band` | 170 | 折射作用带宽 |
+| `dome` | 0.40 | 球面深度 |
+| `aberration` | 10 | 色差 |
+| `blur` | 1.8 | 背景模糊 |
+| `zoom` | 1.00 | 中心放大 |
+| `topDarken` | 1.00 | 顶部黑镜强度 |
+| `black0` / `black1` | -0.018 / 0.018 | 黑色与玻璃的过渡边界 |
+| `edgeBleed` | 0.16 | 赤道线与底缘反光 |
 
-本作品为独立实现，不复制上述项目的完整源文件；项目名、作者与仓库链接保留在此作为技术参考致谢。
+## 源码与致谢
+
+- [aaaa-zhen/glsl-playground](https://github.com/aaaa-zhen/glsl-playground) — 89 Stars；本作品的黑顶镜面、赤道亮线、折射 shader 和参数默认值主要参考来源。
+- [iyinchao/liquid-glass-studio](https://github.com/iyinchao/liquid-glass-studio) — 高星级通用 Liquid Glass 研究项目；用于交叉理解 Fresnel、折射与色散等光学概念。
+
+本作品为独立整理和修改的演示，不包含原项目控制面板或其他 UI。请同时查看上游项目的许可与原始说明。
