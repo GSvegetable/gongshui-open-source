@@ -23,6 +23,7 @@
     this._simPhase = 0;
     this._simOn = false;
     this._raf = null;
+    this._micRequest = 0;
   }
 
   Voice.prototype.available = function () {
@@ -42,8 +43,13 @@
       return Promise.resolve(false);
     }
     this.micState = 'asking';
+    const requestId = ++this._micRequest;
     return navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
       .then(function (stream) {
+        if (requestId !== self._micRequest) {
+          stream.getTracks().forEach(function (track) { track.stop(); });
+          return false;
+        }
         self.stream = stream;
         const Ctx = global.AudioContext || global.webkitAudioContext;
         self.ctx = new Ctx();
@@ -59,6 +65,7 @@
         return true;
       })
       .catch(function () {
+        if (requestId !== self._micRequest) return false;
         self.micState = 'denied';
         self.startSim();
         return false;
@@ -76,6 +83,7 @@
   };
 
   Voice.prototype.disableMic = function () {
+    this._micRequest++;
     if (this.stream) {
       this.stream.getTracks().forEach(function (track) { track.stop(); });
       this.stream = null;
