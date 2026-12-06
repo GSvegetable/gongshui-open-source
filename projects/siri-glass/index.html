@@ -387,7 +387,8 @@ function coverCrop(img){
   return c;
 }
 computeSize();
-let isDay=false;\nsetBg(makeBg(2));
+let isDay=false;
+setBg(makeBg(2));
 document.querySelectorAll('.bgmode').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.bgmode').forEach(x=>x.classList.remove('on'));b.classList.add('on');
   setBg(makeBg(+b.dataset.bg));});
