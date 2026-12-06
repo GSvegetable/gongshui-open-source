@@ -110,13 +110,15 @@
     if (next === 'bubble') {
       if (voice.micState !== 'on' && voice.available()) voice.enableMic();
       else if (!voice.available()) voice.startSim();
-      startRecognition();
+      if (!transcript) startRecognition();
     } else {
       stopRecognition();
       voice.stopSim();
+      if (voice.disableMic) voice.disableMic();
     }
 
     if (next === 'input' && assistantInput) {
+      assistantInput.value = transcript;
       window.setTimeout(function () { assistantInput.focus(); }, 180);
     }
   }
