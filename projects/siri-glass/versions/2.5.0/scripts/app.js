@@ -102,7 +102,8 @@
 
   function setState(next) {
     uiState = next;
-    open = next === 'bubble';
+    /* processing 仍然是展开气泡的视觉状态；不能把 morph 收回，也不能停掉波纹音量驱动 */
+    open = next === 'bubble' || next === 'processing';
     morph.target = open ? 1 : 0;
     doc.body.dataset.state = next;
     if (hint) hint.classList.add('is-hidden');
@@ -111,6 +112,10 @@
       if (voice.micState !== 'on' && voice.available()) voice.enableMic();
       else if (!voice.available()) voice.startSim();
       if (!transcript) startRecognition();
+    } else if (next === 'processing') {
+      /* 停止语音转写，但保留本机麦克风分析/模拟音量，让彩色波纹继续运动 */
+      stopRecognition();
+      if (voice.micState !== 'on' && !voice.available()) voice.startSim();
     } else {
       stopRecognition();
       voice.stopSim();
