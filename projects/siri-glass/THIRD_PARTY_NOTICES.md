@@ -1,15 +1,17 @@
-Third-party reference
-=====================
+Third-party source and attribution
+===================================
 
-The Siri Glass shader is adapted from:
+This preview is based directly on the original rendering implementation in:
+
 https://github.com/aaaa-zhen/glsl-playground
 Source file: liquid-glass.html
-Upstream repository README identifies the project as MIT licensed.
+Upstream source revision inspected: 9724f2bd787849c7fc554042616915e223e227ad
 Copyright: aaaa-zhen
 
-The original shader structure and parameter names are retained where appropriate.
-This project removes unrelated controls and Siri Wave animation, adjusts the
-black/glass seam and edge masks, and supplies a minimal grid-only background.
+The upstream repository identifies the project as MIT licensed. The original
+GLSL optical shader, parameter wiring, and rendering pipeline are retained.
+Changes in this preview are limited to presentation and scope: the demo panel,
+bundled wallpaper, and Siri Wave animation are removed; the canvas is expanded
+to the viewport; and the background is changed to a subdued dark grid.
 
-Additional optical research reference:
-https://github.com/iyinchao/liquid-glass-studio
+See the upstream repository and its LICENSE for the complete license terms.
