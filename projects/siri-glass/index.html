@@ -264,12 +264,6 @@ void main(){
     ctx.fillRect(0, 0, width, height);
 
     const horizon = height * 0.51;
-    const fade = ctx.createLinearGradient(0, horizon - height * 0.035, 0, height * 0.76);
-    fade.addColorStop(0, 'rgba(8,10,13,0)');
-    fade.addColorStop(1, 'rgba(8,10,13,1)');
-    ctx.fillStyle = fade;
-    ctx.fillRect(0, horizon - height * 0.035, width, height * 0.49);
-
     const step = 36 * dpr;
     ctx.lineWidth = Math.max(1, dpr * 0.7);
     ctx.strokeStyle = 'rgba(175,190,210,0.075)';
@@ -297,6 +291,12 @@ void main(){
       ctx.lineTo(width, Math.round(y) + 0.5);
     }
     ctx.stroke();
+
+    const gridFade = ctx.createLinearGradient(0, horizon, 0, horizon + height * 0.16);
+    gridFade.addColorStop(0, '#080a0d');
+    gridFade.addColorStop(1, 'rgba(8,10,13,0)');
+    ctx.fillStyle = gridFade;
+    ctx.fillRect(0, horizon, width, height * 0.16);
 
     const vignette = ctx.createRadialGradient(width * 0.5, height * 0.5, height * 0.12, width * 0.5, height * 0.5, height * 0.8);
     vignette.addColorStop(0, 'rgba(0,0,0,0)');
@@ -378,6 +378,12 @@ void main(){
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  function disposeFramebuffer(target) {
+    if (!target) return;
+    gl.deleteFramebuffer(target.framebuffer);
+    gl.deleteTexture(target.texture);
+  }
+
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, PARAMS.maxDpr);
     width = Math.max(1, Math.round(window.innerWidth * dpr));
@@ -386,9 +392,9 @@ void main(){
     canvas.height = height;
     gl.viewport(0, 0, width, height);
 
-    if (halfBuffer) gl.deleteFramebuffer(halfBuffer.framebuffer);
-    if (quarterA) gl.deleteFramebuffer(quarterA.framebuffer);
-    if (quarterB) gl.deleteFramebuffer(quarterB.framebuffer);
+    disposeFramebuffer(halfBuffer);
+    disposeFramebuffer(quarterA);
+    disposeFramebuffer(quarterB);
     halfBuffer = quarterA = quarterB = null;
 
     uploadBackground(makeGridBackground());
