@@ -9,7 +9,7 @@
   body{background:#080a0d;color:#1d1d1f;font:13px/1.5 -apple-system,system-ui,sans-serif;
     display:flex;width:100vw;height:100vh;min-height:100vh;overflow:hidden}
   #stage{flex:1;width:100vw;height:100vh;display:flex;align-items:center;justify-content:center;position:relative}
-  #gl{display:block;border-radius:0;background:#000}
+  #gl{display:block;border-radius:0;background:#080a0d;touch-action:none;cursor:grab;}
   #panel{display:none;width:280px;background:#fff;border-left:1px solid #e2e2e6;padding:18px;
     overflow-y:auto;height:100vh}
   #panel h2{font-size:13px;font-weight:600;color:#1d1d1f;margin-bottom:4px;letter-spacing:.02em}
@@ -270,15 +270,21 @@ void main(){
 
 
 <script>
-const cv=document.getElementById('gl'), gl=cv.getContext('webgl');
+const cv=document.getElementById('gl'), gl=cv.getContext('webgl',{alpha:false,antialias:true});
+const renderError=document.createElement('div');
+renderError.id='render-error';
+renderError.style.cssText='position:fixed;left:16px;right:16px;bottom:16px;z-index:9;padding:12px 14px;border:1px solid rgba(255,120,120,.35);border-radius:10px;background:rgba(28,10,12,.94);color:#ffd9dc;font:12px/1.5 system-ui,sans-serif;white-space:pre-wrap;display:none';
+document.body.appendChild(renderError);
+function showRenderError(message){renderError.textContent=message;renderError.style.display='block';}
+if(!gl){showRenderError('WebGL 无法启动：当前浏览器或页面环境没有提供 WebGL。请用 Chrome 浏览器打开此预览。');throw new Error('WebGL context unavailable');}
 function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);
-  if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(o));return o;}
+  if(!gl.getShaderParameter(o,gl.COMPILE_STATUS)){const msg=gl.getShaderInfoLog(o)||'未知着色器错误';console.error(msg);showRenderError('玻璃着色器编译失败：\\n'+msg);}return o;}
 const VS=document.getElementById('vs').textContent;
 function makeProg(fsId){ const pr=gl.createProgram();
   gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));
   gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,document.getElementById(fsId).textContent));
   gl.linkProgram(pr);
-  if(!gl.getProgramParameter(pr,gl.LINK_STATUS))console.error(gl.getProgramInfoLog(pr));
+  if(!gl.getProgramParameter(pr,gl.LINK_STATUS)){const msg=gl.getProgramInfoLog(pr)||'未知链接错误';console.error(msg);showRenderError('玻璃渲染程序链接失败：\\n'+msg);}
   return pr; }
 const pComp=makeProg('fs'), pBlur=makeProg('fs-blur');  // pComp=折射+合成
 const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);
@@ -330,20 +336,17 @@ function makeBg(mode){
     x.fillStyle='#080a0d';x.fillRect(0,0,BW,BH);
     const step = Math.max(28, Math.round(36 * (window.devicePixelRatio || 1)));
     x.lineWidth = Math.max(1, (window.devicePixelRatio || 1) * 0.65);
-    x.strokeStyle='rgba(185,198,218,0.085)';
+    x.strokeStyle='rgba(185,198,218,0.19)';
     x.beginPath();
     for(let i=0;i<=BW;i+=step){x.moveTo(i,0);x.lineTo(i,BH);}
     for(let y=0;y<=BH;y+=step){x.moveTo(0,y);x.lineTo(BW,y);}
     x.stroke();
     x.lineWidth = Math.max(1, (window.devicePixelRatio || 1));
-    x.strokeStyle='rgba(185,198,218,0.14)';
+    x.strokeStyle='rgba(185,198,218,0.30)';
     x.beginPath();
     for(let i=0;i<=BW;i+=step*4){x.moveTo(i,0);x.lineTo(i,BH);}
     for(let y=0;y<=BH;y+=step*4){x.moveTo(0,y);x.lineTo(BW,y);}
     x.stroke();
-    const fade=x.createLinearGradient(0,BH*0.42,0,BH*0.64);
-    fade.addColorStop(0,'#080a0d');fade.addColorStop(1,'rgba(8,10,13,0)');
-    x.fillStyle=fade;x.fillRect(0,BH*0.42,BW,BH*0.22);
     const shade=x.createRadialGradient(BW*.5,BH*.5,BH*.12,BW*.5,BH*.5,BH*.82);
     shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.24)');
     x.fillStyle=shade;x.fillRect(0,0,BW,BH);
@@ -404,6 +407,35 @@ bind('B1','black1',0.01,x=>x.toFixed(2)); P.spec=0;
 bind('EB','edgeBleed',0.01,x=>x.toFixed(2));
 bind('WV','waveAmp',0.01,x=>x.toFixed(2)); bind('WS','waveScale',0.01,x=>x.toFixed(2));
 P.waveAmp = 0; // no Siri Wave in this isolated glass-material preview
+
+// Touch/mouse drag: move the capsule vertically without scrolling the page.
+let dragStartY=0, dragStartPos=0, dragging=false;
+cv.addEventListener('pointerdown',e=>{
+  const r=cv.getBoundingClientRect();
+  const px=e.clientX-r.left, py=e.clientY-r.top;
+  const cx=r.width*0.5, cy=r.height*(1-P.posY);
+  const hx=r.width*P.halfX*P.master, hy=r.width*P.halfY*P.master;
+  const dx=Math.abs(px-cx), dy=Math.abs(py-cy);
+  const capsuleX=Math.max(0,hx-hy);
+  const inside=(dx<=capsuleX && dy<=hy) || (dx>capsuleX && Math.pow(dx-capsuleX,2)+dy*dy<=hy*hy);
+  if(!inside)return;
+  dragging=true;dragStartY=e.clientY;dragStartPos=P.posY;
+  cv.style.cursor='grabbing';
+  cv.setPointerCapture(e.pointerId);
+  e.preventDefault();
+});
+cv.addEventListener('pointermove',e=>{
+  if(!dragging)return;
+  const r=cv.getBoundingClientRect();
+  const hy=r.width*P.halfY*P.master;
+  const margin=hy/Math.max(r.height,1);
+  P.posY=Math.max(margin,Math.min(1-margin,dragStartPos+(e.clientY-dragStartY)/Math.max(r.height,1)));
+  requestRender();
+  e.preventDefault();
+});
+function endDrag(){dragging=false;cv.style.cursor='grab';}
+cv.addEventListener('pointerup',endDrag);
+cv.addEventListener('pointercancel',endDrag);
 
 // ── Siri Wave 动画开关 ──
 let waveOn=false; const waveT0=performance.now();
@@ -487,6 +519,7 @@ var pending=false;
 function requestRender(){ if(pending)return; pending=true;
   requestAnimationFrame(()=>{ pending=false; render(); }); }
 addEventListener('resize',()=>{ computeSize(); requestRender(); });
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();showRenderError('WebGL 上下文丢失，玻璃效果已停止。请刷新页面重试。');});
 requestRender();
 </script>
 </body>
