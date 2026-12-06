@@ -166,7 +166,9 @@
 
     /* 二阶弹簧 */
     const step = Math.min(dt, 1 / 30);
-    const acc = 190 * (morph.target - morph.value) - 26 * morph.vel;
+    const omega = 11.0;       // ported from the reference search-pill spring
+    const damping = 0.72;     // ported damping ratio
+    const acc = omega * omega * (morph.target - morph.value) - 2 * damping * omega * morph.vel;
     morph.vel += acc * step;
     morph.value += morph.vel * step;
     const m = clamp(morph.value, 0, 1);
