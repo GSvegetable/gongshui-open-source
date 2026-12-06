@@ -75,6 +75,22 @@
     this._simOn = false;
   };
 
+  Voice.prototype.disableMic = function () {
+    if (this.stream) {
+      this.stream.getTracks().forEach(function (track) { track.stop(); });
+      this.stream = null;
+    }
+    if (this.ctx) {
+      try { this.ctx.close(); } catch (e) { /* noop */ }
+      this.ctx = null;
+    }
+    this.analyser = null;
+    this.buf = null;
+    this.raw = 0;
+    this.level = 0;
+    this.micState = 'idle';
+  };
+
   /* 合成音节包络：模拟一句正在被说的话 */
   Voice.prototype.simLevel = function (dt) {
     if (!this._simOn) return 0;
