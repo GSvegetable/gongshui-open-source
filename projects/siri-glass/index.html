@@ -441,7 +441,7 @@ document.getElementById('bgfile').onchange=e=>{
   img.src=URL.createObjectURL(f);};
 
 // ── 滑块 ──
-const P={posX:0.5,anchorY:42};
+const P={posX:0.5,anchorY:26};
 function bind(id,key,scale,fmt){const s=document.getElementById(id),v=document.getElementById('v'+id);
   function up(){P[key]=s.value*scale;v.textContent=fmt?fmt(P[key]):P[key].toFixed(0); if(typeof requestRender!=="undefined")requestRender();}s.oninput=up;up();}
 bind('SC','master',0.01,x=>x.toFixed(2)); bind('PY','posY',0.01,x=>x.toFixed(2));
@@ -511,7 +511,7 @@ cv.addEventListener('pointerdown',e=>{
       gesture='press';
       holdTimer=setTimeout(()=>{
         holdFired=true;
-        if(!morphAnimating) animateMorph(morphProgress<.5?1:0);
+        animateMorph(morphProgress<.5?1:0);
         gesture='hold';
       }, morphProgress<.5?430:620);
       dragOrigin={x:e.clientX,y:e.clientY,posX:P.posX,anchorY:P.anchorY};
