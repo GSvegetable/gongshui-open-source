@@ -73,15 +73,13 @@ rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
 /* ---------- 球 ---------- */
 const ballRoot=new THREE.Group(),ballSpin=new THREE.Group();
 ballRoot.add(ballSpin);scene.add(ballRoot);
-const coreMat=new THREE.MeshPhysicalMaterial({roughness:.3,metalness:.05,clearcoat:.7,clearcoatRoughness:.25});
-const core=new THREE.Mesh(new THREE.SphereGeometry(RC,64,48),coreMat);
-core.castShadow=true;core.receiveShadow=true;ballSpin.add(core);
+/* 不创建任何球形填充物；球体完全由荆棘藤与玫瑰构成 */
 
 const R=rng(11);
 const ZAX=new Vector3(0,0,1),YAX=new Vector3(0,1,0);
 
 /* ---------- 荆棘藤：绕着球面缠绕 ---------- */
-const NV=28,NS=160,RS=6;
+const NV=72,NS=160,RS=6;
 const vineMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,side:THREE.DoubleSide});
 const vines=[],thornList=[];
 function perp(n){const a=Math.abs(n.x)<.8?new Vector3(1,0,0):new Vector3(0,1,0);return a.cross(n).normalize()}
@@ -92,7 +90,7 @@ for(let j=0;j<NV;j++){
  const pts=[];
  for(let i=0;i<36;i++){const t=i/36*TAU;
   const dir=u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w,Math.sin(t)).addScaledVector(n,A*Math.sin(k*t+ph)).normalize();
-  const shell=RC*(.38+.62*Math.sqrt((j+R())/NV));
+  const shell=RC*(.18+.78*Math.cbrt((j+R())/NV));
   pts.push(dir.multiplyScalar(shell+1.8+1.2*Math.sin(3*t+ph2)));
  }
  const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');
@@ -173,12 +171,14 @@ function fillPetal(p,d){
   }}
  p.geo.attributes.position.needsUpdate=true;p.geo.attributes.color.needsUpdate=true;p.geo.computeVertexNormals();
 }
-const NR=18,roses=[];
+const NR=64,roses=[];
 for(let i=0;i<NR;i++){
  const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.25;
  const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
- const size=4.7+R()*1.7;
- const g=new THREE.Group();g.position.copy(dir).multiplyScalar(RC-.8);ballSpin.add(g);
+ const size=3.8+R()*1.7;
+ const g=new THREE.Group();
+ const depth=RC*(.16+.76*Math.cbrt((i+.5)/NR));
+ g.position.copy(dir).multiplyScalar(depth);ballSpin.add(g);
  const qBase=new Quaternion().setFromUnitVectors(ZAX,dir).multiply(new Quaternion().setFromAxisAngle(ZAX,R()*TAU));
  const rose={g,qBase,size,dphi:R()*TAU,droop:.5+R()*.6,petals:[]};
  LAYERS.forEach((Ly,Li)=>{for(let k=0;k<Ly.n;k++){
@@ -231,7 +231,7 @@ function colors(){
  if(bg!==lastBg){document.body.style.background=bg;lastBg=bg}
  setc(plateMat,mix(mix(hex('#e9e0d4'),hex('#c9c3bb'),d),mix(hex('#eba3b2'),hex('#8f8a85'),d),ease(t)));
  setc(rimMat,mix(hex('#efe6da'),hex('#b9b4ac'),d));
- setc(coreMat,mix(hex('#f6e4e2'),hex('#8d8782'),d));
+ /* 无球核材质：枯萎颜色只作用于植物 */
  setc(vineMat,ramp(C_VINE,d));
  setc(thornMat,ramp(C_THORN,d));
 }
