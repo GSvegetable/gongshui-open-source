@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>荆棘开关</title>
+<style>
+html,body{margin:0;height:100%}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f4ede4;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#sw{width:min(94vw,560px);aspect-ratio:2/1;display:block;cursor:pointer;touch-action:none;filter:drop-shadow(0 14px 16px rgba(70,35,30,.22))}
+#reset{margin-top:10px;height:28px;background:none;border:0;color:#6b5a4c;font:inherit;font-size:12px;letter-spacing:.35em;text-indent:.35em;opacity:0;pointer-events:none;transition:opacity 1.2s;cursor:pointer}
+#reset.show{opacity:.45;pointer-events:auto}
+</style>
+</head>
+<body>
+<canvas id="sw"></canvas>
+<button id="reset">重来</button>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(()=>{
+const rs=document.getElementById('reset');
+if(!window.THREE){rs.textContent='three.js 没加载出来，检查网络';rs.classList.add('show');return}
+const cv=document.getElementById('sw');
+const {Vector3,Quaternion,Matrix4}=THREE;
+
+const W=320,H=160,TR=48,L=82,X0=-L,X1=L,RC=26,Z0=38,TAU=Math.PI*2;
+const N=7; /* 开关几次彻底枯死 */
+const FLOOR=-(TR-5);
+
+const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
+const ease=t=>t*t*(3-2*t);
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+const rgb=c=>\`rgb(\${c[0]|0},\${c[1]|0},\${c[2]|0})\`;
+const setc=(m,c)=>m.color.setRGB(c[0]/255,c[1]/255,c[2]/255);
+function ramp(s,p){p=clamp(p);for(let i=1;i<s.length;i++)if(p<=s[i][0]){const a=s[i-1],b=s[i];return mix(hex(a[1]),hex(b[1]),(p-a[0])/(b[0]-a[0]))}return hex(s[s.length-1][1])}
+function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+
+/* 色板：0=鲜活 1=枯死 */
+const C_PETAL=[[0,'#e0305a'],[.3,'#b8374f'],[.55,'#7e4446'],[.8,'#4f3b37'],[1,'#2c2627']];
+const C_VINE=[[0,'#4f8a3f'],[.35,'#6f7a3a'],[.65,'#524536'],[1,'#2a2420']];
+const C_THORN=[[0,'#9a4b3c'],[.5,'#5e4636'],[1,'#1c1816']];
+
+/* ---------- 渲染器 / 场景 ---------- */
+const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+renderer.setClearColor(0x000000,0);
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();
+const fov=12,dist=(H/2)/Math.tan(fov*Math.PI/360);
+const camera=new THREE.PerspectiveCamera(fov,2,10,2000);
+camera.position.set(0,0,dist);camera.lookAt(0,0,0);
+
+scene.add(new THREE.HemisphereLight(0xfff4ea,0x6b4a3f,.38));
+const sun=new THREE.DirectionalLight(0xfff1e0,.9);
+sun.position.set(-110,150,300);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-220,right:220,top:140,bottom:-140,near:50,far:800});
+sun.shadow.bias=-.0006;sun.shadow.normalBias=.6;sun.shadow.radius=3;
+scene.add(sun);
+const fill=new THREE.DirectionalLight(0xcfe0ff,.22);fill.position.set(150,-80,200);scene.add(fill);
+
+/* ---------- 胶囊轨道 ---------- */
+function capsule(r,len,t){t.moveTo(-len,-r);t.lineTo(len,-r);t.absarc(len,0,r,-Math.PI/2,Math.PI/2,false);t.lineTo(-len,r);t.absarc(-len,0,r,Math.PI/2,Math.PI*1.5,false);return t}
+const plateMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});
+const plate=new THREE.Mesh(new THREE.ShapeGeometry(capsule(TR+4,L,new THREE.Shape()),48),plateMat);
+plate.receiveShadow=true;scene.add(plate);
+const rimShape=capsule(TR+13,L,new THREE.Shape());
+rimShape.holes.push(capsule(TR+2.5,L,new THREE.Path()));
+const rimMat=new THREE.MeshStandardMaterial({roughness:.45,metalness:0});
+const rim=new THREE.Mesh(new THREE.ExtrudeGeometry(rimShape,{depth:5,bevelEnabled:true,bevelThickness:2.5,bevelSize:2.5,bevelSegments:4,curveSegments:40}),rimMat);
+rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
+
+/* ---------- 球 ---------- */
+const ballRoot=new THREE.Group(),ballSpin=new THREE.Group();
+ballRoot.add(ballSpin);scene.add(ballRoot);
+const coreMat=new THREE.MeshPhysicalMaterial({roughness:.3,metalness:.05,clearcoat:.7,clearcoatRoughness:.25});
+const core=new THREE.Mesh(new THREE.SphereGeometry(RC,64,48),coreMat);
+core.castShadow=true;core.receiveShadow=true;ballSpin.add(core);
+
+const R=rng(11);
+const ZAX=new Vector3(0,0,1),YAX=new Vector3(0,1,0);
+
+/* ---------- 荆棘藤：绕着球面缠绕 ---------- */
+const NV=6,NS=160,RS=6;
+const vineMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,side:THREE.DoubleSide});
+const vines=[],thornList=[];
+function perp(n){const a=Math.abs(n.x)<.8?new Vector3(1,0,0):new Vector3(0,1,0);return a.cross(n).normalize()}
+for(let j=0;j<NV;j++){
+ const n=new Vector3(R()-.5,R()-.5,R()-.5).normalize();
+ const u=perp(n),w=new Vector3().crossVectors(n,u);
+ const A=.18+R()*.22,k=2+Math.floor(R()*3),ph=R()*TAU,ph2=R()*TAU;
+ const pts=[];
+ for(let i=0;i<36;i++){const t=i/36*TAU;
+  const dir=u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w,Math.sin(t)).addScaledVector(n,A*Math.sin(k*t+ph)).normalize();
+  pts.push(dir.multiplyScalar(RC+2.6+1.2*Math.sin(3*t+ph2)));
+ }
+ const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');
+ const P=[],T=[],Nn=[],B=[];
+ for(let i=0;i<=NS;i++)P.push(curve.getPoint(i/NS));
+ for(let i=0;i<=NS;i++){
+  const t=P[(i+1)%NS].clone().sub(P[(i-1+NS)%NS]).normalize();
+  const rr=P[i].clone().normalize();
+  const nn=rr.clone().addScaledVector(t,-rr.dot(t)).normalize();
+  T.push(t);Nn.push(nn);B.push(new Vector3().crossVectors(t,nn));
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array((NS+1)*RS*3),3));
+ const idx=[];
+ for(let i=0;i<NS;i++)for(let a=0;a<RS;a++){const v0=i*RS+a,v1=i*RS+(a+1)%RS,v2=(i+1)*RS+a,v3=(i+1)*RS+(a+1)%RS;idx.push(v0,v2,v1,v1,v2,v3)}
+ geo.setIndex(idx);
+ const mesh=new THREE.Mesh(geo,vineMat);mesh.castShadow=true;mesh.frustumCulled=false;ballSpin.add(mesh);
+ vines.push({geo,P,T,Nn,B,ph:R()*TAU,ph2:R()*TAU,r0:1.25,thr:Array.from({length:NS/8},()=>.5+.65*R())});
+ for(let q=0;q<22;q++){
+  const i=Math.floor(R()*NS);
+  const dir=Nn[i].clone().addScaledVector(T[i],(R()-.5)*1.1).addScaledVector(B[i],(R()-.5)*1.1).normalize();
+  thornList.push({j,i,pos:P[i].clone().addScaledVector(dir,-.3),q:new Quaternion().setFromUnitVectors(YAX,dir),len:5+R()*3.5});
+ }
+}
+const thornGeo=new THREE.ConeGeometry(1,1,5);thornGeo.translate(0,.5,0);
+const thornMat=new THREE.MeshStandardMaterial({roughness:.7,metalness:0});
+const thornMesh=new THREE.InstancedMesh(thornGeo,thornMat,thornList.length);
+thornMesh.castShadow=true;thornMesh.frustumCulled=false;ballSpin.add(thornMesh);
+
+function updateVine(v,d){
+ const pos=v.geo.attributes.position.array;let o=0;
+ for(let i=0;i<=NS;i++){
+  const thr=v.thr[Math.min(i,NS-1)>>3];
+  const rad=v.r0*(1-.5*d)*clamp((thr-d)/.05);
+  const jn=Math.sin(i/NS*TAU*7+v.ph)*1.3*d,jb=Math.sin(i/NS*TAU*5+v.ph2)*1.3*d;
+  const p=v.P[i],nn=v.Nn[i],bb=v.B[i];
+  const cx=p.x+nn.x*jn+bb.x*jb,cy=p.y+nn.y*jn+bb.y*jb,cz=p.z+nn.z*jn+bb.z*jb;
+  for(let a=0;a<RS;a++){
+   const ca=Math.cos(a/RS*TAU)*rad,sa=Math.sin(a/RS*TAU)*rad;
+   pos[o++]=cx+nn.x*ca+bb.x*sa;pos[o++]=cy+nn.y*ca+bb.y*sa;pos[o++]=cz+nn.z*ca+bb.z*sa;
+  }
+ }
+ v.geo.attributes.position.needsUpdate=true;v.geo.computeVertexNormals();
+}
+const _m=new Matrix4(),_s=new Vector3();
+function updateThorns(d){
+ thornList.forEach((t,k)=>{
+  const vis=clamp((vines[t.j].thr[t.i>>3]-d)/.05);
+  const len=t.len*(1+.4*d)*vis,wr=.95*(1-.35*d)*vis;
+  _s.set(wr,len,wr);_m.compose(t.pos,t.q,_s);thornMesh.setMatrixAt(k,_m);
+ });
+ thornMesh.instanceMatrix.needsUpdate=true;
+}
+
+/* ---------- 小玫瑰 ---------- */
+const GN=7,petalIdx=[];
+for(let j=0;j<GN-1;j++)for(let i=0;i<GN-1;i++){const a=j*GN+i;petalIdx.push(a,a+GN,a+1,a+1,a+GN,a+GN+1)}
+const widthProf=v=>v<=.55?.3+.7*Math.sin(v/.55*Math.PI/2):Math.sqrt(Math.max(0,1-((v-.55)/.45)**2));
+const petalMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:0,side:THREE.DoubleSide});
+const LAYERS=[
+ {n:6,rho:.62,h:0,Ln:1,Wd:.62,tau:1.15},
+ {n:5,rho:.42,h:.1,Ln:.88,Wd:.55,tau:.85},
+ {n:4,rho:.24,h:.2,Ln:.74,Wd:.5,tau:.55},
+ {n:3,rho:.1,h:.3,Ln:.58,Wd:.42,tau:.28}
+];
+function fillPetal(p,d){
+ const pos=p.geo.attributes.position.array,col=p.geo.attributes.color.array;
+ const k=1-.35*d,base=ramp(C_PETAL,d);
+ const dark=mix(base,[28,0,14],.5),lite=mix(base,[255,205,220],.4*(1-d)+.05);
+ let o=0;
+ for(let j=0;j<GN;j++){const v=j/(GN-1),w=widthProf(v),t1=Math.pow(v,.6);
+  for(let i=0;i<GN;i++){const u=i/(GN-1)*2-1,uw=u*w,e=Math.min(1,uw*uw*.7*v);
+   pos[o]=uw*p.Wd*k*(1-.25*d);
+   pos[o+1]=v*p.Ln*k*(1-.15*d);
+   pos[o+2]=(p.cup*uw*uw*p.Wd*.7+(-p.curl*(1-d)+1.1*d)*Math.pow(v,2.2)*p.Ln*.35+d*Math.sin(i*2.1+p.ph)*Math.cos(j*1.9+p.ph*1.3)*p.Wd*.14)*k;
+   for(let q=0;q<3;q++){let c=dark[q]+(base[q]-dark[q])*t1;c+=(lite[q]-c)*e;col[o+q]=c/255}
+   o+=3;
+  }}
+ p.geo.attributes.position.needsUpdate=true;p.geo.attributes.color.needsUpdate=true;p.geo.computeVertexNormals();
+}
+const NR=12,roses=[];
+for(let i=0;i<NR;i++){
+ const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.25;
+ const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
+ const size=4.7+R()*1.7;
+ const g=new THREE.Group();g.position.copy(dir).multiplyScalar(RC-.8);ballSpin.add(g);
+ const qBase=new Quaternion().setFromUnitVectors(ZAX,dir).multiply(new Quaternion().setFromAxisAngle(ZAX,R()*TAU));
+ const rose={g,qBase,size,dphi:R()*TAU,droop:.5+R()*.6,petals:[]};
+ LAYERS.forEach((Ly,Li)=>{for(let k=0;k<Ly.n;k++){
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(GN*GN*3),3));
+  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(GN*GN*3),3));
+  geo.setIndex(petalIdx);
+  const mesh=new THREE.Mesh(geo,petalMat);mesh.castShadow=true;mesh.frustumCulled=false;g.add(mesh);
+  rose.petals.push({mesh,geo,L:Li,rose,a:k/Ly.n*TAU+Li*.55+R()*.5,ph:R()*TAU,
+   Wd:Ly.Wd*size*(.9+R()*.2),Ln:Ly.Ln*size*(.9+R()*.2),cup:.7+R()*.5,curl:.3+R()*.6,tauJ:(R()-.5)*.18,
+   fall:[.08+R()*.55,.2+R()*.6,.5+R()*.7,9][Li],gone:false,g:1});
+ }});
+ roses.push(rose);
+}
+
+/* ---------- 状态 ---------- */
+let state=0,x=X0,vel=0,d=0,dT=0,toggles=0,builtD=-1;
+let dragging=false,moved=false,sx=0,gdx=0;
+let dt=.016,T=0,last=performance.now(),lastBg='';
+const fallen=[];
+
+function rebuild(){
+ vines.forEach(v=>updateVine(v,d));updateThorns(d);
+ roses.forEach(r=>r.petals.forEach(p=>fillPetal(p,d)));
+}
+const _q=new Quaternion(),_qd=new Quaternion(),_ax=new Vector3(),_r=new Vector3(),_t=new Vector3(),_xp=new Vector3(),_yp=new Vector3(),_zp=new Vector3(),_bm=new Matrix4();
+function updateRoses(){
+ for(const r of roses){
+  _qd.setFromAxisAngle(_ax.set(Math.cos(r.dphi),Math.sin(r.dphi),0),d*r.droop);
+  r.g.quaternion.copy(r.qBase).multiply(_qd);
+  for(const p of r.petals){
+   if(!p.gone&&d>=p.fall){
+    scene.attach(p.mesh);p.gone=true;p.g=0;
+    fallen.push({p,vx:vel*.3+(Math.random()-.5)*30,vy:-5-Math.random()*20,vz:8+Math.random()*8,
+     ax:(Math.random()-.5)*6,ay:(Math.random()-.5)*6,az:(Math.random()-.5)*6,state:0,t:0,
+     fade:Math.random()<.85?2.2+Math.random()*2.5:1e9,s:1,
+     qFlat:new Quaternion().setFromAxisAngle(ZAX,Math.random()*TAU)});
+    continue;
+   }
+   if(p.gone){
+    if(d<p.fall-.03){
+     const k=fallen.findIndex(f=>f.p===p);if(k>=0)fallen.splice(k,1);
+     scene.remove(p.mesh);p.mesh.visible=true;r.g.add(p.mesh);p.gone=false;p.g=0;
+    }else continue;
+   }
+   p.g=Math.min(1,p.g+dt*2.2);
+   const Ly=LAYERS[p.L];
+   const tau=Ly.tau*(1-.3*d)+p.tauJ+.03*Math.sin(T*1.6+p.ph)*(1-d);
+   const ca=Math.cos(p.a),sa=Math.sin(p.a);
+   _r.set(ca,sa,0);_t.set(-sa,ca,0);
+   _yp.set(0,0,Math.cos(tau)).addScaledVector(_r,Math.sin(tau));
+   _xp.copy(_t).negate();_zp.crossVectors(_xp,_yp);
+   _bm.makeBasis(_xp,_yp,_zp);_q.setFromRotationMatrix(_bm);
+   const rho=Ly.rho*r.size*(1-.3*d);
+   p.mesh.position.set(ca*rho,sa*rho,Ly.h*r.size);
+   p.mesh.quaternion.copy(_q);
+   p.mesh.scale.setScalar(ease(p.g));
+  }
+ }
+}
+function updateFallen(){
+ for(const f of fallen){
+  const m=f.p.mesh;if(!m.visible)continue;
+  if(f.state===0){
+   const low=m.position.y<=FLOOR+.5;
+   f.vy-=270*dt;f.vz-=(low?400:60)*dt;f.vx*=Math.exp(-dt*.6);
+   m.position.x+=f.vx*dt;m.position.y+=f.vy*dt;m.position.z+=f.vz*dt;
+   m.rotateX(f.ax*dt);m.rotateY(f.ay*dt);m.rotateZ(f.az*dt);
+   if(m.position.z<=1.4){m.position.z=1.4;f.vz=0}
+   if(m.position.y<=FLOOR){m.position.y=FLOOR;f.vy=0}
+   if(m.position.z<=1.4&&m.position.y<=FLOOR){f.state=1;f.t=0}
+  }else{
+   f.t+=dt;m.quaternion.slerp(f.qFlat,1-Math.exp(-dt*6));
+   if(f.t>f.fade){f.s-=dt*1.2;m.scale.setScalar(Math.max(0,f.s));if(f.s<=0)m.visible=false}
+  }
+ }
+}
+function colors(){
+ const t=clamp((x-X0)/(X1-X0));
+ const bg=rgb(mix(hex('#f4ede4'),hex('#dcd8d2'),d));
+ if(bg!==lastBg){document.body.style.background=bg;lastBg=bg}
+ setc(plateMat,mix(mix(hex('#e9e0d4'),hex('#c9c3bb'),d),mix(hex('#eba3b2'),hex('#8f8a85'),d),ease(t)));
+ setc(rimMat,mix(hex('#efe6da'),hex('#b9b4ac'),d));
+ setc(coreMat,mix(hex('#f6e4e2'),hex('#8d8782'),d));
+ setc(vineMat,ramp(C_VINE,d));
+ setc(thornMat,ramp(C_THORN,d));
+}
+function frame(now){
+ dt=Math.min(.05,(now-last)/1000);last=now;T=now/1000;
+ if(!dragging){const tx=state?X1:X0;vel+=(170*(tx-x)-15*vel)*dt;x+=vel*dt}
+ x=clamp(x,X0-4,X1+4);
+ d+=(dT-d)*(1-Math.exp(-dt*1.8));if(Math.abs(dT-d)<.0004)d=dT;
+ if(builtD!==d&&(builtD<0||Math.abs(d-builtD)>.0015||d===dT)){rebuild();builtD=d}
+ ballRoot.position.set(x,0,Z0);
+ ballSpin.rotation.set(Math.sin(T*.8)*.05*(1-d),(x-X0)/36+Math.sin(T*1.1)*.05*(1-d),0);
+ updateRoses();updateFallen();colors();
+ renderer.render(scene,camera);
+ rs.classList.toggle('show',dT>=1&&d>.97);
+ requestAnimationFrame(frame);
+}
+function resize(){
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ renderer.setSize(cv.clientWidth,cv.clientHeight,false);
+ camera.aspect=cv.clientWidth/cv.clientHeight;camera.updateProjectionMatrix();
+}
+
+/* ---------- 交互：点击切换，也可拖动 ---------- */
+const toLocal=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W-W/2,y:-((e.clientY-r.top)/r.height*H-H/2)}};
+function reg(){toggles++;dT=Math.min(1,toggles/N)}
+function flip(){state=1-state;reg()}
+cv.addEventListener('pointerdown',e=>{
+ const p=toLocal(e);
+ if(Math.abs(p.x)>L+TR+10||Math.abs(p.y)>TR+10)return;
+ cv.setPointerCapture(e.pointerId);dragging=true;moved=false;sx=p.x;gdx=x-p.x;
+});
+cv.addEventListener('pointermove',e=>{
+ if(!dragging)return;const p=toLocal(e);
+ if(Math.abs(p.x-sx)>5)moved=true;
+ if(moved){x=clamp(p.x+gdx,X0-3,X1+3);vel=0}
+});
+const up=()=>{
+ if(!dragging)return;dragging=false;
+ if(!moved)flip();
+ else{const tg=x>0?1:0;if(tg!==state){state=tg;reg()}}
+};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip()}});
+rs.onclick=()=>{toggles=0;dT=0};
+addEventListener('resize',resize);
+resize();requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
