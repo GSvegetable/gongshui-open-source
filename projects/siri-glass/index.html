@@ -27,15 +27,23 @@ uniform vec2 uResolution;
 uniform vec2 uCenter;
 uniform vec2 uHalf;
 
-const float REFRACTION=200.0;
-const float BAND=170.0;
-const float DOME=0.40;
-const float ABERRATION=10.0;
-const float BLUR=1.8;
+const float REF_THICKNESS=20.0;
+const float REF_DISTANCE=0.05;
+const float REF_FACTOR=1.40;
+const float REF_DISPERSION=7.0;
+const float BLUR_RADIUS=1.0;
+const float GLARE_FACTOR=0.90;
+const float GLARE_RANGE=0.30;
+const float GLARE_HARDNESS=0.20;
+const float DARK_EDGE_FACTOR=0.60;
+const float DARK_EDGE_WIDTH=1.0;
+const float DARK_EDGE_RANGE=0.75;
+const float DARK_EDGE_FADE=0.67;
+const float SHADOW_FACTOR=0.15;
+const float SHADOW_EXPAND=25.0;
 const float TOP_DARKEN=0.93;
 const float BLACK_START=0.00;
 const float BLACK_END=0.10;
-const float EDGE_BLEED=0.11;
 
 float sdEllipse(vec2 p,vec2 r){
   vec2 q=p/r;
@@ -60,10 +68,10 @@ vec3 gridScene(vec2 uv){
 vec3 softGrid(vec2 uv){
   vec2 px=1.0/uResolution;
   vec3 c=gridScene(uv)*0.40;
-  c+=gridScene(uv+px*vec2(BLUR,0.0))*0.15;
-  c+=gridScene(uv-px*vec2(BLUR,0.0))*0.15;
-  c+=gridScene(uv+px*vec2(0.0,BLUR))*0.15;
-  c+=gridScene(uv-px*vec2(0.0,BLUR))*0.15;
+  c+=gridScene(uv+px*vec2(BLUR_RADIUS,0.0))*0.15;
+  c+=gridScene(uv-px*vec2(BLUR_RADIUS,0.0))*0.15;
+  c+=gridScene(uv+px*vec2(0.0,BLUR_RADIUS))*0.15;
+  c+=gridScene(uv-px*vec2(0.0,BLUR_RADIUS))*0.15;
   return c;
 }
 float circleMap(float x){return 1.0-sqrt(max(1.0-x*x,0.0));}
@@ -75,8 +83,8 @@ void main(){
   vec3 background=gridScene(uv);
 
   float shadowDist=sd+13.0;
-  float shadow=exp(-max(shadowDist,0.0)*0.035)*(1.0-smoothstep(-5.0,7.0,sd));
-  background*=1.0-shadow*0.24;
+  float shadow=exp(-max(shadowDist,0.0)/SHADOW_EXPAND)*(1.0-smoothstep(-5.0,7.0,sd));
+  background*=1.0-shadow*SHADOW_FACTOR;
   if(sd>1.6){gl_FragColor=vec4(background,1.0);return;}
 
   float aa=1.0-smoothstep(-1.2,1.2,sd);
@@ -84,18 +92,17 @@ void main(){
   float nx=p.x/uHalf.x;
   float ny=p.y/uHalf.y;
 
-  float x=clamp(1.0+sd/max(BAND,1.0),0.0,1.0);
-  float bend=circleMap(x)*REFRACTION*(uResolution.y/1000.0);
+  float x=clamp(1.0+sd/max(REF_THICKNESS,1.0),0.0,1.0);
+  float bend=circleMap(x)*REF_THICKNESS*(REF_FACTOR-1.0)*(REF_DISTANCE*50.0)*(uResolution.y/1000.0);
   vec2 offset=normal*bend/uResolution;
-  offset+=normal*(DOME*2.0)/uResolution;
   vec2 sampleUV=uv+offset;
-  vec2 chroma=normal*bend*(ABERRATION/300.0)/uResolution;
+  vec2 chroma=normal*bend*(REF_DISPERSION/100.0)/uResolution;
 
   vec3 glass;
   glass.r=softGrid(sampleUV+chroma).r;
   glass.g=softGrid(sampleUV).g;
   glass.b=softGrid(sampleUV-chroma).b;
-  glass=mix(glass,glass*vec3(0.94,0.96,1.0)+vec3(0.008,0.011,0.017),0.20);
+  
 
   float blackMask=smoothstep(BLACK_START,BLACK_END,ny);
   blackMask=blackMask*blackMask*(3.0-2.0*blackMask);
@@ -104,18 +111,18 @@ void main(){
   blackSurface+=vec3(0.035,0.043,0.055)*topReflection*0.34;
   vec3 color=mix(glass,blackSurface,blackMask*TOP_DARKEN);
 
-  float equator=exp(-pow((ny-0.015)*105.0,2.0));
+  float equator=exp(-pow((ny-0.015)/(0.015+GLARE_HARDNESS*0.06),2.0));
   float horizontal=1.0-abs(nx)*0.32;
-  color+=vec3(0.78,0.84,0.92)*equator*horizontal*EDGE_BLEED;
+  color+=vec3(0.78,0.84,0.92)*equator*horizontal*GLARE_FACTOR*GLARE_RANGE;
 
   float lower=1.0-smoothstep(-0.82,-0.02,ny);
-  float rim=exp(-pow((sd+2.8)/2.6,2.0));
-  float bottomArc=rim*lower;
-  color+=vec3(0.55,0.66,0.80)*bottomArc*EDGE_BLEED*1.55;
+  float rim=exp(-pow((sd+DARK_EDGE_WIDTH*2.8)/max(DARK_EDGE_WIDTH*2.6,1.0),2.0));
+  float bottomArc=rim*lower*DARK_EDGE_RANGE*DARK_EDGE_FADE;
+  color+=vec3(0.55,0.66,0.80)*bottomArc*DARK_EDGE_FACTOR;
 
-  float shell=exp(-pow((sd+1.8)/2.2,2.0));
+  float shell=exp(-pow((sd+DARK_EDGE_WIDTH*1.8)/max(DARK_EDGE_WIDTH*2.2,1.0),2.0));
   float shellLight=0.22+0.78*(1.0-smoothstep(-0.95,-0.15,ny));
-  color+=vec3(0.19,0.23,0.29)*shell*shellLight*0.58;
+  color+=vec3(0.19,0.23,0.29)*shell*shellLight*DARK_EDGE_FACTOR*0.58;
 
   float softHighlight=exp(-pow((nx+0.38)*2.0,2.0))*exp(-pow((ny+0.48)*3.0,2.0));
   color+=vec3(0.20,0.25,0.31)*softHighlight*(1.0-blackMask)*0.10;
