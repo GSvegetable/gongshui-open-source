@@ -62,8 +62,8 @@ const goldLight=new THREE_NS.PointLight(0xc28b4c,38,360,2);goldLight.position.se
 
 const iron=new Std({color:0x24201d,metalness:.86,roughness:.29});
 const ironEdge=new Phys({color:0x75604a,metalness:.9,roughness:.24,clearcoat:.5});
-const trackGroup=new Group();scene.add(trackGroup);
-const trackShape=new Shape();const R=60,L=190;
+const trackGroup=new Group();trackGroup.position.y=-62;scene.add(trackGroup);
+const trackShape=new Shape();const R=12,L=190;
 trackShape.moveTo(-L,-R);trackShape.lineTo(L,-R);trackShape.absarc(L,0,R,-Math.PI/2,Math.PI/2,false);trackShape.lineTo(-L,R);trackShape.absarc(-L,0,R,Math.PI/2,Math.PI*1.5,false);
 const track=new Mesh(new Extrude(trackShape,{depth:13,bevelEnabled:true,bevelSegments:5,steps:1,bevelSize:4,bevelThickness:3,curveSegments:48}),iron);
 track.position.z=-18;track.receiveShadow=true;track.castShadow=true;trackGroup.add(track);
@@ -133,7 +133,7 @@ function addVine(parent,phase,tilt){
  for(let i=0;i<180;i++){const t=i/179*Math.PI*2;const lat=Math.sin(t*3+phase)*.48+Math.sin(t*7+phase*.4)*.13;const lon=t+phase;const p=new V3(Math.cos(lon)*Math.cos(lat),Math.sin(lat),Math.sin(lon)*Math.cos(lat));pts.push(p.multiplyScalar(51))}
  const curve=new Cubic(pts,false,'centripetal');
  const stem=new Mesh(new Tube(curve,260,1.25,7,false),pick([darkStem,greenStem]));stem.castShadow=true;parent.add(stem);
- for(let i=0;i<13;i++){
+ for(let i=0;i<9;i++){
   const t=(i+.35)/13,p=curve.getPoint(t),tan=curve.getTangent(t).normalize(),radial=p.clone().normalize();
   const side=new V3().crossVectors(tan,radial).normalize().multiplyScalar(i%2?1:-1);
   const direction=radial.clone().multiplyScalar(.32).addScaledVector(side,.95).normalize();
@@ -143,11 +143,11 @@ function addVine(parent,phase,tilt){
 for(let i=0;i<5;i++)addVine(ball,i*1.7,0);
 for(let i=0;i<spherePoints.length;i++){
  const d=spherePoints[i];
- if(i%5===0)addRose(ball,d, .72+rand()*.34);
- if(i%2===0)addCrystal(ball,d,4+rand()*5);
+ if(i%35===0)addRose(ball,d, .72+rand()*.34);
+ if(i%7===0)addCrystal(ball,d,4+rand()*5);
 }
 // smaller buds and fragments fill visual gaps, so the core never reads as a bare ball
-for(let i=0;i<70;i++){
+for(let i=0;i<38;i++){
  const d=spherePoints[(i*37+11)%spherePoints.length].clone().add(new V3((rand()-.5)*.14,(rand()-.5)*.14,(rand()-.5)*.14)).normalize();
  const shard=new Mesh(new Ico(2.1+rand()*2,0),pick(gemMats));shard.position.copy(d).multiplyScalar(51);shard.quaternion.setFromUnitVectors(new V3(0,1,0),d);shard.scale.set(.7,1.8,.65);shard.castShadow=true;ball.add(shard);
 }
@@ -158,7 +158,7 @@ let stampAt=null,trailCount=0;
 function stampTrail(x,force=false){
  if(!force&&stampAt!==null&&Math.abs(x-stampAt)<15)return;
  stampAt=x;trailCount++;
- const g=new Group();g.position.set(x,-56,8);debris.add(g);
+ const g=new Group();g.position.set(x,-60,8);debris.add(g);
  // torn rose petals pressed flat into the iron groove
  for(let i=0;i<4+Math.floor(rand()*4);i++){
   const p=new Mesh(debrisPetalGeo,pick(petalMats));p.position.set((rand()-.5)*38,rand()*9,(rand()-.5)*5);p.rotation.set(-Math.PI/2+(rand()-.5)*.2,rand()*.6,rand()*Math.PI*2);p.scale.setScalar(.42+rand()*.42);p.castShadow=true;g.add(p);
@@ -171,7 +171,7 @@ function stampTrail(x,force=false){
  }
  // fractured gemstone splinters
  for(let i=0;i<3;i++){const c=new Mesh(new Octa(2+rand()*2,0),pick(gemMats));c.position.set((rand()-.5)*32,2+rand()*4,7);c.rotation.set(rand(),rand(),rand());c.scale.set(.6,1.2,.5);g.add(c)}
- while(debris.children.length>52)debris.remove(debris.children[0]);
+ while(debris.children.length>24)debris.remove(debris.children[0]);
 }
 const FLOOR=-57;
 let x=-190,target=-190,velocity=0,dragging=false,dragMoved=false,pointerStart=0,pointerOffset=0,alive=0,decay=0,lastTime=performance.now(),time=0,lastStamp=0;
