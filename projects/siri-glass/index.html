@@ -511,7 +511,7 @@ cv.addEventListener('pointerdown',e=>{
       gesture='press';
       holdTimer=setTimeout(()=>{
         holdFired=true;
-        animateMorph(morphProgress<.5?1:0);
+        animateMorph(morphTarget===1?0:1);
         gesture='hold';
       }, morphProgress<.5?430:620);
       dragOrigin={x:e.clientX,y:e.clientY,posX:P.posX,anchorY:P.anchorY};
