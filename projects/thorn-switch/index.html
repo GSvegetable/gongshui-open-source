@@ -73,15 +73,13 @@ rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
 /* ---------- 球 ---------- */
 const ballRoot=new THREE.Group(),ballSpin=new THREE.Group();
 ballRoot.add(ballSpin);scene.add(ballRoot);
-const coreMat=new THREE.MeshPhysicalMaterial({roughness:.3,metalness:.05,clearcoat:.7,clearcoatRoughness:.25});
-const core=new THREE.Mesh(new THREE.SphereGeometry(RC,64,48),coreMat);
-core.castShadow=true;core.receiveShadow=true;ballSpin.add(core);
+/* 不再使用实心球核：球体轮廓完全由荆棘藤与花朵构成 */
 
 const R=rng(11);
 const ZAX=new Vector3(0,0,1),YAX=new Vector3(0,1,0);
 
 /* ---------- 荆棘藤：绕着球面缠绕 ---------- */
-const NV=6,NS=160,RS=6;
+const NV=10,NS=160,RS=6;
 const vineMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,side:THREE.DoubleSide});
 const vines=[],thornList=[];
 function perp(n){const a=Math.abs(n.x)<.8?new Vector3(1,0,0):new Vector3(0,1,0);return a.cross(n).normalize()}
@@ -110,7 +108,7 @@ for(let j=0;j<NV;j++){
  geo.setIndex(idx);
  const mesh=new THREE.Mesh(geo,vineMat);mesh.castShadow=true;mesh.frustumCulled=false;ballSpin.add(mesh);
  vines.push({geo,P,T,Nn,B,ph:R()*TAU,ph2:R()*TAU,r0:1.25,thr:Array.from({length:NS/8},()=>.5+.65*R())});
- for(let q=0;q<22;q++){
+ for(let q=0;q<26;q++){
   const i=Math.floor(R()*NS);
   const dir=Nn[i].clone().addScaledVector(T[i],(R()-.5)*1.1).addScaledVector(B[i],(R()-.5)*1.1).normalize();
   thornList.push({j,i,pos:P[i].clone().addScaledVector(dir,-.3),q:new Quaternion().setFromUnitVectors(YAX,dir),len:5+R()*3.5});
@@ -172,7 +170,7 @@ function fillPetal(p,d){
   }}
  p.geo.attributes.position.needsUpdate=true;p.geo.attributes.color.needsUpdate=true;p.geo.computeVertexNormals();
 }
-const NR=12,roses=[];
+const NR=18,roses=[];
 for(let i=0;i<NR;i++){
  const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.25;
  const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
@@ -261,7 +259,7 @@ function colors(){
  if(bg!==lastBg){document.body.style.background=bg;lastBg=bg}
  setc(plateMat,mix(mix(hex('#e9e0d4'),hex('#c9c3bb'),d),mix(hex('#eba3b2'),hex('#8f8a85'),d),ease(t)));
  setc(rimMat,mix(hex('#efe6da'),hex('#b9b4ac'),d));
- setc(coreMat,mix(hex('#f6e4e2'),hex('#8d8782'),d));
+ 
  setc(vineMat,ramp(C_VINE,d));
  setc(thornMat,ramp(C_THORN,d));
 }
