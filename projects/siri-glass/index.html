@@ -486,7 +486,7 @@ const activePointers=new Map();
 let gesture='idle', dragOrigin=null, pinchOrigin=null, tapCandidate=null;
 function pointInsideCapsule(e){
   const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-  const t=morphProgress*morphProgress*(3-2*morphProgress);
+  const t=Math.max(0,Math.min(1,morphProgress));
   const hx=(Math.max(44,Math.min(58,window.innerWidth*.16))*(BW/window.innerWidth))*(1-t)+(BW*P.halfX*P.master)*t;
   const hy=16*(BW/window.innerWidth)*(1-t)+(BW*P.halfY*P.master)*t;
   const expandedHalfY=BW*P.halfY*P.master;
