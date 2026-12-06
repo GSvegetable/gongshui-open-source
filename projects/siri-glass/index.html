@@ -480,7 +480,7 @@ function pointInsideCapsule(e){
   const t=morphProgress*morphProgress*(3-2*morphProgress);
   const hx=(Math.max(44,Math.min(58,window.innerWidth*.16))*(BW/window.innerWidth))*(1-t)+(BW*P.halfX*P.master)*t;
   const hy=16*(BW/window.innerWidth)*(1-t)+(BW*P.halfY*P.master)*t;
-  const cx=BW*(.5+(P.posX-.5)*t),cy=(BH-42*(BH/window.innerHeight))*(1-t)+(BH*(1-P.posY))*t;
+  const cx=BW*(.5+(P.posX-.5)*t),cy=(42*(BH/window.innerHeight))*(1-t)+(BH*P.posY)*t;
   const dx=Math.abs(px*(BW/r.width)-cx),dy=Math.abs(py*(BH/r.height)-cy),capX=Math.max(0,hx-hy);
   return (dx<=capX&&dy<=hy)||(dx>capX&&(dx-capX)*(dx-capX)+dy*dy<=hy*hy);
 }
