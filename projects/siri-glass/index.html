@@ -27,6 +27,12 @@
   button:hover{background:#f0f0f2}
   button.on{background:#5b9dff;color:#fff;border-color:#5b9dff}
   #bgfile{display:none}
+  #bg-switch{position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:20;
+    border:1px solid rgba(255,255,255,.18);background:rgba(20,23,29,.58);color:rgba(255,255,255,.88);
+    border-radius:999px;padding:10px 14px;font:500 11px/1 -apple-system,BlinkMacSystemFont,sans-serif;
+    letter-spacing:.08em;backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    box-shadow:0 4px 22px rgba(0,0,0,.18);cursor:pointer;touch-action:manipulation}
+  #bg-switch:active{transform:scale(.96);background:rgba(50,55,65,.78)}
   .bglabel{display:inline-block;font:11px/1 inherit;font-weight:600;padding:7px 11px;
     border-radius:7px;border:1px solid #d2d2d7;background:#fff;color:#1d1d1f;cursor:pointer}
   .hint{font-size:10px;color:#86868b;margin-top:6px;line-height:1.5}
@@ -34,6 +40,7 @@
 </head>
 <body>
 <div id="stage"><canvas id="gl"></canvas></div>
+<button id="bg-switch" type="button" aria-label="切换背景">背景 · 1 / 3</button>
 <div id="panel">
   <h2>Liquid Glass</h2>
   <div class="sub">QuartzCore glass_background 重建 · 反汇编算法</div>
@@ -354,27 +361,33 @@ function makeBg(mode){
       shade.addColorStop(0,'rgba(0,0,0,0)');shade.addColorStop(1,'rgba(0,0,0,.20)');
       x.fillStyle=shade;x.fillRect(0,0,BW,BH);
     }
-  } else { // typographic field
+  } else { // editorial multilingual typography
     const dpr=Math.min(window.devicePixelRatio||1,2);
-    x.fillStyle='#101318';x.fillRect(0,0,BW,BH);
-    const size=Math.max(9,Math.round(11*dpr)), line=size*2.15;
-    const words='LIQUID  GLASS  LIGHT  REFRACTION  OPTICS  SURFACE  DEPTH  ';
-    x.font=`500 ${size}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-    x.textBaseline='top';
-    for(let row=0,y=-size;y<BH+line;y+=line,row++){
-      const offset=(row%2)*size*3.2;
-      let xx=-offset, n=0;
-      while(xx<BW+BW*.35){
-        const word=words.slice((n*7+row*3)%words.length)+words;
-        x.fillStyle=(row%5===0)?'rgba(190,205,225,.34)':'rgba(155,171,194,.19)';
-        x.fillText(word,xx,y);
-        xx+=x.measureText(word).width;
-        n++;
-      }
-    }
-    const glow=x.createRadialGradient(BW*.5,BH*.48,0,BW*.5,BH*.48,BH*.72);
-    glow.addColorStop(0,'rgba(105,135,180,.12)');glow.addColorStop(1,'rgba(0,0,0,.28)');
+    x.fillStyle='#111318';x.fillRect(0,0,BW,BH);
+    const items=[
+      {t:'液体の美学',x:.08,y:.19,s:.105,r:-.10,w:700,c:'rgba(239,239,232,.88)'},
+      {t:'LIQUID',x:.56,y:.14,s:.112,r:.055,w:700,c:'rgba(225,231,241,.92)'},
+      {t:'玻璃之间',x:.58,y:.34,s:.060,r:-.075,w:600,c:'rgba(195,207,224,.74)'},
+      {t:'光と影',x:.13,y:.49,s:.082,r:.075,w:600,c:'rgba(228,220,207,.82)'},
+      {t:'REFRACTION',x:.43,y:.57,s:.046,r:-.045,w:600,c:'rgba(177,193,214,.62)'},
+      {t:'透明',x:.69,y:.72,s:.125,r:.09,w:700,c:'rgba(230,232,236,.86)'},
+      {t:'静けさの中に、光がほどける。',x:.08,y:.83,s:.031,r:-.035,w:500,c:'rgba(202,210,221,.72)'},
+      {t:'FORM / LIGHT / DEPTH',x:.16,y:.94,s:.026,r:.025,w:500,c:'rgba(160,176,198,.48)'},
+      {t:'水面',x:.82,y:.48,s:.052,r:-.12,w:600,c:'rgba(209,217,229,.68)'}
+    ];
+    const glow=x.createRadialGradient(BW*.52,BH*.43,0,BW*.52,BH*.43,BH*.8);
+    glow.addColorStop(0,'rgba(85,105,138,.18)');glow.addColorStop(1,'rgba(0,0,0,.20)');
     x.fillStyle=glow;x.fillRect(0,0,BW,BH);
+    x.textBaseline='middle';
+    items.forEach(it=>{
+      x.save();x.translate(BW*it.x,BH*it.y);x.rotate(it.r);
+      const px=Math.max(12,Math.round(Math.min(BW,BH)*it.s));
+      x.font='italic '+it.w+' '+px+'px Georgia, "Noto Serif CJK SC", "Noto Serif JP", "Yu Mincho", serif';
+      x.fillStyle=it.c;x.fillText(it.t,0,0);x.restore();
+    });
+    x.strokeStyle='rgba(210,220,235,.22)';x.lineWidth=Math.max(1,dpr);
+    x.beginPath();x.moveTo(BW*.08,BH*.25);x.lineTo(BW*.34,BH*.25);
+    x.moveTo(BW*.67,BH*.88);x.lineTo(BW*.91,BH*.88);x.stroke();
   }
   return c;
 }
@@ -409,6 +422,13 @@ function coverCrop(img){
 }
 computeSize();
 let backgroundMode=2;
+const bgSwitch=document.getElementById('bg-switch');
+function cycleBackground(){
+  backgroundMode=backgroundMode===2?3:backgroundMode===3?4:2;
+  setBg(makeBg(backgroundMode));
+  bgSwitch.textContent='背景 · '+(backgroundMode===2?'1':backgroundMode===3?'2':'3')+' / 3';
+}
+bgSwitch.addEventListener('click',cycleBackground);
 setBg(makeBg(backgroundMode));
 document.querySelectorAll('.bgmode').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.bgmode').forEach(x=>x.classList.remove('on'));b.classList.add('on');
@@ -518,10 +538,6 @@ cv.addEventListener('pointermove',e=>{
 });
 function finishPointer(e){
   clearHold();
-  if(tapCandidate&&activePointers.size===1&&gesture==='tap'&&!tapCandidate.moved&&!tapCandidate.inside){
-    backgroundMode=backgroundMode===2?3:backgroundMode===3?4:2;
-    setBg(makeBg(backgroundMode));
-  }
   activePointers.delete(e.pointerId);
   if(activePointers.size===0){
     gesture='idle';dragOrigin=null;pinchOrigin=null;tapCandidate=null;cv.style.cursor='grab';requestRender();
