@@ -225,10 +225,13 @@
   /* ───────────────────────── 交互 ───────────────────────── */
 
   islandHit.addEventListener('click', toggle);
-  if (bubbleHit) bubbleHit.addEventListener('click', function () {
+  if (bubbleHit) bubbleHit.addEventListener('click', function (e) {
+    e.preventDefault();
+    e.stopPropagation();
     if (uiState === 'bubble') setState('processing');
   });
   if (assistantBar) assistantBar.addEventListener('click', function (e) {
+    e.stopPropagation();
     if (uiState === 'processing') {
       setState('input');
       if (e.target !== assistantInput) e.preventDefault();
@@ -260,9 +263,11 @@
     islandHit.style.height = (L.islandHalfY * 2 + 12) + 'px';
     islandHit.style.top = (L.islandTop - 6) + 'px';
     if (bubbleHit) {
+      /* 只把胶囊下沿以外的玻璃区域交给气泡点击层，避免与岛屿热区重叠 */
+      const islandBottom = L.islandTop + L.islandHalfY * 2;
       bubbleHit.style.width = (L.bubbleHalfX * 2 + 20) + 'px';
-      bubbleHit.style.height = (L.bubbleHalfY * 2 + 20) + 'px';
-      bubbleHit.style.top = (L.islandTop + L.bubbleHalfY * 0.35) + 'px';
+      bubbleHit.style.height = Math.max(44, L.bubbleBottom - islandBottom + 24) + 'px';
+      bubbleHit.style.top = (islandBottom + 2) + 'px';
     }
     doc.documentElement.style.setProperty('--island-bottom', (L.islandTop + L.islandHalfY * 2) + 'px');
     paintWallpaper();
