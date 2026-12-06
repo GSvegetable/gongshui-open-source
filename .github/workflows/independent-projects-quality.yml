@@ -38,6 +38,10 @@ jobs:
           node --check projects/siri-glass/scripts/glass.js
           node --check projects/siri-glass/scripts/voice.js
           node --check projects/siri-glass/scripts/app.js
+          node --check projects/siri-glass/versions/2.3.0/embed.js
+          node --check projects/siri-glass/versions/2.3.0/scripts/glass.js
+          node --check projects/siri-glass/versions/2.3.0/scripts/voice.js
+          node --check projects/siri-glass/versions/2.3.0/scripts/app.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -53,3 +57,7 @@ jobs:
           test -s projects/siri-glass/scripts/glass.js
           grep -q 'Siri Glass' projects/siri-glass/index.html
           grep -q 'siri-glass' projects/siri-glass/embed.js
+          test -s projects/siri-glass/versions/2.3.0/index.html
+          test -s projects/siri-glass/versions/2.3.0/styles/siri-glass.css
+          test -s projects/siri-glass/versions/2.3.0/scripts/glass.js
+          grep -q 'Optical Study' projects/siri-glass/versions/2.3.0/index.html
