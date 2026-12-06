@@ -434,14 +434,34 @@ bind('EB','edgeBleed',0.01,x=>x.toFixed(2));
 bind('WV','waveAmp',0.01,x=>x.toFixed(2)); bind('WS','waveScale',0.01,x=>x.toFixed(2));
 P.waveAmp = 0; // no Siri Wave in this isolated glass-material preview
 
-// Pointer gestures: one finger/mouse drags in both axes; two fingers pinch-scale.
+// Morph state: 0 = compact Dynamic Island, 1 = expanded liquid-glass object.
+let morphProgress=0, morphFrame=0, morphAnimating=false, holdTimer=null, holdFired=false;
+function animateMorph(target){
+  cancelAnimationFrame(morphFrame);
+  const from=morphProgress, start=performance.now(), duration=760;
+  morphAnimating=true;
+  const tick=now=>{
+    const t=Math.min(1,(now-start)/duration);
+    // Soft, critically-damped-feeling ease with a tiny controlled overshoot.
+    const e=1-Math.pow(1-t,4);
+    morphProgress=from+(target-from)*e;
+    requestRender();
+    if(t<1) morphFrame=requestAnimationFrame(tick);
+    else { morphProgress=target; morphAnimating=false; requestRender(); }
+  };
+  morphFrame=requestAnimationFrame(tick);
+}
+function clearHold(){ if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null;} }
+// Pointer gestures: hold the compact island to expand; hold the glass to return.
 const activePointers=new Map();
 let gesture='idle', dragOrigin=null, pinchOrigin=null, tapCandidate=null;
 function pointInsideCapsule(e){
   const r=cv.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
-  const cx=r.width*P.posX,cy=r.height*(1-P.posY);
-  const hx=r.width*P.halfX*P.master,hy=r.width*P.halfY*P.master;
-  const dx=Math.abs(px-cx),dy=Math.abs(py-cy),capX=Math.max(0,hx-hy);
+  const t=morphProgress*morphProgress*(3-2*morphProgress);
+  const hx=(Math.max(44,Math.min(58,window.innerWidth*.16))*(BW/window.innerWidth))*(1-t)+(BW*P.halfX*P.master)*t;
+  const hy=16*(BW/window.innerWidth)*(1-t)+(BW*P.halfY*P.master)*t;
+  const cx=BW*(.5+(P.posX-.5)*t),cy=(BH-42*(BH/window.innerHeight))*(1-t)+(BH*(1-P.posY))*t;
+  const dx=Math.abs(px*(BW/r.width)-cx),dy=Math.abs(py*(BH/r.height)-cy),capX=Math.max(0,hx-hy);
   return (dx<=capX&&dy<=hy)||(dx>capX&&(dx-capX)*(dx-capX)+dy*dy<=hy*hy);
 }
 function clampPosition(){
@@ -456,17 +476,24 @@ cv.addEventListener('pointerdown',e=>{
   cv.setPointerCapture(e.pointerId);
   if(activePointers.size===1){
     tapCandidate={x:e.clientX,y:e.clientY,inside,moved:false};
+    holdFired=false;
     if(inside){
-      gesture='drag';
+      gesture='press';
+      holdTimer=setTimeout(()=>{
+        holdFired=true;
+        if(!morphAnimating) animateMorph(morphProgress<.5?1:0);
+        gesture='hold';
+      }, morphProgress<.5?430:620);
       dragOrigin={x:e.clientX,y:e.clientY,posX:P.posX,posY:P.posY};
       cv.style.cursor='grabbing';
     }else gesture='tap';
   }else if(activePointers.size===2&&[...activePointers.values()].every(p=>p.inside)){
+    clearHold();
     const pts=[...activePointers.values()];
     gesture='pinch';tapCandidate=null;
     pinchOrigin={distance:Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y),scale:P.master};
   }else{
-    gesture='multi';tapCandidate=null;
+    clearHold();gesture='multi';tapCandidate=null;
   }
   e.preventDefault();
 });
@@ -474,11 +501,11 @@ cv.addEventListener('pointermove',e=>{
   if(!activePointers.has(e.pointerId))return;
   const prev=activePointers.get(e.pointerId);
   activePointers.set(e.pointerId,{...prev,x:e.clientX,y:e.clientY});
-  if(tapCandidate&&Math.hypot(e.clientX-tapCandidate.x,e.clientY-tapCandidate.y)>8)tapCandidate.moved=true;
-  if(gesture==='drag'&&dragOrigin&&activePointers.size===1){
+  const moved=Math.hypot(e.clientX-(tapCandidate?.x??e.clientX),e.clientY-(tapCandidate?.y??e.clientY));
+  if(tapCandidate&&moved>8){tapCandidate.moved=true;clearHold();}
+  if(gesture==='press'&&dragOrigin&&morphProgress>.5&&activePointers.size===1&&moved>8){
     const r=cv.getBoundingClientRect();
     P.posX=dragOrigin.posX+(e.clientX-dragOrigin.x)/Math.max(r.width,1);
-    // Pointer coordinates grow downward, matching the visible screen direction.
     P.posY=dragOrigin.posY+(e.clientY-dragOrigin.y)/Math.max(r.height,1);
     clampPosition();requestRender();e.preventDefault();
   }else if(gesture==='pinch'&&pinchOrigin&&activePointers.size===2){
@@ -489,6 +516,7 @@ cv.addEventListener('pointermove',e=>{
   }
 });
 function finishPointer(e){
+  clearHold();
   if(tapCandidate&&activePointers.size===1&&gesture==='tap'&&!tapCandidate.moved&&!tapCandidate.inside){
     backgroundMode=backgroundMode===2?3:backgroundMode===3?4:2;
     setBg(makeBg(backgroundMode));
@@ -498,7 +526,7 @@ function finishPointer(e){
     gesture='idle';dragOrigin=null;pinchOrigin=null;tapCandidate=null;cv.style.cursor='grab';
   }else if(activePointers.size===1&&gesture==='pinch'){
     const p=[...activePointers.values()][0];
-    gesture=p.inside?'drag':'multi';
+    gesture=p.inside?'press':'multi';
     dragOrigin=p.inside?{x:p.x,y:p.y,posX:P.posX,posY:P.posY}:null;
     pinchOrigin=null;
   }
@@ -523,8 +551,15 @@ function render(){
   if(!fboA){ fboA=makeFBO(BW,BH); fboB=makeFBO(BW,BH);
     fboH=makeFBO(BW>>1,BH>>1); fboQ=makeFBO(BW>>2,BH>>2); fboQ2=makeFBO(BW>>2,BH>>2);
     blurKey=''; }
-  const half=[BW*P.halfX*P.master, BW*P.halfY*P.master], center=[BW*P.posX, BH*(1.0-P.posY)];
-  const corner=BW*P.halfY*P.corner*P.master;
+  // Island-to-glass morph: the compact island and expanded lens share one continuous SDF.
+  const m=morphProgress, ease=m*m*(3-2*m);
+  const fullHalfX=BW*P.halfX*P.master, fullHalfY=BW*P.halfY*P.master;
+  const islandHalfX= Math.max(44, Math.min(58, window.innerWidth*0.16))*(BW/window.innerWidth);
+  const islandHalfY= 16*(BW/window.innerWidth);
+  const half=[islandHalfX+(fullHalfX-islandHalfX)*ease, islandHalfY+(fullHalfY-islandHalfY)*ease];
+  const islandCenterY=42*(BH/window.innerHeight);
+  const center=[BW*(0.5+(P.posX-0.5)*ease), (BH-islandCenterY)+(BH*(1.0-P.posY)-(BH-islandCenterY))*ease];
+  const corner=islandHalfY+(BW*P.halfY*P.corner*P.master-islandHalfY)*ease;
 
   const k = P.blur+'|'+BW+'x'+BH+'|'+bgVer;
   if(k !== blurKey){ blurKey = k;
@@ -568,17 +603,17 @@ function render(){
   gl.uniform2f(uloc(pComp,'uHalf'),half[0],half[1]);
   gl.uniform2f(uloc(pComp,'uCenter'),center[0],center[1]);
   gl.uniform1f(uloc(pComp,'uCorner'),corner);
-  gl.uniform1f(uloc(pComp,'uRefraction'),P.refraction*P.master);
+  gl.uniform1f(uloc(pComp,'uRefraction'),P.refraction*P.master*ease);
   gl.uniform1f(uloc(pComp,'uBand'),P.band*P.master);
   gl.uniform1f(uloc(pComp,'uScale'),P.master);
   gl.uniform1f(uloc(pComp,'uDome'),P.dome);
   gl.uniform1f(uloc(pComp,'uAberration'),P.aberration);
-  gl.uniform1f(uloc(pComp,'uTopDarken'),P.topDarken);
-  gl.uniform1f(uloc(pComp,'uBlack0'),P.black0);
-  gl.uniform1f(uloc(pComp,'uBlack1'),P.black1);
-  gl.uniform1f(uloc(pComp,'uEdgeBleed'),P.edgeBleed);
+  gl.uniform1f(uloc(pComp,'uTopDarken'),1+(P.topDarken-1)*ease);
+  gl.uniform1f(uloc(pComp,'uBlack0'),-2+(P.black0+2)*ease);
+  gl.uniform1f(uloc(pComp,'uBlack1'),-1+(P.black1+1)*ease);
+  gl.uniform1f(uloc(pComp,'uEdgeBleed'),P.edgeBleed*ease);
   gl.uniform1f(uloc(pComp,'iTime'),(performance.now()-waveT0)/1000);
-  gl.uniform1f(uloc(pComp,'uWaveAmp'), waveOn ? P.waveAmp : 0.0);
+  gl.uniform1f(uloc(pComp,'uWaveAmp'), waveOn ? P.waveAmp*ease : 0.0);
   gl.uniform1f(uloc(pComp,'uWaveScale'),P.waveScale);
   gl.uniform1f(uloc(pComp,'uZoom'),P.zoom);
   gl.drawArrays(gl.TRIANGLES,0,3);
