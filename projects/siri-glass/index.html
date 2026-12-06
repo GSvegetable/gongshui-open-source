@@ -212,34 +212,34 @@ void main(){
     vec2 wp = vec2(cw.x/uHalf.x, -cw.y/uHalf.y - uBlack1) / max(uWaveScale, 0.1);
     float waveVis = 1.0 - blackMask*uTopDarken*0.85;
     wglow = waveCol(wp, iTime, 7.0) * vec3(0.80,0.95,1.25);   // 漫射光偏冷（玻璃体透蓝）
-    float below = smoothstep(0.7, -0.5, wp.y);                // 波光向下洒：下方亮于上方
+    float below = (1.0 - smoothstep(-0.5, 0.7, wp.y));                // 波光向下洒：下方亮于上方
     col += (waveCol(wp, iTime, 1.0) + wglow*(0.25 + 0.6*below)) * uWaveAmp * waveVis;
   }
 
   // ── 玻璃厚度内圈暗边（宽度随整体 scale）──
-  float innerEdge = smoothstep(0.,-18.*uScale,sd);
+  float innerEdge = (1.0 - smoothstep(-18.*uScale, 0.0, sd));
   col *= mix(0.70,1.,innerEdge);
 
   // ── 赤道亮线 ──
   float mid=(uBlack0+uBlack1)*0.5;
-  float eqLine = smoothstep(uBlack0,mid,ny)*smoothstep(uBlack1,mid,ny);
+  float eqLine = smoothstep(uBlack0,mid,ny)*(1.0 - smoothstep(mid, uBlack1, ny));
   float horiz = 1.0 - abs(c.x)/uHalf.x*0.3;
   col += vec3(0.95,0.97,1.0)*eqLine*horiz*uEdgeBleed;
 
   // ── 底部边缘反光弧 ──
-  float bottomRim = smoothstep(-14.*uScale,-2.*uScale,sd) * smoothstep(0.0,-0.6,-ny);
+  float bottomRim = smoothstep(-14.*uScale,-2.*uScale,sd) * (1.0 - smoothstep(-0.6, 0.0, -ny));
   col += vec3(0.85,0.88,0.95) * bottomRim * uEdgeBleed * 0.5;
 
   // ── 波光打在玻璃壳上：赤道亮线和底部反光弧吸收波的颜色 ──
   col += wglow * uWaveAmp * (eqLine*horiz + bottomRim) * 0.9;
 
   // ── 玻璃壳细高光：贴边一圈细线，底部更亮，吃波的颜色（苹果的轮廓感）──
-  float shell = smoothstep(3.0*uScale, 0.0, abs(sd + 2.5*uScale));
-  float shellLit = 0.30 + 0.70*smoothstep(0.3, -0.9, ny);
+  float shell = (1.0 - smoothstep(0.0, 3.0*uScale, abs(sd + 2.5*uScale)));
+  float shellLit = 0.30 + 0.70*(1.0 - smoothstep(-0.9, 0.3, ny));
   col += (vec3(0.10,0.11,0.13) + wglow*uWaveAmp*1.2) * shell * shellLit;
 
   // ── 边缘抗锯齿 ──
-  float aa = smoothstep(1.5, -1.5, sd);
+  float aa = (1.0 - smoothstep(-1.5, 1.5, sd));
   col = mix(texture2D(iBg, uvf).rgb, col, aa);
 
   gl_FragColor = vec4(col, 1.);
