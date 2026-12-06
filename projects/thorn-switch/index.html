@@ -73,7 +73,9 @@ rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
 /* ---------- 球 ---------- */
 const ballRoot=new THREE.Group(),ballSpin=new THREE.Group();
 ballRoot.add(ballSpin);scene.add(ballRoot);
-/* 不再使用实心球核：球体轮廓完全由荆棘藤与花朵构成 */
+const coreMat=new THREE.MeshPhysicalMaterial({roughness:.3,metalness:.05,clearcoat:.7,clearcoatRoughness:.25});
+const core=new THREE.Mesh(new THREE.SphereGeometry(RC,64,48),coreMat);
+core.castShadow=true;core.receiveShadow=true;ballSpin.add(core);
 
 const R=rng(11);
 const ZAX=new Vector3(0,0,1),YAX=new Vector3(0,1,0);
@@ -187,7 +189,7 @@ for(let i=0;i<NR;i++){
   const mesh=new THREE.Mesh(geo,petalMat);mesh.castShadow=true;mesh.frustumCulled=false;g.add(mesh);
   rose.petals.push({mesh,geo,L:Li,rose,a:k/Ly.n*TAU+Li*.55+R()*.5,ph:R()*TAU,
    Wd:Ly.Wd*size*(.9+R()*.2),Ln:Ly.Ln*size*(.9+R()*.2),cup:.7+R()*.5,curl:.3+R()*.6,tauJ:(R()-.5)*.18,
-   fall:[.08+R()*.55,.2+R()*.6,.5+R()*.7,9][Li],gone:false,g:1});
+   g:1});
  }});
  roses.push(rose);
 }
@@ -229,7 +231,7 @@ function colors(){
  if(bg!==lastBg){document.body.style.background=bg;lastBg=bg}
  setc(plateMat,mix(mix(hex('#e9e0d4'),hex('#c9c3bb'),d),mix(hex('#eba3b2'),hex('#8f8a85'),d),ease(t)));
  setc(rimMat,mix(hex('#efe6da'),hex('#b9b4ac'),d));
- 
+ setc(coreMat,mix(hex('#f6e4e2'),hex('#8d8782'),d));
  setc(vineMat,ramp(C_VINE,d));
  setc(thornMat,ramp(C_THORN,d));
 }
