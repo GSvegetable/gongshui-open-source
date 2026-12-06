@@ -1,7 +1,7 @@
 # Repository guide
 
 > Repository: `GSvegetable/gongshui-open-source`  
-> Updated: 2026-12-05
+> Updated: 2026-12-07
 
 ## Scope and ownership
 
@@ -17,7 +17,7 @@ This repository is the source of truth for the independently developed works dis
 | 6 | Liquid Mercury Toggle | `projects/liquid-toggle/` | `/liquid-toggle/` | 1.0.0 |
 | 7 | Chrome Cube | `projects/chrome-cube/` | `/chrome-cube/` | V4 (V3 archive) |
 | 8 | Marimba | `projects/marimba/` | `/marimba/` | Original interactive version |
-| 9 | Siri Glass | `projects/siri-glass/` | `/siri-glass/` | 2.1.0 |
+| 9 | Siri Glass | `projects/siri-glass/` | `/siri-glass/` (params: `/siri-glass/versions/params/`) | 2.3.0 |
 
 The 3_sy Dual-Rail Card Space is also published from `projects/3-sy/`; its unique editable source remains [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy). It is shown as a special spanning artwork card on the website rather than a normal searchable/detail catalog entry.
 
@@ -61,7 +61,7 @@ The root workflow `.github/workflows/deploy-project-sites.yml` assembles the pub
 - the extracted projects → `/contributors-globe/`, `/bookmark-hall/`, `/navigation-interaction/`, and `/liquid-toggle/`;
 - `projects/3-sy/dist/` → `/3-sy/`;
 - `projects/marimba/` → `/marimba/`;
-- `projects/siri-glass/` → `/siri-glass/`.
+- `projects/siri-glass/` → `/siri-glass/` (the whole directory, so the parameter edition is published at `/siri-glass/versions/params/`).
 
 Do not point website iframes at `/projects/...`; that prefix is source-only and is not part of the deployed URL.
 

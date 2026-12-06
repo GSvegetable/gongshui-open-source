@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Siri Glass 参数版 — 同一套渲染器，拖动滑块现场调液态玻璃的材质。">
+<title>Siri Glass · 参数版</title>
+<link rel="stylesheet" href="../../styles/siri-glass.css">
+<link rel="stylesheet" href="styles/params.css">
+</head>
+<body data-state="closed">
+
+<canvas id="bg" aria-hidden="true"></canvas>
+<canvas id="glass" aria-hidden="true"></canvas>
+
+<button id="island-hit" type="button" aria-label="展开 Siri 气泡"></button>
+
+<p id="hint">轻点灵动岛</p>
+
+<aside id="params-panel" class="params-panel" aria-label="液态玻璃材质参数">
+  <header class="params-head">
+    <span class="params-title">材质参数</span>
+    <div class="params-actions">
+      <button type="button" data-params-action="reset">重置</button>
+      <button type="button" data-params-action="copy">复制参数</button>
+      <button type="button" data-params-action="toggle" aria-expanded="true" aria-controls="params-body">收起</button>
+    </div>
+  </header>
+  <div class="params-body" id="params-body"></div>
+  <footer class="params-foot"><span id="params-status">拖动滑块即可实时改变材质</span></footer>
+</aside>
+
+<script src="../../scripts/glass.js"></script>
+<script src="../../scripts/voice.js"></script>
+<script src="../../scripts/app.js"></script>
+<script src="scripts/panel.js"></script>
+</body>
+</html>

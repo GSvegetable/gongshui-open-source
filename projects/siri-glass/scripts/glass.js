@@ -41,6 +41,15 @@ uniform int   uSpecN;
 uniform float uGate;    // 展开度：波纹只在气泡打开时出现
 uniform float uCurve;   // 黑顶下边界的下凹量
 uniform float uIntro;    // 波纹入场进度 0..1
+uniform float uLensing;   // 折射强度倍率：材质化过程靠调制弯曲，而不是淡入淡出
+uniform float uExposure;  // 通透 ↔ 着色（iOS 27 的官方滑块）
+uniform vec4  uTouch;     // 触点：x, y, 半径, 强度（从内部点亮）
+uniform float uLight;     // 主光方位角：高光沿轮廓游走
+uniform float uSquircle;  // 超椭圆指数
+uniform float uWaveThick; // 波纹粗细倍率
+uniform float uWaveAmp;   // 波纹幅度倍率
+uniform float uShadow;    // 阴影强度
+uniform float uDim;       // HIG：清透材质压在很亮的背景上时加一层压暗
 
 const float PI = 3.14159265359;
 
@@ -53,7 +62,8 @@ float sdPill(vec2 p, vec2 b, float r){
 /* 连续曲率的超椭圆（squircle），n=2.4 逼近 iOS 的圆角 */
 float sdSquircle(vec2 p, vec2 b){
   vec2 n = abs(p / max(b, vec2(0.001)));
-  float f = pow(pow(n.x, 2.4) + pow(n.y, 2.4), 1.0 / 2.4) - 1.0;
+  float e = max(uSquircle, 1.2);
+  float f = pow(pow(n.x, e) + pow(n.y, e), 1.0 / e) - 1.0;
   return f * min(b.x, b.y);
 }
 
@@ -101,30 +111,18 @@ vec3 envColor(vec3 d){
   return c;
 }
 
-/* 体积感纺锤波纹
- * · 包络 pow(sin(nx*PI), 2.6) 让两端收尖
- * · 四层谐波各有振幅 / 粗细 / 相位权重
- * · 芯部 w = (thick/(dist+0.32*thick))^1.5 —— 平台芯 + 洛伦兹柔晕
- * · 多层在中央交汇、密度过阈值时烧出白核
+/* 体积感纺锤波纹（经典 Siri 波形的透镜结构）
+ * · 包络 pow(sin(nx*PI), 3.4) 让两端收尖
+ * · 上下两条镜像曲线之间填一段白色透镜，两端自然合拢成尖角
+ * · 彩边只挂在透镜的两条边上：上缘 绿→蓝，下缘 红→品红（横向走光谱）
+ * · 四层只贡献亮度与粗细的错峰入场，波形共用一条
  */
 vec3 siriSpindle(vec2 wp, float t, float intro, float gate){
   const float SPINDLE_W = 2.30;
   const float PIN_TAPER = 3.4;
-  const float LINE_THICK = 0.082;
-  const float Y_SCALE = 0.135;
+  const float Y_SCALE = 0.185;
   const float X_SCALE = 1.60;
-  const float GLOW_FALLOFF = 1.35;
   const float EDGE_FADE = 0.22;
-
-  vec3 cols[4];
-  cols[0] = vec3(0.98, 0.12, 0.12);
-  cols[1] = vec3(0.00, 1.00, 0.53);
-  cols[2] = vec3(0.00, 0.18, 1.00);
-  cols[3] = vec3(1.00, 0.58, 0.05);
-
-  float ampW[4];   ampW[0] = 1.30; ampW[1] = 0.70; ampW[2] = 1.22; ampW[3] = 0.72;
-  float thW[4];    thW[0]  = 1.35; thW[1]  = 0.72; thW[2]  = 1.30; thW[3]  = 0.75;
-  float phW[4];    phW[0]  = 0.00; phW[1]  = 0.38; phW[2]  = 0.75; phW[3]  = 1.15;
 
   float nx = wp.x / SPINDLE_W + 0.5;
   if(nx <= 0.0 || nx >= 1.0) return vec3(0.0);
@@ -132,37 +130,48 @@ vec3 siriSpindle(vec2 wp, float t, float intro, float gate){
   float env = pow(max(sin(nx * PI), 0.0), PIN_TAPER);
   float fade = smoothstep(0.0, EDGE_FADE, nx) * smoothstep(1.0, 1.0 - EDGE_FADE, nx);
 
-  vec3 col = vec3(0.0);
-  float density = 0.0;
-  float hits = 0.0;
-
+  /* 逐层错峰入场 */
+  float level = 0.0;
+  float thick = 0.0;
   for(int i = 0; i < 4; i++){
     float fi = float(i);
-    /* 逐层错峰入场 */
     float prog = clamp((intro - fi * 0.14) / 0.58, 0.0, 1.0);
     prog = prog * prog * (3.0 - 2.0 * prog);
-    if(prog <= 0.001) continue;
-
-    float harmonic = 1.0 + 0.12 * sin(t * 1.5 + fi * 1.3);
-    float amp = ampW[i] * harmonic * Y_SCALE * env;
-    float ph = -4.1 * phW[i] * prog;
-    float waveY = sin(wp.x * X_SCALE + t + ph) * amp;
-
-    float dist = abs(wp.y - waveY);
-    float thick = LINE_THICK * env * thW[i];
-    float w = pow(clamp(thick / (dist + thick * 0.32), 0.0, 1.0), GLOW_FALLOFF);
-
-    col += w * cols[i] * fade * prog;
-    density += w * fade * prog;
-    hits += smoothstep(thick * 2.2, 0.0, dist) * prog;
+    level += prog;
+    thick = max(thick, 0.062 * env * (1.0 - 0.05 * fi) * uWaveThick);
   }
+  if(level <= 0.001) return vec3(0.0);
 
-  /* 中央密度过阈值 → 白核 */
-  if(density > 4.6 && hits >= 2.3){
-    float f = smoothstep(4.6, 8.2, density);
-    col = mix(col, vec3(1.0) * 2.2, f * 0.85);
-  }
-  return col * gate;
+  float grow = clamp(level / 4.0, 0.0, 1.0);
+  float harmonic = 1.0 + 0.12 * sin(t * 1.5);
+  float amp = Y_SCALE * env * uWaveAmp * harmonic * (0.45 + 0.55 * grow);
+  float s = sin(wp.x * X_SCALE + t);
+  float halfSpan = amp * (0.42 + 0.58 * abs(s));
+  /* 整条波纹略微右倾，和真机上的倾角一致 */
+  float centerY = -0.075 * (nx - 0.5) * 2.0;
+  /* 注意：wp.y 向下增长，upY 才是屏幕上的上缘 */
+  float upY = centerY - halfSpan;
+  float dnY = centerY + halfSpan;
+
+  /* 白色透镜：上下两条曲线之间 */
+  float lensSoft = 0.032 * env * uWaveThick + 0.004;
+  float lens = 1.0 - smoothstep(halfSpan - lensSoft, halfSpan + lensSoft, abs(wp.y - centerY));
+
+  /* 上下彩边：细线，正好压在透镜的两条边界上 */
+  float edgeThick = 0.028 * env * uWaveThick;
+  float du = abs(wp.y - upY);
+  float dd = abs(wp.y - dnY);
+  float upperW = pow(clamp(edgeThick / (du + edgeThick * 0.30), 0.0, 1.0), 1.35);
+  float lowerW = pow(clamp(edgeThick / (dd + edgeThick * 0.30), 0.0, 1.0), 1.35);
+
+  float sweep = smoothstep(0.12, 0.88, nx);
+  vec3 upC = mix(vec3(0.18, 0.92, 0.45), vec3(0.20, 0.45, 1.00), sweep);
+  vec3 dnC = mix(vec3(1.00, 0.16, 0.26), vec3(0.78, 0.22, 1.00), sweep);
+
+  vec3 col = vec3(1.00, 0.985, 0.97) * lens * 1.20 * fade;
+  col += upC * upperW * 0.85 * fade;
+  col += dnC * lowerW * 0.85 * fade;
+  return col * gate * (0.30 + 0.70 * grow);
 }
 
 void main(){
@@ -201,7 +210,7 @@ void main(){
       float t = float(i) / float(uSpecN - 1);
       float ior = uIor + uDisp * (t - 0.5);
       vec3 R = refract(I, N, 1.0 / ior);
-      float dist = (hC * uThickness + 10.0) / max(-R.z, 1e-3);
+      float dist = (hC * uThickness + 10.0) * uLensing / max(-R.z, 1e-3);
       vec2 sp = c + R.xy * dist;
       if(i == (uSpecN / 2)) midOff = R.xy * dist;
       vec2 g = vec2(sp.x + uOrigin.x, uOrigin.y + sp.y);
@@ -211,24 +220,37 @@ void main(){
       bandSum += band;
     }
     vec3 trans = acc / max(bandSum, vec3(0.02));
+    /* HIG Materials：clear 材质叠在很亮的背景上时，建议压暗 35% 才读得出边缘 */
+    trans *= (1.0 - clamp(uDim, 0.0, 0.8));
 
     /* 菲涅尔 + 环境反射 */
     float cosT = clamp(dot(N, vec3(0.0, 0.0, 1.0)), 0.0, 1.0);
     float F = 0.04 + 0.96 * pow(1.0 - cosT, 5.0);
     vec3 env = envColor(reflect(I, N));
     vec3 glass = mix(trans, env, clamp(F * 0.75, 0.0, 0.42));
+    /* iOS 27 的官方滑块：从极致通透到完全着色 */
+    glass = mix(glass * 0.88 + vec3(0.030, 0.034, 0.046), glass, clamp(uExposure, 0.0, 1.0));
 
-    vec3 L = normalize(vec3(-0.42, -0.66, 0.62));
+    /* 主光在环境中移动，光沿着材质轮廓跑一圈 */
+    vec3 L = normalize(vec3(sin(uLight) * 0.62, -0.60, cos(uLight) * 0.62));
     vec3 H = normalize(L + vec3(0.0, 0.0, 1.0));
     glass += vec3(1.0, 0.99, 0.96) * pow(max(dot(N, H), 0.0), 46.0) * 0.40;
+
+    /* 触摸反馈：光从指尖处向内部蔓延 */
+    if(uTouch.w > 0.001){
+      float td = length(c - uTouch.xy);
+      float g = exp(-pow(td / max(uTouch.z, 1.0), 2.0)) * uTouch.w;
+      glass += vec3(0.52, 0.70, 1.0) * g * 0.42;
+    }
 
     /* 黑顶投在玻璃上的软阴影 */
     float under = smoothstep(0.0, uSoft * 3.2, c.y - uSplitY);
     glass *= mix(0.46, 1.0, under);
 
-    /* 边缘：内侧细亮线，底缘更亮 */
-    float rim = exp(-abs(d) / 1.7);
-    float innerLine = exp(-abs(d + 3.0) / 1.6);
+    /* 边缘：内侧细亮线，底缘更亮；尺寸越大散射越柔，亮线随之变宽 */
+    float rimW = clamp(1.5 + uBezel * 0.0022, 1.5, 2.4);
+    float rim = exp(-abs(d) / rimW);
+    float innerLine = exp(-abs(d + 3.0) / (rimW * 0.92));
     float ny = (c.y - uBubble.y) / max(uBubble.w, 1.0);
     float bottom = smoothstep(-0.5, 0.95, ny);
     glass += rim * (vec3(0.72, 0.76, 0.86) * 0.10 + vec3(1.0, 0.98, 0.94) * bottom * 0.34);
@@ -245,7 +267,7 @@ void main(){
     /* 黑顶：气泡上半部分保持纯黑，下边界是一条微微下凹的软曲线 */
     float nx = (c.x - uBubble.x) / max(uBubble.z, 1.0);
     float curve = -uCurve * (1.0 - nx * nx);
-    float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
+    float black = 1.0 - smoothstep(-uSoft * 1.05, uSoft * 1.7, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
     col += wave * (1.0 - black * 0.86) * uGate * 0.62;
 
@@ -254,10 +276,10 @@ void main(){
 
   /* 阴影单独以 alpha 叠在壁纸上 */
   if(sh > 0.001){
-    if(outCol.a < 0.001) outCol = vec4(0.0, 0.0, 0.0, sh * 0.30);
+    if(outCol.a < 0.001) outCol = vec4(0.0, 0.0, 0.0, sh * 0.30 * uShadow);
     else{
-      outCol.rgb *= mix(1.0, 0.62, sh * 0.55);
-      outCol.a = clamp(outCol.a + sh * 0.30, 0.0, 1.0);
+      outCol.rgb *= mix(1.0, 0.62, sh * 0.55 * uShadow);
+      outCol.a = clamp(outCol.a + sh * 0.30 * uShadow, 0.0, 1.0);
     }
   }
 
@@ -420,6 +442,15 @@ void main(){
     gl.uniform4f(u('uPill'), s.pill[0], s.pill[1], s.pill[2], s.pill[3]);
     gl.uniform4f(u('uSq'), s.sq[0], s.sq[1], s.sq[2], s.sq[3]);
     gl.uniform1f(u('uProg'), s.prog);
+    gl.uniform1f(u('uLensing'), s.lensing);
+    gl.uniform1f(u('uExposure'), s.exposure);
+    gl.uniform4f(u('uTouch'), s.touch[0], s.touch[1], s.touch[2], s.touch[3]);
+    gl.uniform1f(u('uLight'), s.light);
+    gl.uniform1f(u('uSquircle'), s.squircle);
+    gl.uniform1f(u('uWaveThick'), s.waveThick);
+    gl.uniform1f(u('uWaveAmp'), s.waveAmp);
+    gl.uniform1f(u('uShadow'), s.shadow);
+    gl.uniform1f(u('uDim'), s.dim);
 
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);

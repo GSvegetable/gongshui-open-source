@@ -8,8 +8,9 @@ Third-party source and attribution
    https://github.com/neeldedkawala/ios-siri-animation
    MIT
    本项目的波纹做法主要参考自这里：包络 pow(sin(nx·π), pinTaper) 让两端收尖、
-   四层谐波各自的振幅/粗细/相位权重、逐层错峰入场、芯部用 (thick/(dist+0.32·thick))^k
-   的洛伦兹剖面，以及多层交汇时按累积密度烧出白核。
+   四层各自错峰入场、芯部用 (thick/(dist+0.32·thick))^k 的洛伦兹剖面。
+   2.3 起把波纹改成「上下镜像曲线之间填一段白色透镜、彩边压在两条边界上」的结构，
+   颜色排布按真机截图重新标定，这部分为自写。
    形状部分参考其「胶囊 ⇄ 超椭圆」的距离场插值思路与 n=2.4 的连续曲率取值。
    本项目的 GLSL 为独立编写，参数按真机截图重新标定。
 
@@ -51,7 +52,15 @@ Third-party source and attribution
    Functions*, Journal of Computer Graphics Techniques 2(2), 2013.
    色散加权使用该文公开的高斯近似（multi-lobe fit），公式为公开发表。
 
-9. 历史版本
+10. Apple 官方口径
+    WWDC25 Session 219（Liquid Glass）与 HIG · Materials。本项目按其中的公开描述实现材质行为：
+    「不是淡入淡出，而是逐渐调制光线弯曲与 lensing」「尺寸变大时阴影更深、折射更明显、
+    散射更柔」「高光沿轮廓游走」「触摸时从内部点亮并蔓延」；以及 clear 材质叠在很亮背景上时
+    建议加 35% 不透明压暗层。折射率取冕牌玻璃 n_d = 1.5168（实现取 1.52）。
+    以上均为公开的行为描述与物理常数，本项目未使用任何 Apple 素材、专有代码或未公开的
+    Siri 气泡视觉参数。
+
+11. 历史版本
    1.x 的渲染核心基于 aaaa-zhen/glsl-playground 的 liquid-glass.html（MIT © aaaa-zhen）。
    2.0 已整体重写，不再包含该文件的代码；此处保留来源记录以说明项目沿革。
 
