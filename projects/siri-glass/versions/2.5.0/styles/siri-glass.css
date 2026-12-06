@@ -1,0 +1,34 @@
+/* Siri Glass 2.5.0 · state UI layered over the existing glass renderer */
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#dcdce0;font:13px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC",system-ui,sans-serif;-webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button,input{font:inherit;border:0;background:none;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+#glass{position:fixed;z-index:2;pointer-events:none}
+#island-hit{position:absolute;left:50%;transform:translateX(-50%);border-radius:999px;background:transparent;z-index:4}
+#island-hit:focus-visible,#bubble-hit:focus-visible{outline:2px solid rgba(90,120,220,.55);outline-offset:6px}
+#bubble-hit{position:absolute;left:50%;transform:translateX(-50%);z-index:3;background:transparent;border-radius:42%;display:none}
+body[data-state="bubble"] #bubble-hit{display:block}
+#hint{position:fixed;left:50%;top:calc(var(--island-bottom,54px) + 12px);transform:translateX(-50%);z-index:3;font-size:12px;letter-spacing:.08em;color:rgba(30,32,38,.42);pointer-events:none;transition:opacity .45s ease;white-space:nowrap}
+#hint.is-hidden{opacity:0}
+#hint.is-error{color:#b3261e;max-width:80vw;white-space:pre-wrap;text-align:center}
+#assistant-bar{position:fixed;z-index:6;left:50%;top:12px;transform:translateX(-50%) scale(.88);width:0;height:42px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:999px;background:#050506;color:#fff;opacity:0;pointer-events:none;box-shadow:0 7px 24px rgba(0,0,0,.24);transition:width .48s cubic-bezier(.2,.85,.25,1.18),height .42s cubic-bezier(.2,.85,.25,1.18),opacity .2s ease,transform .48s cubic-bezier(.2,.85,.25,1.18)}
+body[data-state="processing"] #assistant-bar,body[data-state="input"] #assistant-bar{width:min(286px,calc(100vw - 44px));opacity:1;pointer-events:auto;transform:translateX(-50%) scale(1)}
+body[data-state="input"] #assistant-bar{height:48px}
+#loading-dots{display:flex;align-items:center;justify-content:center;gap:5px;opacity:0;transition:opacity .18s ease}
+#loading-dots i{width:4px;height:4px;border-radius:50%;background:rgba(255,255,255,.92);animation:dotPulse 1.05s ease-in-out infinite}
+#loading-dots i:nth-child(2){animation-delay:.14s}
+#loading-dots i:nth-child(3){animation-delay:.28s}
+#loading-dots i:nth-child(4){animation-delay:.42s}
+#loading-dots i:nth-child(5){animation-delay:.56s}
+#loading-dots i:nth-child(6){animation-delay:.70s}
+body[data-state="processing"] #loading-dots{opacity:1}
+@keyframes dotPulse{0%,65%,100%{opacity:.32;transform:scale(.72)}32%{opacity:1;transform:scale(1.18)}}
+#input-content{position:absolute;inset:0;display:flex;align-items:center;gap:12px;padding:0 16px;opacity:0;filter:blur(9px);transition:opacity .55s ease-out,filter .55s ease-out}
+body[data-state="input"] #input-content{opacity:1;filter:blur(0)}
+#assistant-input{flex:1;min-width:0;height:100%;outline:none;color:#fff;font:400 17px/1 -apple-system,BlinkMacSystemFont,"SF Pro Text",sans-serif;letter-spacing:.1px;caret-color:#fff;background:transparent;cursor:text}
+#assistant-input::placeholder{color:rgba(235,235,245,.48)}
+.search-mark,.mic-mark{width:17px;height:17px;flex:none;fill:none;stroke:rgba(255,255,255,.78);stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
+#transcript{position:fixed;z-index:5;left:50%;top:calc(var(--island-bottom,54px) + 17px);transform:translateX(-50%);max-width:min(78vw,420px);padding:7px 12px;border-radius:14px;color:rgba(255,255,255,.92);font-size:14px;line-height:1.45;text-align:center;text-shadow:0 1px 8px rgba(0,0,0,.35);opacity:0;filter:blur(5px);pointer-events:none;transition:opacity .25s ease,filter .3s ease}
+#transcript.is-visible{opacity:1;filter:blur(0)}
+body[data-state="processing"] #transcript,body[data-state="input"] #transcript{opacity:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
