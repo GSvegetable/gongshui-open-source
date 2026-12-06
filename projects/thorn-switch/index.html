@@ -184,12 +184,45 @@ function fillPetal(p,d){
  }
  p.geo.attributes.position.needsUpdate=true;p.geo.attributes.color.needsUpdate=true;p.geo.computeVertexNormals();
 }
+const leafMat=new THREE.MeshStandardMaterial({color:0x315d32,roughness:.86,metalness:0,side:THREE.DoubleSide});
+const stemMat=new THREE.MeshStandardMaterial({color:0x52663a,roughness:.92});
+function makeLeaf(len,wid,phase){
+ const rows=13,cols=7,pos=[],idx=[];
+ for(let j=0;j<rows;j++){
+  const v=j/(rows-1),w=Math.pow(Math.sin(Math.PI*v),.82)*wid;
+  for(let i=0;i<cols;i++){
+   const u=i/(cols-1)*2-1;
+   pos.push(u*w, v*len, Math.sin(v*Math.PI)*.55*(1-Math.abs(u)) + Math.sin(v*9+phase)*.08*Math.abs(u));
+  }
+ }
+ for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
+  const a=j*cols+i;idx.push(a,a+cols,a+1,a+1,a+cols,a+cols+1);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setIndex(idx);geo.computeVertexNormals();
+ const leaf=new THREE.Mesh(geo,leafMat);leaf.castShadow=true;return leaf;
+}
+const stemGeo=new THREE.CylinderGeometry(.42,.68,1,7,1);
+const calyxGeo=new THREE.ConeGeometry(.72,.9,5);
 const NR=64,roses=[];
 for(let i=0;i<NR;i++){
  const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.25;
  const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
  const size=3.1+R()*3.0;
  const g=new THREE.Group();
+ const stem=new THREE.Mesh(stemGeo,stemMat);
+ stem.scale.y=size*1.05;stem.rotation.x=Math.PI/2;stem.position.z=-size*.55;stem.castShadow=true;g.add(stem);
+ for(let leafNo=0;leafNo<2+(R()>.65?1:0);leafNo++){
+  const leaf=makeLeaf(size*(.62+R()*.28),size*(.19+R()*.1),R()*TAU);
+  const side=leafNo%2?1:-1;
+  leaf.position.set(side*size*(.12+R()*.12),-size*(.18+R()*.28),-size*(.35+R()*.16));
+  leaf.rotation.z=side*(.55+R()*.8);leaf.rotation.x=side*(.25+R()*.35);g.add(leaf);
+ }
+ for(let sepal=0;sepal<5;sepal++){
+  const c=new THREE.Mesh(calyxGeo,leafMat);
+  const a=sepal/5*TAU;c.position.set(Math.cos(a)*size*.28,Math.sin(a)*size*.28,-size*.04);
+  c.scale.set(.7,size*.24,.7);c.rotation.z=a;c.rotation.x=Math.PI*.62;g.add(c);
+ }
  const depth=RC*(.16+.76*Math.cbrt((i+.5)/NR));
  g.position.copy(dir).multiplyScalar(depth);ballSpin.add(g);
  const qBase=new Quaternion().setFromUnitVectors(ZAX,dir).multiply(new Quaternion().setFromAxisAngle(ZAX,R()*TAU));
