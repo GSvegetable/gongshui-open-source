@@ -495,6 +495,7 @@ cv.addEventListener('pointerdown',e=>{
   }else{
     clearHold();gesture='multi';tapCandidate=null;
   }
+  requestRender(); // immediate tactile compression on pointer-down
   e.preventDefault();
 });
 cv.addEventListener('pointermove',e=>{
@@ -523,7 +524,7 @@ function finishPointer(e){
   }
   activePointers.delete(e.pointerId);
   if(activePointers.size===0){
-    gesture='idle';dragOrigin=null;pinchOrigin=null;tapCandidate=null;cv.style.cursor='grab';
+    gesture='idle';dragOrigin=null;pinchOrigin=null;tapCandidate=null;cv.style.cursor='grab';requestRender();
   }else if(activePointers.size===1&&gesture==='pinch'){
     const p=[...activePointers.values()][0];
     gesture=p.inside?'press':'multi';
@@ -554,8 +555,10 @@ function render(){
   // Island-to-glass morph: the compact island and expanded lens share one continuous SDF.
   const m=morphProgress, ease=m*m*(3-2*m);
   const fullHalfX=BW*P.halfX*P.master, fullHalfY=BW*P.halfY*P.master;
-  const islandHalfX= Math.max(44, Math.min(58, window.innerWidth*0.16))*(BW/window.innerWidth);
-  const islandHalfY= 16*(BW/window.innerWidth);
+  const isPressed=gesture==='press'&&!holdFired&&m<.5;
+  const pressX=isPressed?1.035:1, pressY=isPressed?.92:1;
+  const islandHalfX= Math.max(44, Math.min(58, window.innerWidth*0.16))*(BW/window.innerWidth)*pressX;
+  const islandHalfY= 16*(BW/window.innerWidth)*pressY;
   const half=[islandHalfX+(fullHalfX-islandHalfX)*ease, islandHalfY+(fullHalfY-islandHalfY)*ease];
   const islandCenterY=42*(BH/window.innerHeight);
   const center=[BW*(0.5+(P.posX-0.5)*ease), (BH-islandCenterY)+(BH*(1.0-P.posY)-(BH-islandCenterY))*ease];
