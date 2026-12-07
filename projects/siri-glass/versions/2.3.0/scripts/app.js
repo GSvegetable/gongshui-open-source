@@ -195,7 +195,9 @@
       renderer.render({
         time: (now / 1000) * (processing ? 1.45 : 1),
         activity: processing ? 1 : 0,
-        mode: processing ? 1 : 0,
+        waveAmp: processing ? 1.9 : 0,
+        waveScale: 0.85,
+        zoom: 1.0,
         bubble: [cx, cy, curHalfX * dpr, curHalfY * dpr],
         pill: [cx, pillCy * dpr, L.islandHalfX * dpr, L.islandHalfY * dpr],
         sq: [cx, sqCy * dpr, L.bubbleHalfX * dpr, L.bubbleHalfY * dpr],
