@@ -25,7 +25,7 @@
   upperHit.setAttribute('aria-label', '收起 Siri 气泡');
   lowerHit.setAttribute('aria-label', '进入 Siri 处理状态');
   [upperHit, lowerHit].forEach(function (el) {
-    el.style.cssText = 'position:fixed;display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;z-index:4;pointer-events:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;';
+    el.style.cssText = 'position:fixed;display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;z-index:2147483647;pointer-events:none;touch-action:none;appearance:none;-webkit-appearance:none;cursor:pointer;-webkit-tap-highlight-color:transparent;';
     doc.body.appendChild(el);
   });
   function updateBubbleHitAreas(left, top, width, splitY, bottom) {
@@ -39,17 +39,26 @@
     const enabled = open && morph.value > 0.94;
     upperHit.style.pointerEvents = lowerHit.style.pointerEvents = enabled ? 'auto' : 'none';
   }
-  upperHit.addEventListener('click', function (e) {
+  function collapseFromHit(e) {
+    e.preventDefault();
     e.stopPropagation();
     if (open) toggle();
-  });
-  lowerHit.addEventListener('click', function (e) {
+  }
+  function enterProcessingFromHit(e) {
+    e.preventDefault();
     e.stopPropagation();
     if (!open) return;
     if (voice.micState !== 'on') voice.startSim();
     processing = true;
     doc.body.dataset.state = 'processing';
-  });
+    lowerHit.setAttribute('aria-pressed', 'true');
+  }
+  // Pointer Events fire at contact time on touchscreens; click is retained only
+  // for keyboard activation (detail === 0) to avoid a double state transition.
+  upperHit.addEventListener('pointerdown', collapseFromHit, { passive: false });
+  lowerHit.addEventListener('pointerdown', enterProcessingFromHit, { passive: false });
+  upperHit.addEventListener('click', function (e) { if (e.detail === 0) collapseFromHit(e); });
+  lowerHit.addEventListener('click', function (e) { if (e.detail === 0) enterProcessingFromHit(e); });
 
   let renderer = null;
   let rendererError = '';
@@ -90,9 +99,10 @@
 
   /* ───────────────────────── 形变 ───────────────────────── */
 
-  const morph = { value: 0, vel: 0, target: 0 };
-  let open = false;
-  let processing = false;
+  const forceProcessingPreview = new URLSearchParams(window.location.search).get('state') === 'processing';
+  const morph = { value: 0, vel: 0, target: forceProcessingPreview ? 1 : 0 };
+  let open = forceProcessingPreview;
+  let processing = forceProcessingPreview;
   let intro = 0;
 
   function toggle() {
@@ -237,6 +247,11 @@
   window.addEventListener('orientationchange', onResize);
 
   onResize();
+  if (forceProcessingPreview) {
+    doc.body.dataset.state = 'processing';
+    if (hint) hint.classList.add('is-hidden');
+    voice.startSim();
+  }
   if (rendererError && hint) {
     hint.textContent = rendererError;
     hint.classList.add('is-error');
