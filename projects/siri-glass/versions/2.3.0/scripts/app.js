@@ -59,10 +59,12 @@
 
   const morph = { value: 0, vel: 0, target: 0 };
   let open = false;
+  let processing = false;
   let intro = 0;
 
   function toggle() {
     open = !open;
+    processing = false;
     morph.target = open ? 1 : 0;
     doc.body.dataset.state = open ? 'open' : 'closed';
     if (open && voice.micState !== 'on' && voice.available()) voice.enableMic();
@@ -102,7 +104,7 @@
     perf.prev = now;
     if (quality.avg > 26 && quality.level > 0 && now - quality.since > 1500) {
       quality.level--; quality.since = now;
-      quality.spec = QUALITY[quality.level].spec; dpr = QUALITY[quality.level].dpr;
+      quality.spec = QUALITY[quality.level].spec; dpr = QUALITY[quality.level].dpr; paintWallpaper();
     } else if (quality.avg < 13 && quality.level < 2 && now - quality.since > 2500) {
       quality.level++; quality.since = now;
       quality.spec = QUALITY[quality.level].spec; dpr = QUALITY[quality.level].dpr;
@@ -140,7 +142,8 @@
       intro = Math.max(0, Math.min(1, intro));
 
       renderer.render({
-        time: now / 1000,
+        time: (now / 1000) * (processing ? 1.18 : 1),
+        activity: processing ? 1 : 0,
         bubble: [cx, cy, curHalfX * dpr, curHalfY * dpr],
         pill: [cx, pillCy * dpr, L.islandHalfX * dpr, L.islandHalfY * dpr],
         sq: [cx, sqCy * dpr, L.bubbleHalfX * dpr, L.bubbleHalfY * dpr],
@@ -194,6 +197,7 @@
 
     // 透明区进入持续处理态：不改变形变目标、不重置 intro 或波纹时钟。
     if (voice.micState !== 'on') voice.startSim();
+    processing = true;
     doc.body.dataset.state = 'processing';
     e.preventDefault();
   });
@@ -214,7 +218,6 @@
   window.addEventListener('resize', onResize);
   window.addEventListener('orientationchange', onResize);
 
-  paintWallpaper();
   onResize();
   if (rendererError && hint) {
     hint.textContent = rendererError;
