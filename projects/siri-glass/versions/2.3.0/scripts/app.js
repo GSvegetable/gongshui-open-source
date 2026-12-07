@@ -189,7 +189,7 @@
       );
 
       renderer.render({
-        time: (now / 1000) * (processing ? 1.18 : 1),
+        time: (now / 1000) * (processing ? 1.45 : 1),
         activity: processing ? 1 : 0,
         bubble: [cx, cy, curHalfX * dpr, curHalfY * dpr],
         pill: [cx, pillCy * dpr, L.islandHalfX * dpr, L.islandHalfY * dpr],
