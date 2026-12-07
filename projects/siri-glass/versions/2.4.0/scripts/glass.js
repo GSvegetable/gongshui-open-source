@@ -52,7 +52,9 @@ uniform vec2  uOrigin;
 uniform vec2  uPage;
 uniform float uTime;
 uniform float uActivity;
-uniform float uMode;       // 0 = Siri Wave，1 = Fluid Dots
+uniform float uWaveAmp;
+uniform float uWaveScale;
+uniform float uZoom;
 uniform sampler2D uBg;
 
 uniform vec4  uBubble;   // cx, cy, halfX, halfY（画布局部，y 向下）
@@ -127,200 +129,36 @@ vec3 envColor(vec3 d){
   return c;
 }
 
-/* siri-wave.html · siriWaveCore：光谱声波 */
-vec3 siriWaveCore(vec2 p, float t, float aspect){
-  const float AMPLITUDE = 0.32;
-  const float FREQ = 1.1;
-  const float ABER_FREQ = 1.0;
-  const float SPEED = 2.4;
-  const float WAVE_SCALE = 0.6;
-  const float ABERRATION = 2.6;
-  const float THICKNESS = 3.0;
-  const float INTENSITY = 2.0;
-  const float FALLOFF = 1.7;
-  const float EDGE_MASK = 0.4;
-  const float BAND_FILL = 30000.0;
-  const float BAND_THICK = 0.08;
-  const float SOFTNESS = 2.5;
-  const float LOW_AMP = 6.0;
-  const float LOW_INT = 1.5;
-  const float MID_ABER = 0.8;
-  const float MID_ABAMP = 0.05;
-  const float HIGH_ABER = 0.5;
-  const float HIGH_ABAMP = 0.06;
-
-  float yScreen = p.y;
-  p.x *= aspect;
-  p /= max(WAVE_SCALE, 0.1);
-  float low = clamp(0.45 + 0.45*sin(t*0.8)*sin(t*0.37+1.0), 0.0, 1.0);
-  float mid = clamp(0.40 + 0.40*sin(t*1.7+2.0)*sin(t*0.53), 0.0, 1.0);
-  float high = clamp(0.30 + 0.30*sin(t*2.9+4.0)*sin(t*0.71+2.0), 0.0, 1.0);
-  float drift = mod(t, 20.0*PI) * SPEED;
-  float xN = p.x / max(aspect, 1.0);
-  float env = cos(PI*0.5 * min(abs(0.9*xN), 1.0));
-  env *= env;
-  float A1 = AMPLITUDE + 0.01*low*LOW_AMP;
-  float A2 = A1 + mid*MID_ABAMP + high*HIGH_ABAMP;
-  float AB = ABERRATION + mid*MID_ABER + high*HIGH_ABER;
-  float th = 0.01*THICKNESS;
-  float inten = 0.01*(INTENSITY + low*LOW_INT);
-  float soft = 0.01*max(0.0, SOFTNESS + mid*0.4);
-  float yMain = A1 * env * sin(p.x*FREQ + drift);
-  float bandFillTh = max(BAND_THICK, 1e-4);
-  float bandAmt = 1e-4 * BAND_FILL * inten;
-  vec3 num = vec3(0.0), den = vec3(0.0);
-  for(int s=0;s<4;s++){
-    float x = float(s);
-    vec3 hue = clamp(vec3(abs(x-3.0)-1.0,2.0-abs(x-2.0),2.0-abs(x-4.0)),0.0,1.0);
-    den += hue;
-    float ab = mix(-AB,AB,x/3.0);
-    float yL = A2 * env * sin(p.x*ABER_FREQ + drift + ab);
-    float d = abs(p.y-yL);
-    float line = inten / (sqrt(d*d+soft*soft)+th);
-    float lo=min(yMain,yL), hi=max(yMain,yL);
-    float dBand=max(0.0,max(p.y-hi,lo-p.y));
-    float band=bandAmt/(dBand+bandFillTh);
-    num += hue * (line+band);
-  }
-  vec3 col=num/max(den,vec3(0.001));
+vec3 spectral4(int s){ float x=float(s);
+  return clamp(vec3(abs(x-3.0)-1.0, 2.0-abs(x-2.0), 2.0-abs(x-4.0)), 0.0, 1.0); }
+vec3 waveCol(vec2 p, float t, float spread){
+  float low =clamp(0.45+0.45*sin(t*0.8)*sin(t*0.37+1.0),0.0,1.0);
+  float mid =clamp(0.40+0.40*sin(t*1.7+2.0)*sin(t*0.53),0.0,1.0);
+  float high=clamp(0.30+0.30*sin(t*2.9+4.0)*sin(t*0.71+2.0),0.0,1.0);
+  float drift=mod(t,20.0*PI)*2.4;
+  float env=cos(PI*0.5*min(abs(0.9*p.x),1.0)); env*=env;
+  float A1=0.30+0.01*low*6.0;
+  float A2=A1+mid*0.05+high*0.06;
+  float AB=2.6+mid*0.8+high*0.5;
+  float th=0.03*spread, inten=0.01*(2.0+low*1.5), soft=0.01*max(0.0,2.5+mid*0.4)*spread;
+  float yMain=A1*env*sin(p.x*1.1+drift);
+  float bandAmt=1e-4*26000.0*inten;
+  vec3 num=vec3(0.0),den=vec3(0.0);
+  for(int s=0;s<4;s++){ vec3 hue=spectral4(s); den+=hue;
+    float ab=mix(-AB,AB,float(s)/3.0);
+    float yL=A2*env*sin(p.x+drift+ab);
+    float d=abs(p.y-yL);
+    float line=inten/(sqrt(d*d+soft*soft)+th);
+    float lo=min(yMain,yL),hi=max(yMain,yL);
+    float dB=max(0.0,max(p.y-hi,lo-p.y));
+    float band=bandAmt/(dB+0.08);
+    num+=hue*(line+band); }
+  vec3 col=num/den;
   float dM=abs(p.y-yMain);
-  col += 0.5*inten/(sqrt(dM*dM+soft*soft)+th);
+  col+=0.5*inten/(sqrt(dM*dM+soft*soft)+th);
   col=pow(max(col,0.0),vec3(1.5));
-  float emT=clamp((abs(yScreen)-1.0)/(-max(EDGE_MASK,1e-4)),0.0,1.0);
-  float em=emT*emT*(3.0-2.0*emT);
-  float gauss=exp(-pow(xN*FALLOFF,2.0));
-  col *= em*gauss;
-  return col;
+  return col*exp(-pow(p.x*1.2,2.0));
 }
-
-/* siri-wave.html · siriFluidDotsCore：metaball + smooth-min 流体圆点 */
-const float SIRI_TAU = 6.28318530718;
-const int SIRI_DOT_COUNT = 6;
-float siriHash11(float n){return fract(sin(n*127.1+311.7)*43758.5453);}
-float siriSettleWL(float tau,float w,float l){
-  if(tau<=0.0)return 0.0;
-  return 1.0-exp(-l*tau)*cos(w*tau);
-}
-float siriSettle(float tau){return siriSettleWL(tau,4.6,3.2);}
-float siriSettleCrit(float tau,float l){
-  if(tau<=0.0)return 0.0;
-  return 1.0-exp(-l*tau)*(1.0+l*tau);
-}
-float siriSmin(float a,float b,float k){
-  float h=max(k-abs(a-b),0.0)/k;
-  return min(a,b)-h*h*k*0.25;
-}
-vec3 siriHue2rgb(float h){
-  h=fract(h);
-  return vec3(clamp(abs(h*6.0-3.0)-1.0,0.0,1.0),
-              clamp(2.0-abs(h*6.0-2.0),0.0,1.0),
-              clamp(2.0-abs(h*6.0-4.0),0.0,1.0));
-}
-float siriDotR(float fi,float seed,float t){
-  return 0.036+0.010*sin(t*1.3+seed*SIRI_TAU)+0.005*sin(t*2.4+fi*1.3);
-}
-float siriDotSD(vec2 p,vec2 pos,float r,float t,float fi,float shapeDamp){
-  vec2 d=p-pos;
-  float sq=0.075*(0.5+0.5*sin(t*0.9+fi*2.0))*shapeDamp;
-  float ca=cos(t*0.35+fi),sa=sin(t*0.35+fi);
-  d=mat2(ca,-sa,sa,ca)*d;
-  d*=vec2(1.0+sq,1.0-sq);
-  return length(d)-r;
-}
-vec3 siriFluidDotsScene(vec2 p,float t){
-  const float SMOOTH_K=0.08;
-  const float INTENSITY=0.0025;
-  const float FALLOFF_P=1.35;
-  const float FADE_START=0.02;
-  const float FADE_END=0.56;
-  const vec3 SPECTRAL=vec3(0.0,0.5,1.0)*0.005;
-  const float HUE_SPEED=0.06;
-  const float COLOR_K=0.5;
-  const float SAT=0.01;
-  const float HUE_SPAN=0.667;
-  const float MERGE_PERIOD=6.0;
-  const float STAGGER=0.33;
-  const float RECOIL=0.035;
-  const float PIERCE=0.12;
-  const float REC_LAG=0.11;
-  const float HOLD=0.0;
-  const float GATHER_PERIOD=12.0;
-  const float GATHER_START=9.2;
-  const float GATHER_HOLD=0.8;
-  const float GATHER_R=0.008;
-  const float GATHER_DIM=0.85;
-  const float GATHER_IN=1.8;
-  const float GATHER_IN_L=7.5;
-  const float BURST_W=6.5;
-  const float BURST_L=4.0;
-  const float CHARGE_T=0.30;
-  const float CHARGE_SHRK=0.18;
-  const float CHARGE_GLOW=0.35;
-  const float FLASH_GAIN=1.2;
-  const float FLASH_DECAY=7.0;
-
-  float k=floor(t/MERGE_PERIOD);
-  float u=fract(t/MERGE_PERIOD);
-  float te=u*MERGE_PERIOD;
-  float tg=mod(t,GATHER_PERIOD);
-  float g=siriSettleCrit((tg-GATHER_START)*GATHER_IN,GATHER_IN_L)
-        -siriSettleWL(tg-GATHER_START-GATHER_HOLD,BURST_W,BURST_L);
-  float gC=clamp(g,0.0,1.0);
-  float tb=tg-(GATHER_START+GATHER_HOLD);
-  float charge=smoothstep(-CHARGE_T,0.0,min(tb,0.0))*gC;
-  float flash=tb>0.0?exp(-tb*FLASH_DECAY):0.0;
-  float gBright=mix(1.0,GATHER_DIM,gC)*(1.0+CHARGE_GLOW*charge+FLASH_GAIN*flash);
-  vec3 total3=vec3(1e5);
-  vec3 cAcc=vec3(0.0);
-  float wAcc=1e-6;
-  for(int i=0;i<SIRI_DOT_COUNT;i++){
-    float fi=float(i);
-    float seed=siriHash11(fi);
-    float ang=fi/float(SIRI_DOT_COUNT)*SIRI_TAU+t*0.35;
-    vec2 dir=vec2(cos(ang),sin(ang));
-    float R=0.17+0.010*sin(t)+0.007*sin(t*1.3+seed*SIRI_TAU);
-    float pairId=mod(fi,3.0);
-    float moverLow=mod(k+pairId,2.0);
-    float isMover=(fi<2.5)?step(moverLow,0.5):step(0.5,moverLow);
-    float goStart=pairId*STAGGER;
-    float retStart=3.0*STAGGER+HOLD+pairId*STAGGER;
-    float m=(siriSettle(te-goStart)-siriSettle(te-retStart))*isMover;
-    float rec=(siriSettle(te-goStart-REC_LAG)-siriSettle(te-retStart-REC_LAG))*(1.0-isMover);
-    float rSelf=siriDotR(fi,seed,t);
-    rSelf=mix(rSelf,0.036,gC);
-    rSelf*=1.0-CHARGE_SHRK*charge;
-    float fj=mod(fi+3.0,6.0);
-    float rPart=siriDotR(fj,siriHash11(fj),t);
-    float deep=-(R+RECOIL)-PIERCE*rPart;
-    float radial=mix(R,deep,m)+RECOIL*rec;
-    radial=mix(radial,GATHER_R,g);
-    vec2 pos=radial*dir;
-    float sdR=siriDotSD(p-SPECTRAL.r*dir,pos,rSelf,t,fi,1.0-gC);
-    float sdG=siriDotSD(p-SPECTRAL.g*dir,pos,rSelf,t,fi,1.0-gC);
-    float sdB=siriDotSD(p-SPECTRAL.b*dir,pos,rSelf,t,fi,1.0-gC);
-    total3=vec3(siriSmin(total3.r,sdR,SMOOTH_K),
-                siriSmin(total3.g,sdG,SMOOTH_K),
-                siriSmin(total3.b,sdB,SMOOTH_K));
-    float hue=fract(fi/float(SIRI_DOT_COUNT)+t*HUE_SPEED)*HUE_SPAN;
-    vec3 dotCol=mix(vec3(1.0),siriHue2rgb(hue),SAT);
-    float w=exp(-sdG*COLOR_K);
-    cAcc+=w*dotCol;
-    wAcc+=w;
-  }
-  vec3 sd3=max(total3,vec3(0.0))+1e-4;
-  vec3 core3=clamp(INTENSITY/pow(sd3,vec3(FALLOFF_P)),0.0,1.0);
-  vec3 edge3=1.0-smoothstep(vec3(FADE_START),vec3(FADE_END),sd3);
-  vec3 bright=core3*edge3*gBright;
-  return bright*(cAcc/wAcc);
-}
-vec3 siriFluidDotsCore(vec2 p,float t){
-  p/=1.0+0.03*sin(t);
-  vec3 col=siriFluidDotsScene(p,t);
-  col*=1.0+0.05*sin(t+1.0);
-  col=pow(col,vec3(1.0/1.2));
-  return min(col,vec3(1.0));
-}
-
 
 void main(){
   vec2 c = vec2(gl_FragCoord.x, iRes.y - gl_FragCoord.y);
@@ -385,27 +223,29 @@ void main(){
     glass += rim * (vec3(0.72, 0.76, 0.86) * ${F(T.rimBase)} + vec3(1.0, 0.98, 0.94) * bottom * ${F(T.rimBottom)});
     glass += innerLine * vec3(0.90, 0.92, 0.98) * (${F(T.innerBase)} + ${F(T.innerBottom)} * bottom);
 
-    /* 直接使用 glsl-playground 的两套 GLSL：Wave / Fluid Dots */
+    /* glsl-playground/liquid-glass.html · Siri Wave */
     vec3 wave = vec3(0.0);
-    if(uIntro > 0.001){
-      vec2 wp = (c + midOff - uBubble.xy) / uBubble.z;
-      wp.y -= 0.30;
-      float aspect = uBubble.z / max(uBubble.w, 1.0);
-      vec3 spectralWave = siriWaveCore(wp, uTime, aspect);
-      vec3 fluidDots = siriFluidDotsCore(wp * aspect, uTime);
-      wave = mix(spectralWave, fluidDots, step(0.5, uMode));
-      wave *= smoothstep(0.0, 0.35, uIntro) * mix(0.82, 1.18, clamp(uVoice, 0.0, 1.0));
+    vec3 wglow = vec3(0.0);
+    if(uWaveAmp > 0.001){
+      vec2 cw = (c - uBubble.xy + vec2(midOff.x, -midOff.y) * 0.5) / max(uZoom, 0.1);
+      float black1 = -(uSplitY - uBubble.y) / max(uBubble.w, 1.0);
+      vec2 wp = vec2(cw.x / max(uBubble.z, 1.0), -cw.y / max(uBubble.w, 1.0) - black1) / max(uWaveScale, 0.1);
+      float waveVis = 1.0 - black * 0.85;
+      wglow = waveCol(wp, uTime, 7.0) * vec3(0.80, 0.95, 1.25);
+      float below = smoothstep(0.7, -0.5, wp.y);
+      wave = (waveCol(wp, uTime, 1.0) + wglow * (0.25 + 0.6 * below)) * uWaveAmp * waveVis;
     }
 
     float nx = (c.x - uBubble.x) / max(uBubble.z, 1.0);
     float curve = -uCurve * (1.0 - nx * nx);
     float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
-    col += wave * (1.0 - black) * uGate * ${F(T.waveGain)} * mix(1.0, 1.75, uActivity);
+    col += wave * (1.0 - black * 0.15);
 
     /* 2.4.0：黑顶边缘的冷色细光，偏左上，随形变进度淡入（胶囊态不出现） */
     float upW = clamp(0.55 - ny * 0.6 - nx * 0.15, 0.0, 1.0);
     col += (rim * 0.8 + innerLine * 0.35) * vec3(0.78, 0.84, 1.0) * upW * ${F(T.rimTop)} * black * uProg;
+    col += wglow * uWaveAmp * (rim * 0.22 + innerLine * 0.35);
 
     outCol = vec4(col, mask);
   }
@@ -558,7 +398,9 @@ void main(){
     gl.uniform2f(u('uPage'), this.pageW, this.pageH);
     gl.uniform1f(u('uTime'), s.time);
     gl.uniform1f(u('uActivity'), s.activity || 0);
-    gl.uniform1f(u('uMode'), s.mode || 0);
+    gl.uniform1f(u('uWaveAmp'), s.waveAmp || 0);
+    gl.uniform1f(u('uWaveScale'), s.waveScale || 0.85);
+    gl.uniform1f(u('uZoom'), s.zoom || 1.0);
     gl.uniform1i(u('uBg'), 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
