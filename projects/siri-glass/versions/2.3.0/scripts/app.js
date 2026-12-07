@@ -64,13 +64,17 @@
   // Capture at document level as a touch fallback. This runs before any
   // underlying canvas/button can consume the pointer, using the same live
   // bubble bounds that drive the visible shader split.
-  doc.addEventListener('pointerdown', function (e) {
+  function handleBubbleContact(e) {
     if (!open || morph.value <= 0.94 || !hitBounds) return;
-    const x = e.clientX, y = e.clientY;
+    const point = e.touches && e.touches.length ? e.touches[0] : e;
+    const x = point.clientX, y = point.clientY;
     if (x < hitBounds.left || x > hitBounds.right || y < hitBounds.top || y > hitBounds.bottom) return;
     if (y >= hitBounds.splitY) enterProcessingFromHit(e);
     else collapseFromHit(e);
-  }, true);
+  }
+  doc.addEventListener('pointerdown', handleBubbleContact, true);
+  // Legacy touch fallback for embedded mobile browsers without Pointer Events.
+  doc.addEventListener('touchstart', handleBubbleContact, { capture: true, passive: false });
 
   let renderer = null;
   let rendererError = '';
