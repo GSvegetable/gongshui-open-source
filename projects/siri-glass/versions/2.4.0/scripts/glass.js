@@ -54,6 +54,7 @@ uniform vec2  iRes;
 uniform vec2  uOrigin;
 uniform vec2  uPage;
 uniform float uTime;
+uniform float uActivity;
 uniform sampler2D uBg;
 
 uniform vec4  uBubble;   // cx, cy, halfX, halfY（画布局部，y 向下）
@@ -259,7 +260,7 @@ void main(){
     float curve = -uCurve * (1.0 - nx * nx);
     float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
-    col += wave * (1.0 - black * 0.86) * uGate * ${F(T.waveGain)};
+    col += wave * (1.0 - black * 0.86) * uGate * ${F(T.waveGain)} * mix(1.0, 1.28, uActivity);
 
     /* 2.4.0：黑顶边缘的冷色细光，偏左上，随形变进度淡入（胶囊态不出现） */
     float upW = clamp(0.55 - ny * 0.6 - nx * 0.15, 0.0, 1.0);
@@ -382,10 +383,13 @@ void main(){
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    this.canvas.style.width = cssW + 'px';
-    this.canvas.style.height = cssH + 'px';
-    this.canvas.style.left = cssLeft + 'px';
-    this.canvas.style.top = cssTop + 'px';
+    const style = this.canvas.style;
+    const width = cssW + 'px', height = cssH + 'px';
+    const left = cssLeft + 'px', top = cssTop + 'px';
+    if (style.width !== width) style.width = width;
+    if (style.height !== height) style.height = height;
+    if (style.left !== left) style.left = left;
+    if (style.top !== top) style.top = top;
     this.originX = cssLeft * dpr;
     this.originY = cssTop * dpr;
   };
@@ -412,6 +416,7 @@ void main(){
     gl.uniform2f(u('uOrigin'), this.originX, this.originY);
     gl.uniform2f(u('uPage'), this.pageW, this.pageH);
     gl.uniform1f(u('uTime'), s.time);
+    gl.uniform1f(u('uActivity'), s.activity || 0);
     gl.uniform1i(u('uBg'), 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
