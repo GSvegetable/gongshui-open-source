@@ -18,78 +18,41 @@
   const islandHit = $('#island-hit');
   const hint = $('#hint');
 
-  // 明确的上下半区触控层：不再依赖 document 坐标猜测点击位置。
-  const upperHit = doc.createElement('button');
-  const lowerHit = doc.createElement('button');
-  const processingFx = doc.createElement('div');
-  processingFx.setAttribute('aria-hidden', 'true');
-  processingFx.innerHTML = '<i class="sg-wave sg-wave-a"></i><i class="sg-wave sg-wave-b"></i><i class="sg-wave sg-wave-c"></i><i class="sg-core"></i><span class="sg-eq"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>';
-  processingFx.style.cssText = 'position:fixed;z-index:3;pointer-events:none;overflow:hidden;border-radius:0 0 28px 28px;opacity:0;transition:opacity .22s ease;mix-blend-mode:screen;';
-  const processingStyle = doc.createElement('style');
-  processingStyle.textContent = '@keyframes sgWave{0%{transform:translate(-50%,-50%) scale(.3);opacity:.9}100%{transform:translate(-50%,-50%) scale(3.4);opacity:0}}@keyframes sgCore{0%,100%{transform:translate(-50%,-50%) scale(.75);opacity:.65}50%{transform:translate(-50%,-50%) scale(1.3);opacity:1}}@keyframes sgEq{from{height:4px}to{height:23px}}#sg-processing-fx .sg-wave{position:absolute;left:50%;top:52%;width:58px;height:28px;border:1.5px solid rgba(255,255,255,.95);border-radius:50%;animation:sgWave 2.2s ease-out infinite;box-shadow:0 0 12px rgba(124,198,255,.45)}#sg-processing-fx .sg-wave-b{animation-delay:.73s;border-color:rgba(133,242,225,.95)}#sg-processing-fx .sg-wave-c{animation-delay:1.46s;border-color:rgba(191,163,255,.95)}#sg-processing-fx .sg-core{position:absolute;left:50%;top:52%;width:30px;height:18px;border-radius:50%;background:radial-gradient(ellipse,white,rgba(129,194,255,.8) 42%,transparent 75%);filter:blur(2px);animation:sgCore 1.5s ease-in-out infinite}#sg-processing-fx .sg-eq{position:absolute;left:50%;bottom:14px;display:flex;align-items:center;gap:4px;transform:translateX(-50%);height:24px}#sg-processing-fx .sg-eq i{width:3px;height:7px;border-radius:4px;background:rgba(255,255,255,.96);box-shadow:0 0 8px rgba(132,195,255,.95);animation:sgEq .7s ease-in-out infinite alternate}#sg-processing-fx .sg-eq i:nth-child(2n){animation-delay:-.3s}#sg-processing-fx .sg-eq i:nth-child(3n){animation-delay:-.5s}';
-  processingStyle.id = 'sg-processing-style';
-  doc.head.appendChild(processingStyle);
-  processingFx.id = 'sg-processing-fx';
-  doc.body.appendChild(processingFx);
-  upperHit.type = lowerHit.type = 'button';
-  upperHit.setAttribute('aria-label', '收起 Siri 气泡');
-  lowerHit.setAttribute('aria-label', '进入 Siri 处理状态');
-  [upperHit, lowerHit].forEach(function (el) {
-    el.style.cssText = 'position:fixed;display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;z-index:2147483647;pointer-events:none;touch-action:none;appearance:none;-webkit-appearance:none;cursor:pointer;-webkit-tap-highlight-color:transparent;';
-    doc.body.appendChild(el);
-  });
+  // 只记录当前 WebGL 气泡的几何边界；状态视觉完全由 fragment shader 绘制。
   let hitBounds = null;
   function updateBubbleHitAreas(left, top, width, splitY, bottom) {
-    const mid = Math.max(top + 1, Math.min(bottom - 1, splitY));
-    hitBounds = { left: left, right: left + width, top: top, splitY: mid, bottom: bottom };
-    processingFx.style.left = left + 'px';
-    processingFx.style.top = mid + 'px';
-    processingFx.style.width = width + 'px';
-    processingFx.style.height = Math.max(1, bottom - mid) + 'px';
-    processingFx.style.opacity = processing ? '1' : '0';
-    upperHit.style.left = lowerHit.style.left = left + 'px';
-    upperHit.style.width = lowerHit.style.width = width + 'px';
-    upperHit.style.top = top + 'px';
-    upperHit.style.height = (mid - top) + 'px';
-    lowerHit.style.top = mid + 'px';
-    lowerHit.style.height = Math.max(1, bottom - mid) + 'px';
-    const enabled = open && morph.value > 0.94;
-    upperHit.style.pointerEvents = lowerHit.style.pointerEvents = enabled ? 'auto' : 'none';
+    hitBounds = {
+      left: left,
+      right: left + width,
+      top: top,
+      splitY: Math.max(top + 1, Math.min(bottom - 1, splitY)),
+      bottom: bottom
+    };
   }
-  function collapseFromHit(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (open) toggle();
-  }
-  function enterProcessingFromHit(e) {
-    e.preventDefault();
-    e.stopPropagation();
-    if (!open) return;
-    if (voice.micState !== 'on') voice.startSim();
-    processing = true;
-    doc.body.dataset.state = 'processing';
-    lowerHit.setAttribute('aria-pressed', 'true');
-  }
-  // Pointer Events fire at contact time on touchscreens; click is retained only
-  // for keyboard activation (detail === 0) to avoid a double state transition.
-  upperHit.addEventListener('pointerdown', collapseFromHit, { passive: false });
-  lowerHit.addEventListener('pointerdown', enterProcessingFromHit, { passive: false });
-  upperHit.addEventListener('click', function (e) { if (e.detail === 0) collapseFromHit(e); });
-  lowerHit.addEventListener('click', function (e) { if (e.detail === 0) enterProcessingFromHit(e); });
-  // Capture at document level as a touch fallback. This runs before any
-  // underlying canvas/button can consume the pointer, using the same live
-  // bubble bounds that drive the visible shader split.
   function handleBubbleContact(e) {
     if (!open || morph.value <= 0.94 || !hitBounds) return;
-    const point = e.touches && e.touches.length ? e.touches[0] : e;
+    const point = e.changedTouches && e.changedTouches.length ? e.changedTouches[0]
+      : (e.touches && e.touches.length ? e.touches[0] : e);
     const x = point.clientX, y = point.clientY;
     if (x < hitBounds.left || x > hitBounds.right || y < hitBounds.top || y > hitBounds.bottom) return;
-    if (y >= hitBounds.splitY) enterProcessingFromHit(e);
-    else collapseFromHit(e);
+    if (e.cancelable) e.preventDefault();
+    e.stopPropagation();
+    if (y >= hitBounds.splitY) {
+      if (!processing) {
+        processing = true;
+        doc.body.dataset.state = 'processing';
+        if (voice.micState !== 'on') voice.startSim();
+      }
+    } else if (open) {
+      toggle();
+    }
   }
-  doc.addEventListener('pointerdown', handleBubbleContact, true);
-  // Legacy touch fallback for embedded mobile browsers without Pointer Events.
-  doc.addEventListener('touchstart', handleBubbleContact, { capture: true, passive: false });
+  // Android / modern browsers use Pointer Events; only older browsers need touchstart.
+  if (window.PointerEvent) {
+    doc.addEventListener('pointerdown', handleBubbleContact, { capture: true, passive: false });
+  } else {
+    doc.addEventListener('touchstart', handleBubbleContact, { capture: true, passive: false });
+  }
 
   let renderer = null;
   let rendererError = '';
@@ -233,6 +196,7 @@
       renderer.render({
         time: (now / 1000) * (processing ? 1.45 : 1),
         activity: processing ? 1 : 0,
+        mode: processing ? 1 : 0,
         bubble: [cx, cy, curHalfX * dpr, curHalfY * dpr],
         pill: [cx, pillCy * dpr, L.islandHalfX * dpr, L.islandHalfY * dpr],
         sq: [cx, sqCy * dpr, L.bubbleHalfX * dpr, L.bubbleHalfY * dpr],
