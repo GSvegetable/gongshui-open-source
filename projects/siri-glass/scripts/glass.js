@@ -23,6 +23,7 @@ uniform vec2  iRes;      // 画布尺寸（设备像素）
 uniform vec2  uOrigin;   // 画布在页面中的原点（设备像素，y 向下）
 uniform vec2  uPage;     // 页面尺寸（设备像素）
 uniform float uTime;
+uniform float uActivity;
 uniform sampler2D uBg;   // 壁纸贴图
 
 uniform vec4  uBubble;   // cx, cy, halfX, halfY（画布局部，y 向下）
@@ -247,7 +248,7 @@ void main(){
     float curve = -uCurve * (1.0 - nx * nx);
     float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
-    col += wave * (1.0 - black * 0.86) * uGate * 0.62;
+    col += wave * (1.0 - black * 0.86) * uGate * 0.62 * mix(1.0, 1.28, uActivity);
 
     outCol = vec4(col, mask);
   }
@@ -370,10 +371,13 @@ void main(){
       this.canvas.width = w;
       this.canvas.height = h;
     }
-    this.canvas.style.width = cssW + 'px';
-    this.canvas.style.height = cssH + 'px';
-    this.canvas.style.left = cssLeft + 'px';
-    this.canvas.style.top = cssTop + 'px';
+    const style = this.canvas.style;
+    const width = cssW + 'px', height = cssH + 'px';
+    const left = cssLeft + 'px', top = cssTop + 'px';
+    if (style.width !== width) style.width = width;
+    if (style.height !== height) style.height = height;
+    if (style.left !== left) style.left = left;
+    if (style.top !== top) style.top = top;
     this.originX = cssLeft * dpr;
     this.originY = cssTop * dpr;
   };
@@ -400,6 +404,7 @@ void main(){
     gl.uniform2f(u('uOrigin'), this.originX, this.originY);
     gl.uniform2f(u('uPage'), this.pageW, this.pageH);
     gl.uniform1f(u('uTime'), s.time);
+    gl.uniform1f(u('uActivity'), s.activity || 0);
     gl.uniform1i(u('uBg'), 0);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, this.tex);
