@@ -204,6 +204,7 @@
     // 透明玻璃区是保持 Siri 气泡运行的区域，不应触发收起或重启动画。
     // 无麦克风时确保模拟音量驱动仍处于运行状态。
     if (voice.micState !== 'on') voice.startSim();
+    doc.body.dataset.state = 'processing';
     e.preventDefault();
   });
   doc.addEventListener('keydown', function (e) {
