@@ -107,7 +107,7 @@
       quality.spec = QUALITY[quality.level].spec; dpr = QUALITY[quality.level].dpr; paintWallpaper();
     } else if (quality.avg < 13 && quality.level < 2 && now - quality.since > 2500) {
       quality.level++; quality.since = now;
-      quality.spec = QUALITY[quality.level].spec; dpr = QUALITY[quality.level].dpr;
+      quality.spec = QUALITY[quality.level].spec; dpr = QUALITY[quality.level].dpr; paintWallpaper();
     }
 
     /* 二阶弹簧 */
