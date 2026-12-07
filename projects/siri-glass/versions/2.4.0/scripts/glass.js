@@ -230,22 +230,21 @@ void main(){
       vec2 cw = (c - uBubble.xy + vec2(midOff.x, -midOff.y) * 0.5) / max(uZoom, 0.1);
       float black1 = -(uSplitY - uBubble.y) / max(uBubble.w, 1.0);
       vec2 wp = vec2(cw.x / max(uBubble.z, 1.0), -cw.y / max(uBubble.w, 1.0) - black1) / max(uWaveScale, 0.1);
-      float waveVis = 1.0 - black * 0.85;
       wglow = waveCol(wp, uTime, 7.0) * vec3(0.80, 0.95, 1.25);
       float below = smoothstep(0.7, -0.5, wp.y);
-      wave = (waveCol(wp, uTime, 1.0) + wglow * (0.25 + 0.6 * below)) * uWaveAmp * waveVis;
+      wave = (waveCol(wp, uTime, 1.0) + wglow * (0.25 + 0.6 * below)) * uWaveAmp;
     }
 
     float nx = (c.x - uBubble.x) / max(uBubble.z, 1.0);
     float curve = -uCurve * (1.0 - nx * nx);
     float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
-    col += wave * (1.0 - black * 0.15);
+    col += wave * (1.0 - black * 0.7905);
 
     /* 2.4.0：黑顶边缘的冷色细光，偏左上，随形变进度淡入（胶囊态不出现） */
     float upW = clamp(0.55 - ny * 0.6 - nx * 0.15, 0.0, 1.0);
     col += (rim * 0.8 + innerLine * 0.35) * vec3(0.78, 0.84, 1.0) * upW * ${F(T.rimTop)} * black * uProg;
-    col += wglow * uWaveAmp * (rim * 0.22 + innerLine * 0.35);
+    col += wglow * uWaveAmp * (rim * 0.22 + innerLine * 0.35) * (1.0 - black * 0.7905);
 
     outCol = vec4(col, mask);
   }
