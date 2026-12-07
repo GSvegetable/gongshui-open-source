@@ -248,7 +248,7 @@ void main(){
     float curve = -uCurve * (1.0 - nx * nx);
     float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
-    col += wave * (1.0 - black * 0.86) * uGate * 0.62 * mix(1.0, 1.28, uActivity);
+    col += wave * (1.0 - black * 0.86) * uGate * 0.62 * mix(1.0, 1.75, uActivity);
 
     outCol = vec4(col, mask);
   }
