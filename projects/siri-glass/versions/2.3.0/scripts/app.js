@@ -166,6 +166,37 @@
   /* ───────────────────────── 交互 ───────────────────────── */
 
   islandHit.addEventListener('click', toggle);
+
+  /* 气泡分区点击：黑顶收起，透明玻璃区保持展开并持续运行。 */
+  doc.addEventListener('click', function (e) {
+    // 胶囊点击由 islandHit 自己处理，忽略其冒泡，避免刚展开就立刻收起。
+    if (islandHit.contains(e.target) || !open) return;
+
+    L.compute();
+    const x = e.clientX;
+    const y = e.clientY;
+    const left = window.innerWidth / 2 - L.bubbleHalfX;
+    const right = window.innerWidth / 2 + L.bubbleHalfX;
+    const top = L.islandTop;
+    const bottom = top + L.bubbleHalfY * 2;
+
+    if (x < left || x > right || y < top || y > bottom) return;
+
+    const splitY = top + Math.min(
+      L.bubbleHalfY * 2,
+      Math.max(L.islandHalfY * 2, L.bubbleHalfY * 1.08)
+    );
+
+    if (y < splitY) {
+      toggle();
+      return;
+    }
+
+    // 透明区进入持续处理态：不改变形变目标、不重置 intro 或波纹时钟。
+    if (voice.micState !== 'on') voice.startSim();
+    doc.body.dataset.state = 'processing';
+    e.preventDefault();
+  });
   doc.addEventListener('keydown', function (e) {
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     else if (e.key === 'Escape' && open) { e.preventDefault(); toggle(); }
