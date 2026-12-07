@@ -137,7 +137,7 @@ vec3 waveCol(vec2 p, float t, float spread){
   return col*exp(-pow(p.x*1.2,2.0));
 }
 
-void main(){void main(){
+void main(){
   vec2 c = vec2(gl_FragCoord.x, iRes.y - gl_FragCoord.y);   // 画布局部，y 向下
   vec2 page = vec2(c.x + uOrigin.x, uOrigin.y + c.y);
   vec2 uv = page / uPage;
