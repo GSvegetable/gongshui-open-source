@@ -260,7 +260,7 @@ void main(){
     float curve = -uCurve * (1.0 - nx * nx);
     float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
-    col += wave * (1.0 - black * 0.86) * uGate * ${F(T.waveGain)} * mix(1.0, 1.28, uActivity);
+    col += wave * (1.0 - black * 0.86) * uGate * ${F(T.waveGain)} * mix(1.0, 1.75, uActivity);
 
     /* 2.4.0：黑顶边缘的冷色细光，偏左上，随形变进度淡入（胶囊态不出现） */
     float upW = clamp(0.55 - ny * 0.6 - nx * 0.15, 0.0, 1.0);
