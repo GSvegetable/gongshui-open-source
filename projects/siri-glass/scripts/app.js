@@ -177,6 +177,8 @@
    * 这里在文档层做坐标命中，避免透明区域的点击误触发整体切换。
    */
   doc.addEventListener('click', function (e) {
+    // 胶囊按钮自己的 click 已经执行 toggle；不要让冒泡事件再次命中气泡分区。
+    if (islandHit.contains(e.target)) return;
     if (!open) return;
 
     const x = e.clientX;
