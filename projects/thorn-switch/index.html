@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>荆棘开关</title>
+<title>荆棘玫瑰 · Thorn Rose</title>
 <style>
 html,body{margin:0;height:100%}
-body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f4ede4;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-#sw{width:min(94vw,560px);aspect-ratio:2/1;display:block;cursor:pointer;touch-action:none;filter:drop-shadow(0 14px 16px rgba(70,35,30,.22))}
-#reset{margin-top:10px;height:28px;background:none;border:0;color:#6b5a4c;font:inherit;font-size:12px;letter-spacing:.35em;text-indent:.35em;opacity:0;pointer-events:none;transition:opacity 1.2s;cursor:pointer}
-#reset.show{opacity:.45;pointer-events:auto}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;background:#120d0b;font-family:-apple-system,"PingFang SC","Noto Sans SC",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#sw{width:min(94vw,640px);aspect-ratio:2/1;display:block;cursor:pointer;touch-action:none;filter:drop-shadow(0 20px 20px rgba(0,0,0,.55))}
+#vg{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 48%,rgba(0,0,0,0) 38%,rgba(0,0,0,.6) 100%)}
+#reset{position:relative;margin-top:10px;height:28px;background:none;border:0;color:#b9a99a;font:inherit;font-size:12px;letter-spacing:.35em;text-indent:.35em;opacity:0;pointer-events:none;transition:opacity 1.2s;cursor:pointer}
+#reset.show{opacity:.5;pointer-events:auto}
 </style>
 </head>
 <body>
 <canvas id="sw"></canvas>
+<div id="vg"></div>
 <button id="reset">重来</button>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -21,329 +23,565 @@ body{display:flex;flex-direction:column;align-items:center;justify-content:cente
 const rs=document.getElementById('reset');
 if(!window.THREE){rs.textContent='three.js 没加载出来，检查网络';rs.classList.add('show');return}
 const cv=document.getElementById('sw');
-const {Vector3,Quaternion,Matrix4}=THREE;
+const {Vector3,Quaternion,Matrix4,Color}=THREE;
 
-const W=320,H=160,TR=48,L=82,X0=-L,X1=L,RC=26,Z0=38,TAU=Math.PI*2;
-const N=7; /* 开关几次彻底枯死 */
-const FLOOR=-(TR-5);
+/* ================= 可调参数 ================= */
+const N=7;          /* 开关几次彻底枯死 */
+const NCANE=34;     /* 荆棘藤数量，卡顿就调小（比如 24） */
+const SHADOW=2048;  /* 阴影分辨率 */
+const EXPOSURE=1.15;
+
+const W=320,H=160,TR=50,HL=82,X0=-HL,X1=HL,TAU=Math.PI*2;
+const SOIL_Z=2.5,ZC=SOIL_Z+38,RC2=37.5;
+const GX=273,GY=109,HX=136,HY=54;
 
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x));
 const ease=t=>t*t*(3-2*t);
+const sstep=(a,b,x)=>ease(clamp((x-a)/(b-a)));
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
-const rgb=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
-const setc=(m,c)=>m.color.setRGB(c[0]/255,c[1]/255,c[2]/255);
+const rgbs=c=>`rgb(${c[0]|0},${c[1]|0},${c[2]|0})`;
+const s2l=v=>Math.pow(v/255,2.2);
+const setc=(c3,c)=>{c3.setRGB(c[0]/255,c[1]/255,c[2]/255).convertSRGBToLinear()};
 function ramp(s,p){p=clamp(p);for(let i=1;i<s.length;i++)if(p<=s[i][0]){const a=s[i-1],b=s[i];return mix(hex(a[1]),hex(b[1]),(p-a[0])/(b[0]-a[0]))}return hex(s[s.length-1][1])}
 function rng(s){return()=>{s|=0;s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function hash(x,y,s){let h=Math.imul(x,374761393)^Math.imul(y,668265263)^Math.imul(s,982451653);h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296}
+function vnoise(x,y,s){const xi=Math.floor(x),yi=Math.floor(y),xf=x-xi,yf=y-yi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf);const a=hash(xi,yi,s),b=hash(xi+1,yi,s),c=hash(xi,yi+1,s),e=hash(xi+1,yi+1,s);return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v}
+function fbm(x,y,s,o){let a=.5,f=1,t=0;for(let i=0;i<o;i++){t+=a*vnoise(x*f,y*f,s+i);f*=2.03;a*=.5}return t}
+const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
 
 /* 色板：0=鲜活 1=枯死 */
-const C_PETAL=[[0,'#e0305a'],[.3,'#b8374f'],[.55,'#7e4446'],[.8,'#4f3b37'],[1,'#2c2627']];
-const C_VINE=[[0,'#4f8a3f'],[.35,'#6f7a3a'],[.65,'#524536'],[1,'#2a2420']];
-const C_THORN=[[0,'#9a4b3c'],[.5,'#5e4636'],[1,'#1c1816']];
+const C_PETAL=[[0,'#8e1428'],[.3,'#751a27'],[.55,'#53292a'],[.8,'#352725'],[1,'#1f1a19']];
+const C_CANE=[[0,'#3d3c26'],[.35,'#4d4631'],[.65,'#3b3228'],[1,'#221d1a']];
+const C_THORN=[[0,'#7a3b2b'],[.5,'#51382b'],[1,'#1b1613']];
+const C_LEAF=[[0,'#2c4a2b'],[.35,'#585b33'],[.65,'#473b2b'],[1,'#26201c']];
 
-/* ---------- 渲染器 / 场景 ---------- */
+/* ================= 渲染器 / 环境 / 灯光 ================= */
 const renderer=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
 renderer.setClearColor(0x000000,0);
 renderer.outputEncoding=THREE.sRGBEncoding;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
-renderer.shadowMap.enabled=false;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=EXPOSURE;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 const scene=new THREE.Scene();
-const fov=12,dist=(H/2)/Math.tan(fov*Math.PI/360);
-const camera=new THREE.PerspectiveCamera(fov,2,10,2000);
+const fov=9,dist=(H/2)/Math.tan(fov*Math.PI/360);
+const camera=new THREE.PerspectiveCamera(fov,2,10,3000);
 camera.position.set(0,0,dist);camera.lookAt(0,0,0);
 
-scene.add(new THREE.HemisphereLight(0xfff4ea,0x6b4a3f,.38));
-const sun=new THREE.DirectionalLight(0xfff1e0,.9);
-sun.position.set(-110,150,300);sun.castShadow=false;
+(function(){ /* 暗室 + 高窗暖光 + 冷色补光 的程序化环境 */
+ const es=new THREE.Scene();
+ es.add(new THREE.Mesh(new THREE.BoxGeometry(80,60,80),new THREE.MeshBasicMaterial({color:new Color(.05,.035,.03),side:THREE.BackSide})));
+ const panel=(w,h,c,k,px,py,pz)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:new Color(c[0],c[1],c[2]).multiplyScalar(k),side:THREE.DoubleSide}));m.position.set(px,py,pz);m.lookAt(0,0,0);es.add(m)};
+ panel(16,22,[1,.78,.52],14,-22,14,20);
+ panel(12,12,[.55,.65,1],3,24,-4,18);
+ panel(30,10,[1,.9,.8],2,0,30,0);
+ const pm=new THREE.PMREMGenerator(renderer);
+ scene.environment=pm.fromScene(es,.03).texture;pm.dispose();
+})();
+scene.add(new THREE.HemisphereLight(0xfff4ea,0x5a4033,.2));
+const sun=new THREE.DirectionalLight(0xffe4c4,.95);
+sun.position.set(-120,160,300);sun.castShadow=true;
+sun.shadow.mapSize.set(SHADOW,SHADOW);
+Object.assign(sun.shadow.camera,{left:-170,right:170,top:120,bottom:-120,near:50,far:900});
+sun.shadow.bias=-.0005;sun.shadow.normalBias=.5;sun.shadow.radius=3;
 scene.add(sun);
-const fill=new THREE.DirectionalLight(0xcfe0ff,.22);fill.position.set(150,-80,200);scene.add(fill);
 
-/* ---------- 胶囊轨道 ---------- */
+/* ================= 程序化泥土贴图 ================= */
+const SW=1024,SH=512;
+function baseLayer(dry,seed){
+ const lw=256,lh=128,a=mk(lw,lh),h=mk(lw,lh),ga=a.getContext('2d'),gh=h.getContext('2d');
+ const ia=ga.createImageData(lw,lh),ih=gh.createImageData(lw,lh);
+ const c0=dry?[112,94,74]:[36,25,18],c1=dry?[170,149,120]:[84,60,40];
+ for(let y=0;y<lh;y++)for(let x=0;x<lw;x++){
+  const n=fbm(x*.035,y*.035,seed,5),m=fbm(x*.12,y*.12,seed+9,3),o=(y*lw+x)*4,t=clamp(n*1.5-.25),k=.78+.44*m;
+  ia.data[o]=(c0[0]+(c1[0]-c0[0])*t)*k;ia.data[o+1]=(c0[1]+(c1[1]-c0[1])*t)*k;ia.data[o+2]=(c0[2]+(c1[2]-c0[2])*t)*k;ia.data[o+3]=255;
+  const hv=Math.floor(255*clamp(.25+n*.9));ih.data[o]=ih.data[o+1]=ih.data[o+2]=hv;ih.data[o+3]=255;
+ }
+ ga.putImageData(ia,0,0);gh.putImageData(ih,0,0);
+ const A=mk(SW,SH),Hh=mk(SW,SH);
+ [[a,A],[h,Hh]].forEach(([s,d2])=>{const g=d2.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(s,0,0,SW,SH)});
+ return[A,Hh];
+}
+function detail(A,Hh,dry,seed){
+ const r=rng(seed),ga=A.getContext('2d'),gh=Hh.getContext('2d');
+ for(let i=0;i<4200;i++){
+  const x=r()*SW,y=r()*SH,rad=1.6+Math.pow(r(),2.2)*7.5;
+  let g=ga.createRadialGradient(x-rad*.35,y-rad*.35,0,x,y,rad);
+  g.addColorStop(0,dry?'rgba(255,240,215,.16)':'rgba(255,225,190,.10)');g.addColorStop(.6,'rgba(0,0,0,0)');g.addColorStop(1,'rgba(10,6,3,.32)');
+  ga.fillStyle=g;ga.beginPath();ga.arc(x,y,rad,0,TAU);ga.fill();
+  g=gh.createRadialGradient(x,y,0,x,y,rad);g.addColorStop(0,'rgba(255,255,255,.5)');g.addColorStop(1,'rgba(255,255,255,0)');
+  gh.fillStyle=g;gh.beginPath();gh.arc(x,y,rad,0,TAU);gh.fill();
+ }
+ for(let i=0;i<260;i++){ /* 小石子 */
+  const x=r()*SW,y=r()*SH,rx=1.5+r()*3.2,ry=rx*(.6+r()*.4),a=r()*TAU,v=dry?150+r()*50:95+r()*50;
+  ga.fillStyle=`rgba(${v},${v*.93},${v*.84},.92)`;ga.beginPath();ga.ellipse(x,y,rx,ry,a,0,TAU);ga.fill();
+  ga.fillStyle='rgba(255,250,240,.25)';ga.beginPath();ga.ellipse(x-rx*.25,y-ry*.25,rx*.5,ry*.45,a,0,TAU);ga.fill();
+  gh.fillStyle='rgba(255,255,255,.85)';gh.beginPath();gh.ellipse(x,y,rx,ry,a,0,TAU);gh.fill();
+ }
+ if(!dry){ /* 草根碎屑 */
+  ga.lineCap='round';
+  for(let i=0;i<170;i++){const x=r()*SW,y=r()*SH,a=r()*TAU,l=8+r()*16;ga.strokeStyle='rgba(150,118,78,.45)';ga.lineWidth=.8;ga.beginPath();ga.moveTo(x,y);ga.lineTo(x+Math.cos(a)*l,y+Math.sin(a)*l);ga.stroke()}
+ }
+}
+function cracks(A,Hh,seed){
+ const r=rng(seed),ga=A.getContext('2d'),gh=Hh.getContext('2d'),q=[];
+ for(let i=0;i<26;i++)q.push([r()*SW,r()*SH,r()*TAU,40+Math.floor(r()*50),3+r()*2.2,0]);
+ while(q.length){
+  const [x0,y0,a0,len,w,dep]=q.shift();let x=x0,y=y0,a=a0;const pts=[[x,y]];
+  for(let i=0;i<len;i++){a+=(r()-.5)*.75;x+=Math.cos(a)*6;y+=Math.sin(a)*6;pts.push([x,y]);
+   if(r()<.07&&dep<3&&w>1)q.push([x,y,a+(r()<.5?1:-1)*(.6+r()*.7),Math.floor(len*.6),w*.62,dep+1])}
+  [[ga,'20,14,9',.9],[gh,'0,0,0',.95]].forEach(([g,col,al])=>{
+   g.strokeStyle=`rgba(${col},${al})`;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';
+   g.beginPath();pts.forEach((p,k)=>k?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]));g.stroke();
+  });
+ }
+}
+const [aliveA,aliveH]=baseLayer(false,3);detail(aliveA,aliveH,false,41);
+const [dryA,dryH]=baseLayer(true,17);detail(dryA,dryH,true,77);cracks(dryA,dryH,91);
+const finA=mk(SW,SH),finH=mk(SW,SH),dentA=mk(SW,SH),dentH=mk(SW,SH);
+{const g=dentH.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,SW,SH)}
+const soilAlb=new THREE.CanvasTexture(finA);soilAlb.encoding=THREE.sRGBEncoding;
+const soilBump=new THREE.CanvasTexture(finH);
+soilAlb.anisotropy=soilBump.anisotropy=renderer.capabilities.getMaxAnisotropy();
+function composeSoil(){
+ const ga=finA.getContext('2d'),gh=finH.getContext('2d');
+ ga.globalCompositeOperation='source-over';ga.globalAlpha=1;ga.drawImage(aliveA,0,0);ga.globalAlpha=d;ga.drawImage(dryA,0,0);ga.globalAlpha=1;ga.drawImage(dentA,0,0);
+ gh.globalCompositeOperation='source-over';gh.globalAlpha=1;gh.drawImage(aliveH,0,0);gh.globalAlpha=d;gh.drawImage(dryH,0,0);gh.globalAlpha=1;
+ gh.globalCompositeOperation='multiply';gh.drawImage(dentH,0,0);gh.globalCompositeOperation='source-over';
+ soilAlb.needsUpdate=true;soilBump.needsUpdate=true;
+}
+
+/* ================= 泥土：可变形的高度场 ================= */
+const baseH=new Float32Array(GX*GY),dH=new Float32Array(GX*GY),Ht=new Float32Array(GX*GY);
+const SP=new Float32Array(GX*GY*3),SN=new Float32Array(GX*GY*3),SUV=new Float32Array(GX*GY*2);
+for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){
+ const k=j*GX+i;SP[k*3]=i-HX;SP[k*3+1]=j-HY;SUV[k*2]=i/(GX-1);SUV[k*2+1]=j/(GY-1);
+ baseH[k]=(fbm(i*.045,j*.045,7,4)-.5)*2.4+(fbm(i*.3,j*.3,9,2)-.5)*.7;Ht[k]=baseH[k];
+}
+const sInd=[];
+for(let j=0;j<GY-1;j++)for(let i=0;i<GX-1;i++){
+ const cx=i+.5-HX,cy=j+.5-HY;if(Math.hypot(Math.max(Math.abs(cx)-HL,0),cy)>TR+2.5)continue;
+ const a=j*GX+i;sInd.push(a,a+1,a+GX,a+1,a+GX+1,a+GX);
+}
+const soilGeo=new THREE.BufferGeometry();
+soilGeo.setAttribute('position',new THREE.BufferAttribute(SP,3));
+soilGeo.setAttribute('normal',new THREE.BufferAttribute(SN,3));
+soilGeo.setAttribute('uv',new THREE.BufferAttribute(SUV,2));
+soilGeo.setIndex(sInd);
+const soilMat=new THREE.MeshStandardMaterial({map:soilAlb,bumpMap:soilBump,bumpScale:1.6,roughness:.92,metalness:0});
+const soil=new THREE.Mesh(soilGeo,soilMat);soil.receiveShadow=true;soil.frustumCulled=false;scene.add(soil);
+function soilUpdate(){
+ for(let j=0;j<GY;j++)for(let i=0;i<GX;i++){
+  const k=j*GX+i;SP[k*3+2]=SOIL_Z+Ht[k];
+  const hl=Ht[k-(i>0?1:0)],hr=Ht[k+(i<GX-1?1:0)],hd=Ht[k-(j>0?GX:0)],hu=Ht[k+(j<GY-1?GX:0)];
+  const nx=hl-hr,ny=hd-hu,l=Math.hypot(nx,ny,2);SN[k*3]=nx/l;SN[k*3+1]=ny/l;SN[k*3+2]=2/l;
+ }
+ soilGeo.attributes.position.needsUpdate=true;soilGeo.attributes.normal.needsUpdate=true;
+}
+function soilT(x,y){
+ const fx=clamp(x+HX,0,GX-1.001),fy=clamp(y+HY,0,GY-1.001),i=fx|0,j=fy|0,u=fx-i,v=fy-j;
+ const a=Ht[j*GX+i],b=Ht[j*GX+i+1],c=Ht[(j+1)*GX+i],e=Ht[(j+1)*GX+i+1];
+ return a+(b-a)*u+(c-a)*v+(a-b-c+e)*u*v;
+}
+let soilDirty=true,texDirty=true,lastBX=1e9;
+function stampBall(bx){ /* 球的重量压出凹槽，两侧隆起 */
+ const i0=Math.max(0,Math.floor(bx+HX-16)),i1=Math.min(GX-1,Math.ceil(bx+HX+16)),j0=Math.max(0,HY-16),j1=Math.min(GY-1,HY+16);
+ for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){
+  const dx=i-HX-bx,dy=j-HY,r=Math.hypot(dx,dy),k=j*GX+i;
+  let nv=dH[k];
+  if(r<9){const g=-1.3*Math.exp(-(r/6.2)*(r/6.2));if(g<nv)nv=g}
+  else{const b=.55*Math.exp(-((r-10.5)/2.6)*((r-10.5)/2.6));if(b>nv&&b>.02)nv=b}
+  if(nv!==dH[k]){dH[k]=nv;Ht[k]=baseH[k]+nv}
+ }
+ soilDirty=true;
+}
+function puncture(wx,wy){ /* 刺扎进泥土：高度场凹坑 + 贴图暗坑 */
+ const i0=Math.floor(wx+HX-2),j0=Math.floor(wy+HY-2);
+ for(let j=j0;j<=j0+4;j++)for(let i=i0;i<=i0+4;i++){
+  if(i<0||j<0||i>=GX||j>=GY)continue;
+  const r=Math.hypot(i-HX-wx,j-HY-wy),k=j*GX+i,v=.5*Math.exp(-(r/1.0)*(r/1.0));
+  dH[k]=Math.max(-4,dH[k]-v);Ht[k]=baseH[k]+dH[k];
+ }
+ const cx=(wx+HX)/272*SW,cy=(1-(wy+HY)/108)*SH;
+ let g=dentH.getContext('2d'),gr=g.createRadialGradient(cx,cy,0,cx,cy,6);
+ gr.addColorStop(0,'rgba(55,55,55,.9)');gr.addColorStop(1,'rgba(55,55,55,0)');g.fillStyle=gr;g.fillRect(cx-7,cy-7,14,14);
+ g=dentA.getContext('2d');gr=g.createRadialGradient(cx,cy,0,cx,cy,8);
+ gr.addColorStop(0,'rgba(8,5,3,.6)');gr.addColorStop(1,'rgba(8,5,3,0)');g.fillStyle=gr;g.fillRect(cx-9,cy-9,18,18);
+ soilDirty=true;texDirty=true;
+}
+
+/* ================= 胶囊边框 + 球下接触阴影 ================= */
 function capsule(r,len,t){t.moveTo(-len,-r);t.lineTo(len,-r);t.absarc(len,0,r,-Math.PI/2,Math.PI/2,false);t.lineTo(-len,r);t.absarc(-len,0,r,Math.PI/2,Math.PI*1.5,false);return t}
-const plateMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});
-const plate=new THREE.Mesh(new THREE.ShapeGeometry(capsule(TR+4,L,new THREE.Shape()),48),plateMat);
-plate.receiveShadow=true;scene.add(plate);
-const rimShape=capsule(TR+13,L,new THREE.Shape());
-rimShape.holes.push(capsule(TR+2.5,L,new THREE.Path()));
-const rimMat=new THREE.MeshStandardMaterial({roughness:.45,metalness:0});
-const rim=new THREE.Mesh(new THREE.ExtrudeGeometry(rimShape,{depth:5,bevelEnabled:true,bevelThickness:2.5,bevelSize:2.5,bevelSegments:4,curveSegments:40}),rimMat);
+const rimShape=capsule(TR+14,HL,new THREE.Shape());
+rimShape.holes.push(capsule(TR+2.5,HL,new THREE.Path()));
+const rimMat=new THREE.MeshStandardMaterial({roughness:.5,metalness:.85});
+const rim=new THREE.Mesh(new THREE.ExtrudeGeometry(rimShape,{depth:6,bevelEnabled:true,bevelThickness:3,bevelSize:3,bevelSegments:5,curveSegments:48}),rimMat);
 rim.castShadow=true;rim.receiveShadow=true;scene.add(rim);
+const decalTex=(()=>{const c=mk(128,128),g=c.getContext('2d'),gr=g.createRadialGradient(64,64,0,64,64,64);
+ gr.addColorStop(0,'rgba(0,0,0,.8)');gr.addColorStop(.62,'rgba(0,0,0,.5)');gr.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
+const decal=new THREE.Mesh(new THREE.PlaneGeometry(112,112),new THREE.MeshBasicMaterial({map:decalTex,transparent:true,depthWrite:false,opacity:.8}));
+decal.position.z=SOIL_Z+2.2;scene.add(decal);
 
-/* ---------- 球 ---------- */
+/* ================= 花团 ================= */
 const ballRoot=new THREE.Group(),ballSpin=new THREE.Group();
 ballRoot.add(ballSpin);scene.add(ballRoot);
-/* 不创建任何球形填充物；球体完全由荆棘藤与玫瑰构成 */
+const R=rng(33);
+const ZAX=new Vector3(0,0,1);
+const randUnit=()=>{const v=new Vector3(R()-.5,R()-.5,R()-.5);while(v.lengthSq()<.01)v.set(R()-.5,R()-.5,R()-.5);return v.normalize()};
+const _m=new Matrix4(),_pp=new Vector3(),_ps=new Vector3();
 
-const R=rng(11);
-const ZAX=new Vector3(0,0,1),YAX=new Vector3(0,1,0);
+const coreMat=new THREE.MeshStandardMaterial({roughness:.95,metalness:0});setc(coreMat.color,[26,20,16]);
+const coreM=new THREE.Mesh(new THREE.SphereGeometry(21,32,24),coreMat);coreM.castShadow=true;coreM.receiveShadow=true;ballSpin.add(coreM);
 
-/* ---------- 荆棘藤：绕着球面缠绕 ---------- */
-const NV=48,NS=112,RS=6;
-const vineMat=new THREE.MeshStandardMaterial({roughness:.9,metalness:0,side:THREE.DoubleSide});
-const vines=[],thornList=[];
-function perp(n){const a=Math.abs(n.x)<.8?new Vector3(1,0,0):new Vector3(0,1,0);return a.cross(n).normalize()}
-for(let j=0;j<NV;j++){
- const n=new Vector3(R()-.5,R()-.5,R()-.5).normalize();
- const u=perp(n),w=new Vector3().crossVectors(n,u);
- const A=.12+R()*.34,k=1+Math.floor(R()*4),ph=R()*TAU,ph2=R()*TAU;
- const shell=RC*(.14+.82*Math.cbrt((j+R())/NV));
+/* ---------- 荆棘藤：随机游走缠满球壳 ---------- */
+const CM=26,CS=118,CR=5;
+const canes=[];let totalV=0;
+for(let c=0;c<NCANE;c++){
+ const inner=c<Math.round(NCANE*.35);
+ let dir=randUnit(),axis=randUnit(),rad=inner?13+R()*13:27+R()*7;
  const pts=[];
- for(let i=0;i<48;i++){const t=i/48*TAU;
-  const dir=u.clone().multiplyScalar(Math.cos(t)).addScaledVector(w,Math.sin(t)).addScaledVector(n,A*Math.sin(k*t+ph)).normalize();
-  const wobble=1.1*Math.sin(3*t+ph2)+.55*Math.sin(7*t+ph);
-  pts.push(dir.multiplyScalar(shell+wobble));
+ for(let i=0;i<CM;i++){
+  pts.push(dir.clone().multiplyScalar(rad));
+  axis.addScaledVector(dir,-axis.dot(dir));axis.add(randUnit().multiplyScalar(.45));axis.addScaledVector(dir,-axis.dot(dir)).normalize();
+  dir.applyAxisAngle(axis,.17+R()*.1).normalize();
+  rad=clamp(rad+(R()-.5)*(inner?3:2.2),inner?12:26,inner?27:34.5);
  }
- const curve=new THREE.CatmullRomCurve3(pts,true,'centripetal');
- const P=[],T=[],Nn=[],B=[];
- for(let i=0;i<=NS;i++)P.push(curve.getPoint(i/NS));
- for(let i=0;i<=NS;i++){
-  const t=P[(i+1)%NS].clone().sub(P[(i-1+NS)%NS]).normalize();
-  const rr=P[i].clone().normalize();
-  const nn=rr.clone().addScaledVector(t,-rr.dot(t)).normalize();
-  T.push(t);Nn.push(nn);B.push(new Vector3().crossVectors(t,nn));
+ const P=new THREE.CatmullRomCurve3(pts,false,'centripetal').getPoints(CS-1);
+ const T=[],Nn=[],Bn=[],ao=[];
+ for(let i=0;i<CS;i++){
+  const t=P[Math.min(i+1,CS-1)].clone().sub(P[Math.max(i-1,0)]).normalize();T.push(t);
+  let n;
+  if(i===0){n=P[0].clone().normalize();n.addScaledVector(t,-n.dot(t)).normalize()}
+  else{n=Nn[i-1].clone();n.addScaledVector(t,-n.dot(t)).normalize()}
+  Nn.push(n);Bn.push(new Vector3().crossVectors(t,n));
+  ao.push(.3+.7*Math.pow(clamp((P[i].length()-10)/26),.9));
  }
- const geo=new THREE.BufferGeometry();
- geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array((NS+1)*RS*3),3));
- const idx=[];
- for(let i=0;i<NS;i++)for(let a=0;a<RS;a++){const v0=i*RS+a,v1=i*RS+(a+1)%RS,v2=(i+1)*RS+a,v3=(i+1)*RS+(a+1)%RS;idx.push(v0,v2,v1,v1,v2,v3)}
- geo.setIndex(idx);
- const mesh=new THREE.Mesh(geo,vineMat);mesh.castShadow=true;mesh.frustumCulled=false;ballSpin.add(mesh);
- vines.push({geo,P,T,Nn,B,ph:R()*TAU,ph2:R()*TAU,r0:.72+R()*1.05,thr:Array.from({length:NS/8},()=>.35+.9*R())});
- for(let q=0;q<18+Math.floor(R()*20);q++){
-  const i=Math.floor(R()*NS);
-  const dir=Nn[i].clone().addScaledVector(T[i],(R()-.5)*1.1).addScaledVector(B[i],(R()-.5)*1.1).normalize();
-  thornList.push({j,i,pos:P[i].clone().addScaledVector(dir,-.3),q:new Quaternion().setFromUnitVectors(YAX,dir),len:3.8+R()*6.2});
- }
+ canes.push({P,T,N:Nn,B:Bn,ao,rb:.95+R()*.55,ph:R()*TAU,ph2:R()*TAU,vo:totalV,thr:Array.from({length:Math.ceil(CS/8)},()=>.5+.7*R())});
+ totalV+=CS*CR;
 }
-const thornGeo=new THREE.ConeGeometry(1,1,5);thornGeo.translate(0,.5,0);
-const thornMat=new THREE.MeshStandardMaterial({roughness:.7,metalness:0});
-const thornMesh=new THREE.InstancedMesh(thornGeo,thornMat,thornList.length);
-thornMesh.castShadow=true;thornMesh.frustumCulled=false;ballSpin.add(thornMesh);
+const caneGeo=new THREE.BufferGeometry();
+caneGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(totalV*3),3));
+{
+ const col=new Float32Array(totalV*3),idx=[];
+ canes.forEach(cn=>{
+  for(let i=0;i<CS;i++)for(let a=0;a<CR;a++){const o=(cn.vo+i*CR+a)*3,v=Math.pow(cn.ao[i],2.2);col[o]=col[o+1]=col[o+2]=v}
+  for(let i=0;i<CS-1;i++)for(let a=0;a<CR;a++){
+   const v0=cn.vo+i*CR+a,v1=cn.vo+i*CR+(a+1)%CR,v2=cn.vo+(i+1)*CR+a,v3=cn.vo+(i+1)*CR+(a+1)%CR;idx.push(v0,v2,v1,v1,v2,v3);
+  }
+ });
+ caneGeo.setAttribute('color',new THREE.BufferAttribute(col,3));caneGeo.setIndex(idx);
+}
+const caneMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:0,side:THREE.DoubleSide});
+const caneMesh=new THREE.Mesh(caneGeo,caneMat);caneMesh.castShadow=true;caneMesh.receiveShadow=true;caneMesh.frustumCulled=false;ballSpin.add(caneMesh);
 
-function updateVine(v,d){
- const pos=v.geo.attributes.position.array;let o=0;
- for(let i=0;i<=NS;i++){
-  const thr=v.thr[Math.min(i,NS-1)>>3];
-  const rad=v.r0*(1-.5*d)*clamp((thr-d)/.05);
-  const jn=Math.sin(i/NS*TAU*7+v.ph)*1.3*d,jb=Math.sin(i/NS*TAU*5+v.ph2)*1.3*d;
-  const p=v.P[i],nn=v.Nn[i],bb=v.B[i];
-  const cx=p.x+nn.x*jn+bb.x*jb,cy=p.y+nn.y*jn+bb.y*jb,cz=p.z+nn.z*jn+bb.z*jb;
-  for(let a=0;a<RS;a++){
-   const ca=Math.cos(a/RS*TAU)*rad,sa=Math.sin(a/RS*TAU)*rad;
-   pos[o++]=cx+nn.x*ca+bb.x*sa;pos[o++]=cy+nn.y*ca+bb.y*sa;pos[o++]=cz+nn.z*ca+bb.z*sa;
+/* ---------- 刺：沿藤螺旋排布，朝外的多，朝下的会扎进泥土 ---------- */
+const thornList=[];
+canes.forEach((cn,ci)=>{
+ let acc=0,next=2+R()*2,phi=R()*TAU;
+ for(let i=1;i<CS;i++){
+  acc+=cn.P[i].distanceTo(cn.P[i-1]);
+  if(acc>=next){
+   phi+=2.4+(R()-.5)*.8;
+   const n=cn.N[i],b=cn.B[i],T=cn.T[i];
+   const dp=n.clone().multiplyScalar(Math.cos(phi)).addScaledVector(b,Math.sin(phi)),rad=cn.P[i].clone().normalize();
+   if(dp.dot(rad)<-.2&&R()<.65)dp.negate();
+   const dir=dp.clone().multiplyScalar(.92).addScaledVector(T,-.38).addScaledVector(rad,.18).normalize();
+   const xb=T.clone().negate();xb.addScaledVector(dir,-xb.dot(dir)).normalize();
+   const zb=new Vector3().crossVectors(xb,dir);
+   thornList.push({ci,i,base:cn.P[i].clone().addScaledVector(dp,cn.rb*.7),dir,q:new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(xb,dir,zb)),len:3.4+R()*2.4,ao:cn.ao[i]});
+   next=acc+3+R()*1.4;
   }
  }
- v.geo.attributes.position.needsUpdate=true;v.geo.computeVertexNormals();
+});
+const NTH=thornList.length;
+const thornGeo=new THREE.ConeGeometry(1,1,5,3);thornGeo.translate(0,.5,0);
+{const p=thornGeo.attributes.position;for(let i=0;i<p.count;i++){const y=p.getY(i);p.setX(i,p.getX(i)+.3*y*y)}}
+const thornMat=new THREE.MeshStandardMaterial({roughness:.55,metalness:0});
+const thornMesh=new THREE.InstancedMesh(thornGeo,thornMat,NTH);
+{const c=new Color();thornList.forEach((t,k)=>{const v=Math.pow(.4+.6*t.ao,2.2);c.setRGB(v,v,v);thornMesh.setColorAt(k,c)});thornMesh.instanceColor.needsUpdate=true}
+thornMesh.castShadow=true;thornMesh.receiveShadow=true;thornMesh.frustumCulled=false;ballSpin.add(thornMesh);
+const tip=new Float32Array(NTH*3),tipVis=new Uint8Array(NTH),inS=new Uint8Array(NTH);
+
+/* ---------- 叶子：零星长在藤上 ---------- */
+const leafList=[];
+for(let k=0;k<90;k++){
+ const cn=canes[Math.floor(R()*NCANE)],i=6+Math.floor(R()*(CS-12));
+ const rad=cn.P[i].clone().normalize(),yaw=(R()-.5)*2.6;
+ const dl=cn.T[i].clone().multiplyScalar(R()<.5?1:-1).applyAxisAngle(rad,yaw);
+ const yv=dl.multiplyScalar(Math.cos(.55)).addScaledVector(rad,Math.sin(.55)).normalize();
+ const xv=new Vector3().crossVectors(yv,rad).normalize(),zv=new Vector3().crossVectors(xv,yv);
+ leafList.push({P0:cn.P[i].clone(),q:new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(xv,yv,zv)),sc:5+R()*3});
 }
-const _m=new Matrix4(),_s=new Vector3();
-function updateThorns(d){
+const LGW=5,LGH=8,leafGeo=new THREE.BufferGeometry();
+leafGeo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(LGW*LGH*3),3));
+{const li=[];for(let j=0;j<LGH-1;j++)for(let i=0;i<LGW-1;i++){const a=j*LGW+i;li.push(a,a+LGW,a+1,a+1,a+LGW,a+LGW+1)}leafGeo.setIndex(li)}
+const leafMat=new THREE.MeshStandardMaterial({roughness:.6,metalness:0,side:THREE.DoubleSide});
+const leafMesh=new THREE.InstancedMesh(leafGeo,leafMat,leafList.length);
+leafMesh.castShadow=true;leafMesh.receiveShadow=true;leafMesh.frustumCulled=false;ballSpin.add(leafMesh);
+
+/* ---------- 蔷薇：22 朵，6 层 32 瓣，外层反卷、内层紧抱 ---------- */
+const GN=14,petalIdx=[];
+for(let j=0;j<GN-1;j++)for(let i=0;i<GN-1;i++){const a=j*GN+i;petalIdx.push(a,a+GN,a+1,a+1,a+GN,a+GN+1)}
+const widthProf=v=>v<=.62?.18+.82*Math.sin(v/.62*Math.PI/2):Math.sqrt(Math.max(0,1-((v-.62)/.38)**2));
+const LAYERS=[
+ {n:7,rho:.55,h:0,  l:1.0, w:.62,tau:1.25,cup:.45,curl:1.0, fall:[.06,.56]},
+ {n:7,rho:.45,h:.06,l:.92, w:.58,tau:1.0, cup:.55,curl:.8,  fall:[.15,.7]},
+ {n:6,rho:.34,h:.12,l:.82, w:.52,tau:.78, cup:.65,curl:.5,  fall:[.3,.9]},
+ {n:5,rho:.24,h:.2, l:.7,  w:.46,tau:.55, cup:.8, curl:.25, fall:[.5,1.1]},
+ {n:4,rho:.15,h:.28,l:.58, w:.4, tau:.34, cup:1.0,curl:.05, fall:[.75,1.45]},
+ {n:3,rho:.07,h:.34,l:.46, w:.34,tau:.16, cup:1.2,curl:-.1, fall:[9,9]}
+];
+const veinTex=(()=>{
+ const c=mk(128,256),g=c.getContext('2d');g.fillStyle='rgb(128,128,128)';g.fillRect(0,0,128,256);
+ g.lineCap='round';
+ for(let k=-12;k<=12;k++){g.strokeStyle=`rgba(${k%2?60:200},${k%2?60:200},${k%2?60:200},.22)`;g.lineWidth=1+Math.random()*.8;g.beginPath();g.moveTo(64+k*1.6,252);g.bezierCurveTo(64+k*3,170,64+k*5,90,64+k*5.6,16);g.stroke()}
+ for(let i=0;i<900;i++){const v=110+Math.random()*50;g.fillStyle=`rgba(${v},${v},${v},.35)`;g.fillRect(Math.random()*128,Math.random()*256,1.5,1.5)}
+ return new THREE.CanvasTexture(c);
+})();
+const petalMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.6,metalness:0,side:THREE.DoubleSide,emissiveIntensity:.5,bumpMap:veinTex,bumpScale:.5});
+const layerGeo=LAYERS.map(()=>{
+ const g=new THREE.BufferGeometry(),uv=new Float32Array(GN*GN*2);
+ for(let j=0;j<GN;j++)for(let i=0;i<GN;i++){uv[(j*GN+i)*2]=i/(GN-1);uv[(j*GN+i)*2+1]=j/(GN-1)}
+ g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(GN*GN*3),3));
+ g.setAttribute('color',new THREE.BufferAttribute(new Float32Array(GN*GN*3),3));
+ g.setAttribute('uv',new THREE.BufferAttribute(uv,2));g.setIndex(petalIdx);return g;
+});
+const NR=22,roses=[];
+for(let i=0;i<NR;i++){
+ const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.3;
+ const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
+ const big=R()<.62;
+ roses.push({dir,size:big?5.8+R()*2.2:3.4+R()*1.4,rad:29.5+R()*3,
+  qBase:new Quaternion().setFromUnitVectors(ZAX,dir).multiply(new Quaternion().setFromAxisAngle(ZAX,R()*TAU)),
+  dphi:R()*TAU,droop:.5+R()*.7,petals:[]});
+}
+const layerMesh=LAYERS.map((Ly,Lx)=>{const m=new THREE.InstancedMesh(layerGeo[Lx],petalMat,NR*Ly.n);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;ballSpin.add(m);return m});
+const fallLayer=LAYERS.map((Ly,Lx)=>{const m=new THREE.InstancedMesh(layerGeo[Lx],petalMat,NR*Ly.n);m.castShadow=true;m.receiveShadow=true;m.frustumCulled=false;scene.add(m);return m});
+const ZERO=new Matrix4().makeScale(0,0,0);
+{
+ const lc=new Color();
+ LAYERS.forEach((Ly,Lx)=>{let idx=0;roses.forEach(r=>{for(let k=0;k<Ly.n;k++){
+  const br=.75+R()*.4;lc.setRGB(br,br,br);layerMesh[Lx].setColorAt(idx,lc);fallLayer[Lx].setColorAt(idx,lc);fallLayer[Lx].setMatrixAt(idx,ZERO);
+  r.petals.push({L:Lx,r,idx,a:k/Ly.n*TAU+Lx*.55+R()*.5,ph:R()*TAU,tauJ:(R()-.5)*.18,
+   sx:.92+R()*.16,sy:.92+R()*.16,sz:.92+R()*.16,fall:Ly.fall[0]+R()*(Ly.fall[1]-Ly.fall[0]),gone:false,g:1,M:new Matrix4(),f:null});
+  idx++;
+ }})});
+ layerMesh.forEach(m=>{m.instanceColor.needsUpdate=true});fallLayer.forEach(m=>{m.instanceColor.needsUpdate=true;m.instanceMatrix.needsUpdate=true});
+}
+
+/* ================= 状态 ================= */
+let state=0,x=X0,vel=0,d=0,dT=0,toggles=0,builtD=-1,lastBuild=-1e9,lastTex=-1e9,lastSoil=-1e9;
+let dragging=false,moved=false,sx=0,gdx=0;
+let dt=.016,T=0,last=performance.now(),lastBg='';
+const fallen=[];
+
+/* ---------- 重建（d 变化时） ---------- */
+function updateCanes(){
+ const pos=caneGeo.attributes.position.array;
+ for(const cn of canes){
+  for(let i=0;i<CS;i++){
+   const ts=i/(CS-1),thr=cn.thr[i>>3],taper=clamp(Math.min(ts,1-ts)/.07,.3,1);
+   const rad=cn.rb*(1+.1*Math.sin(i*.9+cn.ph))*(1-.4*d)*taper*clamp((thr-d)/.05);
+   const jn=Math.sin(ts*TAU*5+cn.ph)*.9*d,jb=Math.sin(ts*TAU*3+cn.ph2)*.9*d;
+   const p=cn.P[i],n=cn.N[i],b=cn.B[i];
+   const cx=p.x+n.x*jn+b.x*jb,cy=p.y+n.y*jn+b.y*jb,cz=p.z+n.z*jn+b.z*jb;
+   for(let a=0;a<CR;a++){
+    const ca=Math.cos(a/CR*TAU)*rad,sa=Math.sin(a/CR*TAU)*rad,o=(cn.vo+i*CR+a)*3;
+    pos[o]=cx+n.x*ca+b.x*sa;pos[o+1]=cy+n.y*ca+b.y*sa;pos[o+2]=cz+n.z*ca+b.z*sa;
+   }
+  }
+ }
+ caneGeo.attributes.position.needsUpdate=true;caneGeo.computeVertexNormals();
+}
+function updateThorns(){
  thornList.forEach((t,k)=>{
-  const vis=clamp((vines[t.j].thr[t.i>>3]-d)/.05);
-  const len=t.len*(1+.4*d)*vis,wr=.95*(1-.35*d)*vis;
-  _s.set(wr,len,wr);_m.compose(t.pos,t.q,_s);thornMesh.setMatrixAt(k,_m);
+  const vis=clamp((canes[t.ci].thr[t.i>>3]-d)/.05);
+  const len=t.len*(1+.2*d)*vis,wr=.85*(1-.3*d)*vis;
+  _ps.set(wr,len,wr);_m.compose(t.base,t.q,_ps);thornMesh.setMatrixAt(k,_m);
+  tip[k*3]=t.base.x+t.dir.x*len;tip[k*3+1]=t.base.y+t.dir.y*len;tip[k*3+2]=t.base.z+t.dir.z*len;tipVis[k]=vis>.05?1:0;
  });
  thornMesh.instanceMatrix.needsUpdate=true;
 }
-
-/* ---------- 小玫瑰 ---------- */
-const GN=17,petalIdx=[];
-for(let j=0;j<GN-1;j++)for(let i=0;i<GN-1;i++){const a=j*GN+i;petalIdx.push(a,a+GN,a+1,a+1,a+GN,a+GN+1)}
-const widthProf=v=>v<=.58?.24+.76*Math.sin(v/.58*Math.PI/2):Math.sqrt(Math.max(0,1-((v-.58)/.42)**2));
-const petalMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.55,metalness:0,side:THREE.DoubleSide});
-const LAYERS=[
- {n:6,rho:.62,h:0,Ln:1,Wd:.62,tau:1.15},
- {n:5,rho:.42,h:.1,Ln:.88,Wd:.55,tau:.85},
- {n:4,rho:.24,h:.2,Ln:.74,Wd:.5,tau:.55},
- {n:3,rho:.1,h:.3,Ln:.58,Wd:.42,tau:.28},
- {n:3,rho:.035,h:.39,Ln:.43,Wd:.34,tau:.12}
-];
-function fillPetal(p,d){
- const pos=p.geo.attributes.position.array,col=p.geo.attributes.color.array;
- const k=1-.38*d,base=mix(ramp(C_PETAL,d),p.tint,.34);
- const dark=mix(base,[24,9,13],.48),lite=mix(base,[255,224,218],.34*(1-d)+.025);
+function updateLeaves(){
+ const pos=leafGeo.attributes.position.array;let o=0;
+ for(let j=0;j<LGH;j++){const v=j/(LGH-1),w=Math.pow(Math.sin(Math.PI*Math.pow(v,.75)),.9);
+  for(let i=0;i<LGW;i++){const u=i/(LGW-1)*2-1;
+   pos[o++]=u*w*.4*(1-.2*d);pos[o++]=v*(1-.1*d);pos[o++]=Math.abs(u*w)*.22*(1+2.6*d)+v*v*(.12+.8*d)*.5;
+  }}
+ leafGeo.attributes.position.needsUpdate=true;leafGeo.computeVertexNormals();
+ leafList.forEach((lf,k)=>{const s=lf.sc*(1-.4*d);_ps.set(s,s,s);_m.compose(lf.P0,lf.q,_ps);leafMesh.setMatrixAt(k,_m)});
+ leafMesh.instanceMatrix.needsUpdate=true;
+}
+function fillLayer(Lx){
+ const Ly=LAYERS[Lx],geo=layerGeo[Lx],pos=geo.attributes.position.array,col=geo.attributes.color.array,k=1-.3*d;
+ let base=ramp(C_PETAL,d);base=mix(base,[18,0,8],.07*Lx);
+ const dark=mix(base,[18,0,8],.62).map(s2l),lite=mix(base,[225,105,125],.3*(1-d)+.03).map(s2l),bl=base.map(s2l);
  let o=0;
  for(let j=0;j<GN;j++){
-  const v=j/(GN-1),w=widthProf(v),t1=Math.pow(v,.62);
+  const v=j/(GN-1),w=widthProf(v),t1=Math.pow(v,.55);
   for(let i=0;i<GN;i++){
-   const u=i/(GN-1)*2-1;
-   const edgeWave=Math.sin(u*9.5+p.edgePhase)*.052+Math.sin(u*19+p.edgePhase*1.7)*.018;
-   const rimFold=Math.pow(Math.abs(u),5)*Math.sin(v*42+p.edgePhase*2.1)*.012;
-   const uw=u*w*(1+edgeWave*v);
-   const asym=1+p.asym*Math.sin(v*4.2+p.ph+u*2.4);
-   const e=Math.min(1,Math.pow(Math.abs(uw),1.7)*.78*v);
-   const vein=Math.exp(-Math.abs(u)*18)*Math.sin(v*34+p.ph)*.018;
-   pos[o]=uw*p.Wd*k*asym;
-   pos[o+1]=v*p.Ln*k*(1+.025*Math.sin(u*5+p.ph));
-   pos[o+2]=(p.cup*uw*uw*p.Wd*.88+(-p.curl*(1-d)+p.fold)*Math.pow(v,2.05)*p.Ln*.39+edgeWave*Math.pow(v,1.8)*p.Ln*.72+rimFold*Math.pow(v,1.5)*p.Ln+vein+d*Math.sin(i*1.7+p.ph)*Math.cos(j*1.35+p.ph*1.3)*p.Wd*.13)*k;
-   for(let q=0;q<3;q++){
-    let c=dark[q]+(base[q]-dark[q])*t1;
-    c+=(lite[q]-c)*e;c+=p.shade*(q===0?1:q===1?.35:-.15)*(1-v);
-    col[o+q]=clamp(c/255);
-   }
+   const u=i/(GN-1)*2-1,uw=u*w,edge=Math.min(1,uw*uw)*v;
+   pos[o]=uw*Ly.w*k*(1-.2*d);
+   pos[o+1]=v*Ly.l*k*(1-.1*d);
+   pos[o+2]=(Ly.cup*uw*uw*Ly.w*.75-Ly.curl*(1-.9*d)*Math.pow(v,2.4)*Ly.l*.42+d*v*v*Ly.l*.4
+    +(1-.6*d)*.035*Ly.l*Math.sin((uw*2.2+v*1.6+Lx*.7)*Math.PI*1.5)*edge
+    +d*.09*Ly.l*Math.sin(i*2.3+Lx)*Math.cos(j*1.9+Lx*1.7))*k;
+   const e=Math.min(1,uw*uw*.8*v),ven=1+(1-d)*.05*Math.sin(uw*16+Lx);
+   for(let q=0;q<3;q++){let c=dark[q]+(bl[q]-dark[q])*t1;c+=(lite[q]-c)*e;col[o+q]=c*ven}
    o+=3;
   }
  }
- p.geo.attributes.position.needsUpdate=true;p.geo.attributes.color.needsUpdate=true;p.geo.computeVertexNormals();
+ geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeVertexNormals();
 }
-const leafMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.88,metalness:0,side:THREE.DoubleSide});
-const stemMat=new THREE.MeshStandardMaterial({color:0x52663a,roughness:.92});
-function makeLeaf(len,wid,phase){
- const rows=19,cols=11,pos=[],idx=[],colors=[];
- for(let j=0;j<rows;j++){
-  const v=j/(rows-1),baseW=Math.pow(Math.sin(Math.PI*v),.78)*wid;
-  for(let i=0;i<cols;i++){
-   const u=i/(cols-1)*2-1;
-   const serration=(.035*Math.sin(v*len*3.1+phase)+.018*Math.sin(v*len*6.7+phase*1.7))*Math.pow(Math.abs(u),7);
-   const w=baseW*(1+serration);
-   pos.push(u*w,v*len,Math.sin(v*Math.PI)*.72*(1-Math.abs(u))+Math.sin(v*11+phase)*.055*Math.abs(u));
-   const shade=.78+.19*Math.sin(v*Math.PI)+.05*Math.cos(u*3+phase)+.12*Math.exp(-Math.abs(u)*24);colors.push(.20*shade,.34*shade,.13*shade);
-  }
- }
- for(let j=0;j<rows-1;j++)for(let i=0;i<cols-1;i++){
-  const a=j*cols+i;idx.push(a,a+cols,a+1,a+1,a+cols,a+cols+1);
- }
- const geo=new THREE.BufferGeometry();
- geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(idx);geo.computeVertexNormals();
- const leaf=new THREE.Mesh(geo,leafMat);leaf.castShadow=true;return leaf;
-}
-const stemGeo=new THREE.CylinderGeometry(.42,.68,1,7,1);
-const calyxGeo=new THREE.ConeGeometry(.72,.9,5);
-const NR=64,roses=[];
-for(let i=0;i<NR;i++){
- const y=1-2*(i+.5)/NR,rr=Math.sqrt(1-y*y),th=i*2.39996+R()*.25;
- const dir=new Vector3(Math.cos(th)*rr,y,Math.sin(th)*rr).normalize();
- const size=3.1+R()*3.0;
- const g=new THREE.Group();
- const stem=new THREE.Mesh(stemGeo,stemMat);
- stem.scale.y=size*1.05;stem.rotation.x=Math.PI/2;stem.position.z=-size*.55;stem.castShadow=true;g.add(stem);
- for(let leafNo=0;leafNo<2+(R()>.65?1:0);leafNo++){
-  const leaf=makeLeaf(size*(.62+R()*.28),size*(.19+R()*.1),R()*TAU);
-  const side=leafNo%2?1:-1;
-  leaf.position.set(side*size*(.12+R()*.12),-size*(.18+R()*.28),-size*(.35+R()*.16));
-  leaf.rotation.z=side*(.55+R()*.8);leaf.rotation.x=side*(.25+R()*.35);g.add(leaf);
- }
- for(let spine=0;spine<3;spine++){
-  const thorn=new THREE.Mesh(thornGeo,thornMat),a=spine/3*TAU+R()*.4;
-  thorn.position.set(Math.cos(a)*size*.28,-size*(.22+spine*.2),-size*.42);thorn.scale.set(.42,size*.16,.42);thorn.rotation.z=a;thorn.rotation.x=Math.PI*.42;g.add(thorn);
- }
- for(let sepal=0;sepal<5;sepal++){
-  const c=new THREE.Mesh(calyxGeo,leafMat);
-  const a=sepal/5*TAU;c.position.set(Math.cos(a)*size*.28,Math.sin(a)*size*.28,-size*.04);
-  c.scale.set(.7,size*.24,.7);c.rotation.z=a;c.rotation.x=Math.PI*.62;g.add(c);
- }
- const depth=RC*(.16+.76*Math.cbrt((i+.5)/NR));
- g.position.copy(dir).multiplyScalar(depth);ballSpin.add(g);
- const qBase=new Quaternion().setFromUnitVectors(ZAX,dir).multiply(new Quaternion().setFromAxisAngle(ZAX,R()*TAU));
- const rose={g,qBase,size,dphi:R()*TAU,droop:.25+R()*.95,petals:[]};
- LAYERS.forEach((Ly,Li)=>{for(let k=0;k<Ly.n;k++){
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(GN*GN*3),3));
-  geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(GN*GN*3),3));
-  geo.setIndex(petalIdx);
-  const mesh=new THREE.Mesh(geo,petalMat);mesh.castShadow=true;mesh.frustumCulled=false;g.add(mesh);
-  rose.petals.push({mesh,geo,L:Li,rose,a:k/Ly.n*TAU+Li*.55+R()*.5,ph:R()*TAU,
-   Wd:Ly.Wd*size*(.78+R()*.42),Ln:Ly.Ln*size*(.78+R()*.42),cup:.45+R()*.9,curl:.18+R()*.95,fold:(R()-.5)*.28,edgePhase:R()*TAU,asym:(R()-.5)*.16,shade:(R()-.5)*18,tint:[R()*26-13,R()*18-9,R()*18-9],tauJ:(R()-.5)*.3,
-   g:1});
- }});
- roses.push(rose);
-}
-
-/* ---------- 状态 ---------- */
-let state=0,x=X0,vel=0,d=0,dT=0,toggles=0,builtD=-1;
-let dragging=false,moved=false,sx=0,gdx=0;
-let dt=.016,T=0,last=performance.now(),lastBg='',lastBuild=0,lastPaintD=-1,raf=0,activeUntil=0,inView=true;
-/* 花瓣始终留在花朵上，不生成掉落物 */
-
 function rebuild(){
- vines.forEach(v=>updateVine(v,d));updateThorns(d);
- roses.forEach(r=>r.petals.forEach(p=>fillPetal(p,d)));
+ updateCanes();updateThorns();updateLeaves();
+ for(let Lx=0;Lx<LAYERS.length;Lx++)fillLayer(Lx);
+ texDirty=true;
 }
-const _q=new Quaternion(),_qd=new Quaternion(),_ax=new Vector3(),_r=new Vector3(),_t=new Vector3(),_xp=new Vector3(),_yp=new Vector3(),_zp=new Vector3(),_bm=new Matrix4();
+
+/* ---------- 刺扎进泥土：逐根检测 ---------- */
+function contacts(){
+ ballRoot.updateMatrixWorld(true);
+ const e=ballSpin.matrixWorld.elements;let n=0;
+ for(let k=0;k<NTH;k++){
+  if(!tipVis[k]){inS[k]=0;continue}
+  const tx=tip[k*3],ty=tip[k*3+1],tz=tip[k*3+2];
+  const wz=e[2]*tx+e[6]*ty+e[10]*tz+e[14];
+  if(wz>SOIL_Z+4){inS[k]=0;continue}
+  const wx=e[0]*tx+e[4]*ty+e[8]*tz+e[12],wy=e[1]*tx+e[5]*ty+e[9]*tz+e[13];
+  if(wz<SOIL_Z+soilT(wx,wy)-.15){if(!inS[k]){inS[k]=1;if(n++<40)puncture(wx,wy)}}else inS[k]=0;
+ }
+}
+
+/* ---------- 花瓣：摆放、脱落、重生 ---------- */
+const _q=new Quaternion(),_qd=new Quaternion(),_rq=new Quaternion(),_ax=new Vector3(),_r=new Vector3(),_t=new Vector3();
+const _xp=new Vector3(),_yp=new Vector3(),_zp=new Vector3(),_bm=new Matrix4(),_mr=new Matrix4(),_mp=new Matrix4(),_p2=new Vector3(),_one=new Vector3(1,1,1);
+const _wm=new Matrix4(),_wpos=new Vector3(),_wq=new Quaternion(),_wsc=new Vector3(),_qw=new Quaternion(),_ax2=new Vector3();
+function detach(p){
+ ballRoot.updateMatrixWorld(true);
+ _wm.multiplyMatrices(ballSpin.matrixWorld,p.M).decompose(_wpos,_wq,_wsc);
+ const out=_wpos.clone().sub(new Vector3(ballRoot.position.x,0,ZC)).normalize();
+ p.f={pos:_wpos.clone(),q:_wq.clone(),s:_wsc.clone(),
+  v:new Vector3(out.x*12+(Math.random()-.5)*20+vel*.3,out.y*12+(Math.random()-.5)*20,out.z*6),
+  w:new Vector3((Math.random()-.5)*6,(Math.random()-.5)*6,(Math.random()-.5)*6),
+  rest:false,zoff:Math.random(),qFlat:new Quaternion().setFromAxisAngle(ZAX,Math.random()*TAU)};
+ layerMesh[p.L].setMatrixAt(p.idx,ZERO);p.gone=true;p.g=0;fallen.push(p);
+}
+function regrow(p){
+ fallLayer[p.L].setMatrixAt(p.idx,ZERO);
+ const k=fallen.indexOf(p);if(k>=0)fallen.splice(k,1);
+ p.f=null;p.gone=false;p.g=0;
+}
 function updateRoses(){
  for(const r of roses){
   _qd.setFromAxisAngle(_ax.set(Math.cos(r.dphi),Math.sin(r.dphi),0),d*r.droop);
-  r.g.quaternion.copy(r.qBase).multiply(_qd);
+  _rq.copy(r.qBase).multiply(_qd);
+  _pp.copy(r.dir).multiplyScalar(r.rad);_mr.compose(_pp,_rq,_one);
   for(const p of r.petals){
+   if(p.gone){if(d<p.fall-.03)regrow(p);else continue}
    p.g=Math.min(1,p.g+dt*2.2);
-   const Ly=LAYERS[p.L];
-   const tau=Ly.tau*(1-.3*d)+p.tauJ+.03*Math.sin(T*1.6+p.ph)*(1-d);
+   const Ly=LAYERS[p.L],tau=Ly.tau*(1-.3*d)+p.tauJ+.03*Math.sin(T*1.5+p.ph)*(1-d);
    const ca=Math.cos(p.a),sa=Math.sin(p.a);
    _r.set(ca,sa,0);_t.set(-sa,ca,0);
    _yp.set(0,0,Math.cos(tau)).addScaledVector(_r,Math.sin(tau));
    _xp.copy(_t).negate();_zp.crossVectors(_xp,_yp);
    _bm.makeBasis(_xp,_yp,_zp);_q.setFromRotationMatrix(_bm);
-   const rho=Ly.rho*r.size*(1-.3*d);
-   p.mesh.position.set(ca*rho,sa*rho,Ly.h*r.size);
-   p.mesh.quaternion.copy(_q);
-   p.mesh.scale.setScalar(ease(p.g));
+   const rho=Ly.rho*r.size*(1-.25*d),gs=ease(p.g)*r.size;
+   _p2.set(ca*rho,sa*rho,Ly.h*r.size);_ps.set(gs*p.sx,gs*p.sy,gs*p.sz);
+   _mp.compose(_p2,_q,_ps);p.M.multiplyMatrices(_mr,_mp);
+   if(d>=p.fall){detach(p);continue}
+   layerMesh[p.L].setMatrixAt(p.idx,p.M);
   }
  }
+ layerMesh.forEach(m=>{m.instanceMatrix.needsUpdate=true});
+}
+function updateFallen(){
+ const bx=ballRoot.position.x;
+ for(const p of fallen){
+  const f=p.f;
+  if(!f.rest){
+   f.v.z-=240*dt;f.v.multiplyScalar(Math.exp(-dt*.5));f.pos.addScaledVector(f.v,dt);
+   const wl=f.w.length();if(wl>1e-4){_ax2.copy(f.w).divideScalar(wl);_qw.setFromAxisAngle(_ax2,wl*dt);f.q.premultiply(_qw)}
+   f.w.multiplyScalar(Math.exp(-dt*.8));
+  }
+  /* 球体碰撞：花瓣沿球面滑落，被球推开 */
+  const dx=f.pos.x-bx,dy=f.pos.y,dz=f.pos.z-ZC,dl=Math.hypot(dx,dy,dz);
+  if(dl<RC2&&dl>1e-4){
+   const nx=dx/dl,ny=dy/dl,nz=dz/dl;f.pos.set(bx+nx*RC2,ny*RC2,ZC+nz*RC2);
+   const vn=f.v.x*nx+f.v.y*ny+f.v.z*nz;if(vn<0){f.v.x-=nx*vn;f.v.y-=ny*vn;f.v.z-=nz*vn}f.rest=false;
+  }
+  /* 泥土接触 */
+  const gz=SOIL_Z+soilT(f.pos.x,f.pos.y)+.3+f.zoff*.5;
+  if(f.pos.z<=gz){
+   f.pos.z=gz;if(f.v.z<0)f.v.z=0;f.v.x*=Math.exp(-dt*8);f.v.y*=Math.exp(-dt*8);
+   f.q.slerp(f.qFlat,1-Math.exp(-dt*5));f.rest=f.v.lengthSq()<4&&dl>RC2+1;
+  }
+  /* 不许飞出胶囊 */
+  const ex=Math.max(Math.abs(f.pos.x)-HL,0),er=Math.hypot(ex,f.pos.y);
+  if(er>TR-3){const s=(TR-3)/er;f.pos.y*=s;if(ex>0)f.pos.x=Math.sign(f.pos.x)*(HL+ex*s)}
+  _m.compose(f.pos,f.q,f.s);fallLayer[p.L].setMatrixAt(p.idx,_m);
+ }
+ fallLayer.forEach(m=>{m.instanceMatrix.needsUpdate=true});
 }
 function colors(){
- const t=clamp((x-X0)/(X1-X0));
- const bg=rgb(mix(hex('#f4ede4'),hex('#dcd8d2'),d));
+ const bg=rgbs(mix(hex('#120d0b'),hex('#0f0f0f'),d));
  if(bg!==lastBg){document.body.style.background=bg;lastBg=bg}
- setc(plateMat,mix(mix(hex('#e9e0d4'),hex('#c9c3bb'),d),mix(hex('#eba3b2'),hex('#8f8a85'),d),ease(t)));
- setc(rimMat,mix(hex('#efe6da'),hex('#b9b4ac'),d));
- /* 无球核材质：枯萎颜色只作用于植物 */
- setc(vineMat,ramp(C_VINE,d));
- setc(thornMat,ramp(C_THORN,d));
+ setc(rimMat.color,mix(hex('#8c6c3c'),hex('#4e4638'),d));
+ setc(caneMat.color,ramp(C_CANE,d));
+ setc(thornMat.color,ramp(C_THORN,d));
+ setc(leafMat.color,ramp(C_LEAF,d));
+ setc(petalMat.emissive,mix(hex('#3a0510'),[0,0,0],d));
+ soilMat.roughness=.9+.1*d;
 }
-function invalidate(ms=900){
- activeUntil=Math.max(activeUntil,performance.now()+ms);
- if(!raf&&inView&&!document.hidden)raf=requestAnimationFrame(frame);
-}
+
+/* ---------- 主循环 ---------- */
 function frame(now){
- raf=0;
- if(!inView||document.hidden)return;
  dt=Math.min(.05,(now-last)/1000);last=now;T=now/1000;
  if(!dragging){const tx=state?X1:X0;vel+=(170*(tx-x)-15*vel)*dt;x+=vel*dt}
  x=clamp(x,X0-4,X1+4);
  d+=(dT-d)*(1-Math.exp(-dt*1.8));if(Math.abs(dT-d)<.0004)d=dT;
- const moving=dragging||Math.abs(vel)>.08||Math.abs(dT-d)>.0005||builtD<0||now<activeUntil;
- if(builtD!==d&&(builtD<0||now-lastBuild>90||Math.abs(d-builtD)>.018||d===dT)){
-  rebuild();builtD=d;lastBuild=now;
- }
- ballRoot.position.set(x,0,Z0);
- ballSpin.rotation.set(0,(x-X0)/36,0);
- if(moving){updateRoses();colors()}
+ if(builtD!==d&&(d===dT||now-lastBuild>45)){rebuild();builtD=d;lastBuild=now}
+ ballRoot.position.set(x,0,ZC);
+ ballSpin.rotation.set(Math.sin(T*.8)*.03*(1-d),(x-X0)/38+Math.sin(T*1.1)*.03*(1-d),0);
+ decal.position.x=x;
+ if(Math.abs(x-lastBX)>.05){stampBall(x);lastBX=x}
+ contacts();
+ if(soilDirty&&now-lastSoil>33){soilUpdate();soilDirty=false;lastSoil=now}
+ if(texDirty&&now-lastTex>60){composeSoil();texDirty=false;lastTex=now}
+ updateRoses();updateFallen();colors();
  renderer.render(scene,camera);
  rs.classList.toggle('show',dT>=1&&d>.97);
- if(moving)raf=requestAnimationFrame(frame);
+ requestAnimationFrame(frame);
 }
 function resize(){
- renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.35));
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
  renderer.setSize(cv.clientWidth,cv.clientHeight,false);
- camera.aspect=cv.clientWidth/cv.clientHeight;camera.updateProjectionMatrix();invalidate(200);
+ camera.aspect=cv.clientWidth/cv.clientHeight;camera.updateProjectionMatrix();
 }
 
 /* ---------- 交互：点击切换，也可拖动 ---------- */
 const toLocal=e=>{const r=cv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*W-W/2,y:-((e.clientY-r.top)/r.height*H-H/2)}};
 function reg(){toggles++;dT=Math.min(1,toggles/N)}
-function flip(){state=1-state;reg();invalidate(1800)}
+function flip(){state=1-state;reg()}
 cv.addEventListener('pointerdown',e=>{
  const p=toLocal(e);
- if(Math.abs(p.x)>L+TR+10||Math.abs(p.y)>TR+10)return;
- cv.setPointerCapture(e.pointerId);dragging=true;moved=false;sx=p.x;gdx=x-p.x;invalidate(1800);
+ if(Math.abs(p.x)>HL+TR+10||Math.abs(p.y)>TR+10)return;
+ cv.setPointerCapture(e.pointerId);dragging=true;moved=false;sx=p.x;gdx=x-p.x;
 });
 cv.addEventListener('pointermove',e=>{
  if(!dragging)return;const p=toLocal(e);
  if(Math.abs(p.x-sx)>5)moved=true;
- if(moved){x=clamp(p.x+gdx,X0-3,X1+3);vel=0;invalidate(1800)}
+ if(moved){x=clamp(p.x+gdx,X0-3,X1+3);vel=0}
 });
 const up=()=>{
  if(!dragging)return;dragging=false;
  if(!moved)flip();
- else{const tg=x>0?1:0;if(tg!==state){state=tg;reg()}invalidate(1800)}
+ else{const tg=x>0?1:0;if(tg!==state){state=tg;reg()}}
 };
 cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
 addEventListener('keydown',e=>{if(e.code==='Space'||e.key==='Enter'){e.preventDefault();flip()}});
-rs.onclick=()=>{toggles=0;dT=0;invalidate(1800)};
+rs.onclick=()=>{toggles=0;dT=0};
 addEventListener('resize',resize);
-const visibility=new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;if(inView){last=performance.now();invalidate(300)}else if(raf){cancelAnimationFrame(raf);raf=0}},{threshold:0.01});
-visibility.observe(cv);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){last=performance.now();invalidate(300)}else if(raf){cancelAnimationFrame(raf);raf=0}});
-resize();invalidate(300);
+resize();soilUpdate();composeSoil();requestAnimationFrame(frame);
 })();
 </script>
 </body>
