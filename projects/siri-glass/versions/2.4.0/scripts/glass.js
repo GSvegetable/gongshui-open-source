@@ -2,7 +2,7 @@
  *
  * 以 2.2.0 为基线（2.3.0 的黑顶比例 / 第四色层改动已撤回），
  * 所有视觉常数集中到 TUNING，可用 URL 参数实时覆盖，例如：
- *   index.html?rimTop=0.2&waveGain=0.5&specPow=60
+ *   index.html?rimTop=0.2&specPow=60
  * 默认值 = 2.2.0 的数值，唯一新增项 rimTop 默认 0.10。
  *
  * 材质取 Apple Liquid Glass 的 crystal 档：无磨砂、整体穹顶折射、
@@ -14,8 +14,6 @@
 
   /* ───────────────────────── 可调参数 ───────────────────────── */
   const TUNING = {
-    /* Siri GLSL 声波 / 流体圆点的整体增益 */
-    waveGain: 0.62,
     /* 玻璃 */
     fresnelMix: 0.75, fresnelMax: 0.42,
     specPow: 46.0, specGain: 0.40,
