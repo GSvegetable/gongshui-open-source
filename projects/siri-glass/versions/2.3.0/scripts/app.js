@@ -28,8 +28,10 @@
     el.style.cssText = 'position:fixed;display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;z-index:2147483647;pointer-events:none;touch-action:none;appearance:none;-webkit-appearance:none;cursor:pointer;-webkit-tap-highlight-color:transparent;';
     doc.body.appendChild(el);
   });
+  let hitBounds = null;
   function updateBubbleHitAreas(left, top, width, splitY, bottom) {
     const mid = Math.max(top + 1, Math.min(bottom - 1, splitY));
+    hitBounds = { left: left, right: left + width, top: top, splitY: mid, bottom: bottom };
     upperHit.style.left = lowerHit.style.left = left + 'px';
     upperHit.style.width = lowerHit.style.width = width + 'px';
     upperHit.style.top = top + 'px';
@@ -59,6 +61,16 @@
   lowerHit.addEventListener('pointerdown', enterProcessingFromHit, { passive: false });
   upperHit.addEventListener('click', function (e) { if (e.detail === 0) collapseFromHit(e); });
   lowerHit.addEventListener('click', function (e) { if (e.detail === 0) enterProcessingFromHit(e); });
+  // Capture at document level as a touch fallback. This runs before any
+  // underlying canvas/button can consume the pointer, using the same live
+  // bubble bounds that drive the visible shader split.
+  doc.addEventListener('pointerdown', function (e) {
+    if (!open || morph.value <= 0.94 || !hitBounds) return;
+    const x = e.clientX, y = e.clientY;
+    if (x < hitBounds.left || x > hitBounds.right || y < hitBounds.top || y > hitBounds.bottom) return;
+    if (y >= hitBounds.splitY) enterProcessingFromHit(e);
+    else collapseFromHit(e);
+  }, true);
 
   let renderer = null;
   let rendererError = '';
