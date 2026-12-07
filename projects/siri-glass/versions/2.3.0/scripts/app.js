@@ -18,6 +18,39 @@
   const islandHit = $('#island-hit');
   const hint = $('#hint');
 
+  // 明确的上下半区触控层：不再依赖 document 坐标猜测点击位置。
+  const upperHit = doc.createElement('button');
+  const lowerHit = doc.createElement('button');
+  upperHit.type = lowerHit.type = 'button';
+  upperHit.setAttribute('aria-label', '收起 Siri 气泡');
+  lowerHit.setAttribute('aria-label', '进入 Siri 处理状态');
+  [upperHit, lowerHit].forEach(function (el) {
+    el.style.cssText = 'position:fixed;display:block;padding:0;margin:0;border:0;border-radius:0;background:transparent;z-index:4;pointer-events:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;';
+    doc.body.appendChild(el);
+  });
+  function updateBubbleHitAreas(left, top, width, splitY, bottom) {
+    const mid = Math.max(top + 1, Math.min(bottom - 1, splitY));
+    upperHit.style.left = lowerHit.style.left = left + 'px';
+    upperHit.style.width = lowerHit.style.width = width + 'px';
+    upperHit.style.top = top + 'px';
+    upperHit.style.height = (mid - top) + 'px';
+    lowerHit.style.top = mid + 'px';
+    lowerHit.style.height = Math.max(1, bottom - mid) + 'px';
+    const enabled = open && morph.value > 0.94;
+    upperHit.style.pointerEvents = lowerHit.style.pointerEvents = enabled ? 'auto' : 'none';
+  }
+  upperHit.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (open) toggle();
+  });
+  lowerHit.addEventListener('click', function (e) {
+    e.stopPropagation();
+    if (!open) return;
+    if (voice.micState !== 'on') voice.startSim();
+    processing = true;
+    doc.body.dataset.state = 'processing';
+  });
+
   let renderer = null;
   let rendererError = '';
   try {
@@ -141,6 +174,20 @@
       intro += (open ? dt / 0.65 : -dt / 0.35);
       intro = Math.max(0, Math.min(1, intro));
 
+      const bubbleTop = curCy - curHalfY;
+      const bubbleBottom = curCy + curHalfY;
+      const splitYCss = bubbleTop + Math.min(
+        curHalfY * 2,
+        Math.max(L.islandHalfY * 2, curHalfY * 1.08)
+      );
+      updateBubbleHitAreas(
+        window.innerWidth / 2 - curHalfX,
+        bubbleTop,
+        curHalfX * 2,
+        splitYCss,
+        bubbleBottom
+      );
+
       renderer.render({
         time: (now / 1000) * (processing ? 1.18 : 1),
         activity: processing ? 1 : 0,
@@ -148,7 +195,7 @@
         pill: [cx, pillCy * dpr, L.islandHalfX * dpr, L.islandHalfY * dpr],
         sq: [cx, sqCy * dpr, L.bubbleHalfX * dpr, L.bubbleHalfY * dpr],
         prog: eased,
-        splitY: (top + Math.min(curHalfY * 2, Math.max(L.islandHalfY * 2, curHalfY * 1.08))) * dpr,
+        splitY: splitYCss * dpr,
         soft: lerp(1.2, 13, eased) * dpr,
         gate: eased,
         curve: eased * curHalfY * dpr * 0.10,
@@ -171,36 +218,7 @@
   islandHit.addEventListener('click', toggle);
 
   /* 气泡分区点击：黑顶收起，透明玻璃区保持展开并持续运行。 */
-  doc.addEventListener('click', function (e) {
-    // 胶囊点击由 islandHit 自己处理，忽略其冒泡，避免刚展开就立刻收起。
-    if (islandHit.contains(e.target) || !open) return;
-
-    L.compute();
-    const x = e.clientX;
-    const y = e.clientY;
-    const left = window.innerWidth / 2 - L.bubbleHalfX;
-    const right = window.innerWidth / 2 + L.bubbleHalfX;
-    const top = L.islandTop;
-    const bottom = top + L.bubbleHalfY * 2;
-
-    if (x < left || x > right || y < top || y > bottom) return;
-
-    const splitY = top + Math.min(
-      L.bubbleHalfY * 2,
-      Math.max(L.islandHalfY * 2, L.bubbleHalfY * 1.08)
-    );
-
-    if (y < splitY) {
-      toggle();
-      return;
-    }
-
-    // 透明区进入持续处理态：不改变形变目标、不重置 intro 或波纹时钟。
-    if (voice.micState !== 'on') voice.startSim();
-    processing = true;
-    doc.body.dataset.state = 'processing';
-    e.preventDefault();
-  });
+  // 点击命中由明确的上下半区按钮负责。
   doc.addEventListener('keydown', function (e) {
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     else if (e.key === 'Escape' && open) { e.preventDefault(); toggle(); }
