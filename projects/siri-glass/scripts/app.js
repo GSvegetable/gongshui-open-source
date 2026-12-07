@@ -167,6 +167,43 @@
   /* ───────────────────────── 交互 ───────────────────────── */
 
   islandHit.addEventListener('click', toggle);
+
+  /*
+   * 展开后把气泡分成两个独立触控区域：
+   * - 黑色上半区：收回灵动岛
+   * - 透明下半区：保持展开，不切换状态、不重置动画时钟
+   *
+   * 之前只有胶囊命中区绑定 toggle，气泡本身没有稳定的分区处理。
+   * 这里在文档层做坐标命中，避免透明区域的点击误触发整体切换。
+   */
+  doc.addEventListener('click', function (e) {
+    if (!open) return;
+
+    const x = e.clientX;
+    const y = e.clientY;
+    const centerX = window.innerWidth / 2;
+    const left = centerX - L.bubbleHalfX;
+    const right = centerX + L.bubbleHalfX;
+    const top = L.islandTop;
+    const bottom = L.islandTop + L.bubbleHalfY * 2;
+
+    if (x < left || x > right || y < top || y > bottom) return;
+
+    const splitY = top + Math.min(
+      L.bubbleHalfY * 2,
+      Math.max(L.islandHalfY * 2, L.bubbleHalfY * 0.84)
+    );
+
+    if (y < splitY) {
+      toggle();
+      return;
+    }
+
+    // 透明玻璃区是保持 Siri 气泡运行的区域，不应触发收起或重启动画。
+    // 无麦克风时确保模拟音量驱动仍处于运行状态。
+    if (voice.micState !== 'on') voice.startSim();
+    e.preventDefault();
+  });
   doc.addEventListener('keydown', function (e) {
     if (e.code === 'Space') { e.preventDefault(); toggle(); }
     else if (e.key === 'Escape' && open) { e.preventDefault(); toggle(); }
