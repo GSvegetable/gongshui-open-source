@@ -38,11 +38,9 @@
     if (e.cancelable) e.preventDefault();
     e.stopPropagation();
     if (y >= hitBounds.splitY) {
-      if (!processing) {
-        processing = true;
-        doc.body.dataset.state = 'processing';
-        if (voice.micState !== 'on') voice.startSim();
-      }
+      /* 点玻璃：让它收拢思考 */
+      setState('thinking');
+      if (voice.micState !== 'on') voice.startSim();
     } else if (open) {
       toggle();
     }
@@ -93,21 +91,38 @@
 
   /* ───────────────────────── 形变 ───────────────────────── */
 
-  const forceProcessingPreview = new URLSearchParams(window.location.search).get('state') === 'processing';
-  const morph = { value: 0, vel: 0, target: forceProcessingPreview ? 1 : 0 };
-  let open = forceProcessingPreview;
-  let processing = forceProcessingPreview;
+  const forceThinkingPreview = new URLSearchParams(window.location.search).get('state') === 'thinking';
+  const morph = { value: 0, vel: 0, target: forceThinkingPreview ? 1 : 0 };
+  let open = forceThinkingPreview;
+  /* idle（只有灵动岛）→ listening（水滴挂出、随声音亮起）→ thinking（收拢思考）→ listening …
+     关闭后回到 idle：玻璃滑回岛里，什么都不画。 */
+  let state = forceThinkingPreview ? 'thinking' : 'idle';
+  let quietFor = 0;
+  let stateFor = 0;
   let intro = 0;
+
+  const HINTS = { idle: '轻点灵动岛', listening: '正在聆听…', thinking: '思考中…' };
+
+  function setState(next) {
+    if (state === next) return;
+    state = next;
+    quietFor = 0;
+    stateFor = 0;
+    doc.body.dataset.state = state;
+    if (hint) hint.textContent = HINTS[state] || HINTS.idle;
+  }
 
   function toggle() {
     open = !open;
-    processing = false;
     morph.target = open ? 1 : 0;
-    doc.body.dataset.state = open ? 'open' : 'closed';
-    if (open && voice.micState !== 'on' && voice.available()) voice.enableMic();
-    if (open) voice.startSim();
-    else voice.stopSim();
-    if (hint) hint.classList.add('is-hidden');
+    if (open) {
+      setState('listening');
+      if (voice.micState !== 'on' && voice.available()) voice.enableMic();
+      voice.startSim();
+    } else {
+      setState('idle');
+      voice.stopSim();
+    }
   }
 
   /* ───────────────────────── 壁纸 ───────────────────────── */
@@ -178,13 +193,21 @@
       intro += (open ? dt / 0.65 : -dt / 0.35);
       intro = Math.max(0, Math.min(1, intro));
 
+      /* 静音一拍就收拢思考；思考至少停留一会儿，再出声才回到聆听 */
+      stateFor += dt;
+      if (open) {
+        const loud = voice.level > 0.16;
+        quietFor = loud ? 0 : quietFor + dt;
+        if (state === 'listening' && quietFor > 1.5) setState('thinking');
+        else if (state === 'thinking' && stateFor > 2.2 && loud) setState('listening');
+      }
+
       const level = 0.42 + 0.58 * Math.max(voice.level, 0.30 + 0.18 * Math.sin(now / 900));
       const bubbleTop = curCy - curHalfY;
       const bubbleBottom = curCy + curHalfY;
-      const splitYCss = bubbleTop + Math.min(
-        curHalfY * 2,
-        Math.max(L.islandHalfY * 2, curHalfY * 0.84)
-      );
+      /* 黑顶只保留灵动岛自己的高度，下面整片都是玻璃 */
+      const splitYCss = bubbleTop + Math.min(curHalfY * 2, L.islandHalfY * 2 + curHalfY * 0.10);
+      doc.documentElement.style.setProperty('--hint-top', Math.round((open ? bubbleBottom + 16 : L.islandTop + L.islandHalfY * 2 + 12)) + 'px');
       updateBubbleHitAreas(
         window.innerWidth / 2 - curHalfX,
         bubbleTop,
@@ -193,10 +216,11 @@
         bubbleBottom
       );
 
+      const thinking = state === 'thinking';
       renderer.render({
-        time: (now / 1000) * (processing ? 1.45 : 1),
-        activity: processing ? 1 : 0,
-        waveAmp: processing ? 1.9 : 0,
+        time: (now / 1000) * (thinking ? 1.45 : 1),
+        activity: thinking ? 1 : 0,
+        waveAmp: open ? (thinking ? 1.25 : 1.0) * intro : 0,
         waveScale: 0.85,
         zoom: 1.0,
         bubble: [cx, cy, curHalfX * dpr, curHalfY * dpr],
@@ -228,7 +252,7 @@
   /*
    * 展开后把气泡分成两个独立触控区域：
    * - 黑色上半区：收回灵动岛
-   * - 透明下半区：进入独立的 processing 态，保持展开并增强波纹
+   * - 透明下半区：让水滴收拢，进入 thinking 态
    *
    * 之前只有胶囊命中区绑定 toggle，气泡本身没有稳定的分区处理。
    * 这里在文档层做坐标命中，避免透明区域的点击误触发整体切换。
@@ -252,11 +276,9 @@
   window.addEventListener('orientationchange', onResize);
 
   onResize();
-  if (forceProcessingPreview) {
-    doc.body.dataset.state = 'processing';
-    if (hint) hint.classList.add('is-hidden');
-    voice.startSim();
-  }
+  doc.body.dataset.state = state;
+  if (hint) hint.textContent = HINTS[state] || HINTS.idle;
+  if (forceThinkingPreview) voice.startSim();
   if (rendererError && hint) {
     hint.textContent = rendererError;
     hint.classList.add('is-error');

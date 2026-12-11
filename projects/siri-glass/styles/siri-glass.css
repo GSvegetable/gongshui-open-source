@@ -17,7 +17,7 @@ button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;
 #island-hit:focus-visible{outline:2px solid rgba(90,120,220,.55);outline-offset:6px}
 
 #hint{
-  position:fixed;left:50%;top:calc(var(--island-bottom, 54px) + 12px);transform:translateX(-50%);
+  position:fixed;left:50%;top:var(--hint-top, calc(var(--island-bottom, 54px) + 12px));transform:translateX(-50%);
   z-index:3;font-size:12px;letter-spacing:.08em;color:rgba(30,32,38,.42);
   pointer-events:none;transition:opacity .45s ease;white-space:nowrap;
 }

@@ -87,6 +87,7 @@
   };
 
   Voice.prototype.loop = function () {
+    if (this._raf) return;
     const self = this;
     let last = performance.now();
     const tick = function (now) {

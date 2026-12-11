@@ -205,17 +205,24 @@ void main(){
     float bottom = smoothstep(-0.5, 0.95, ny);
     glass += rim * (vec3(0.72, 0.76, 0.86) * 0.10 + vec3(1.0, 0.98, 0.94) * bottom * 0.34);
     glass += innerLine * vec3(0.90, 0.92, 0.98) * (0.10 + 0.30 * bottom);
+    /* 浅色背景上把最外一圈压暗，玻璃才有体积 */
+    glass *= mix(1.0, 0.88, smoothstep(-7.0, 0.0, d));
 
     /* glsl-playground/liquid-glass.html · Siri Wave */
     vec3 wave = vec3(0.0);
     vec3 wglow = vec3(0.0);
-    if(uWaveAmp > 0.001){
+    /* 音量越大光越涨；思考时整束收拢 */
+    float vAmp = uWaveAmp * (0.40 + 0.45 * uVoice);
+    if(vAmp > 0.001){
       vec2 cw = (c - uBubble.xy + vec2(midOff.x, -midOff.y) * 0.5) / max(uZoom, 0.1);
-      float black1 = -(uSplitY - uBubble.y) / max(uBubble.w, 1.0);
-      vec2 wp = vec2(cw.x / max(uBubble.z, 1.0), -cw.y / max(uBubble.w, 1.0) - black1) / max(uWaveScale, 0.1);
+      /* 波纹居中在玻璃区域（黑顶下缘与水滴底缘之间），而不是贴着黑顶 */
+      float glassMid = (uSplitY + (uBubble.y + uBubble.w)) * 0.5;
+      float black1 = -(glassMid - uBubble.y) / max(uBubble.w, 1.0);
+      float tight = mix(1.0, 0.74, uActivity);
+      vec2 wp = vec2(cw.x / max(uBubble.z, 1.0), -cw.y / max(uBubble.w, 1.0) - black1) / max(uWaveScale * tight, 0.1);
       wglow = waveCol(wp, uTime, 7.0) * vec3(0.80, 0.95, 1.25);
       float below = smoothstep(0.7, -0.5, wp.y);
-      wave = (waveCol(wp, uTime, 1.0) + wglow * (0.25 + 0.6 * below)) * uWaveAmp;
+      wave = (waveCol(wp, uTime, 1.5) + wglow * (0.14 + 0.32 * below)) * vAmp;
     }
 
     /* 黑顶：气泡上半部分保持纯黑，下边界是一条微微下凹的软曲线 */
@@ -224,7 +231,7 @@ void main(){
     float black = 1.0 - smoothstep(-uSoft, uSoft, c.y - (uSplitY + curve));
     vec3 col = mix(glass, vec3(0.0), black);
     col += wave * (1.0 - black * 0.7905);
-    col += wglow * uWaveAmp * (rim * 0.22 + innerLine * 0.35) * (1.0 - black * 0.7905);
+    col += wglow * vAmp * (rim * 0.22 + innerLine * 0.35) * (1.0 - black * 0.7905);
 
     outCol = vec4(col, mask);
   }
@@ -249,29 +256,31 @@ void main(){
     c.height = Math.max(2, Math.round(h));
     const x = c.getContext('2d');
 
-    /* 冷灰底，近似真机截图里的壁纸 */
+    /* 浅色底：玻璃要折射得出东西，壁纸就不能是一张白纸 */
     const g = x.createLinearGradient(0, 0, w * 0.2, h);
-    g.addColorStop(0, '#e9e9ec');
-    g.addColorStop(0.45, '#dcdce0');
-    g.addColorStop(1, '#c9cad0');
+    g.addColorStop(0, '#f2eff1');
+    g.addColorStop(0.5, '#e6e7ee');
+    g.addColorStop(1, '#d6dae6');
     x.fillStyle = g;
     x.fillRect(0, 0, w, h);
 
-    /* 横向柔光带：给折射一个可读的参照 */
-    const band = x.createLinearGradient(0, h * 0.30, 0, h * 0.62);
-    band.addColorStop(0, 'rgba(255,255,255,0)');
-    band.addColorStop(0.5, 'rgba(255,255,255,.55)');
-    band.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = band;
-    x.fillRect(0, h * 0.30, w, h * 0.32);
-
-    /* 斜向冷色渐层 */
-    const diag = x.createLinearGradient(w, 0, 0, h);
-    diag.addColorStop(0, 'rgba(150,170,210,.16)');
-    diag.addColorStop(0.6, 'rgba(255,255,255,0)');
-    diag.addColorStop(1, 'rgba(120,140,180,.12)');
-    x.fillStyle = diag;
-    x.fillRect(0, 0, w, h);
+    /* 几团柔和的色斑，位置固定，气泡正好压在中间那几团上 */
+    const blobs = [
+      { x: 0.50, y: 0.13, r: 0.46, color: 'rgba(255, 168, 190, .50)' },
+      { x: 0.16, y: 0.24, r: 0.52, color: 'rgba(255, 198, 168, .52)' },
+      { x: 0.86, y: 0.20, r: 0.50, color: 'rgba(168, 204, 255, .52)' },
+      { x: 0.74, y: 0.80, r: 0.60, color: 'rgba(198, 172, 255, .44)' },
+      { x: 0.20, y: 0.84, r: 0.56, color: 'rgba(158, 232, 208, .42)' },
+      { x: 0.50, y: 0.52, r: 0.40, color: 'rgba(255, 238, 198, .40)' }
+    ];
+    blobs.forEach(function (b) {
+      const cx = b.x * w, cy = b.y * h, r = b.r * Math.max(w, h);
+      const rg = x.createRadialGradient(cx, cy, 0, cx, cy, r);
+      rg.addColorStop(0, b.color);
+      rg.addColorStop(1, 'rgba(255,255,255,0)');
+      x.fillStyle = rg;
+      x.fillRect(0, 0, w, h);
+    });
 
     /* 颗粒 */
     const img = x.getImageData(0, 0, c.width, c.height);
