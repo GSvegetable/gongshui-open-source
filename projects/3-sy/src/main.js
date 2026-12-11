@@ -39,6 +39,9 @@ import { hapticTick, hapticRelease, hapticReverse, watchTilt } from './effects.j
 const EMBED = new URLSearchParams(location.search).get('embed') === '1';
 if (EMBED) document.documentElement.classList.add('sy-embed');
 
+/* 纵向滚动归谁：'host'（默认，滚轮与纵向触摸留给宿主页面）或 'internal'（作品自己吃掉）。 */
+let scrollOwner = 'host';
+
 const stage = document.querySelector('#stage');
 const scene = new Scene(stage);
 const searchToggle = document.querySelector('#searchToggle');
@@ -441,6 +444,13 @@ if (EMBED) {
       return;
     }
 
+    // 宿主指定纵向滚动归谁：点开作品后由作品自己吃掉，卡片态留给宿主页面。
+    if (data.type === '3sy:scroll') {
+      scrollOwner = data.mode === 'internal' ? 'internal' : 'host';
+      document.documentElement.classList.toggle('sy-scroll-internal', scrollOwner === 'internal');
+      return;
+    }
+
     // 宿主直接点名某个状态（宿主的按钮就是这么切的）。
     if (data.type === '3sy:preset') {
       const index = Number(data.index);
@@ -470,8 +480,8 @@ if (EMBED) {
 stage.addEventListener(
   'wheel',
   (event) => {
-    // 嵌入模式：滚轮留给宿主页面滚动，作品不再抢。
-    if (!EMBED) event.preventDefault();
+    // 嵌入模式默认把滚轮留给宿主页面；宿主点名 internal 时作品自己吃掉。
+    if (!EMBED || scrollOwner === 'internal') event.preventDefault();
     const side = sideAt(event.clientX);
     if (side < 0) return;
     if (side === 0) {

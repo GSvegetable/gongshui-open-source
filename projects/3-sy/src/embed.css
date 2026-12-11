@@ -23,6 +23,11 @@ html.sy-embed .stage {
   touch-action: pan-y;
 }
 
+/* 宿主点名由作品自己吃掉纵向滚动时（点开作品之后），纵向触摸拖动也归作品。 */
+html.sy-embed.sy-scroll-internal .stage {
+  touch-action: none;
+}
+
 html.sy-embed .search-dock,
 html.sy-embed .status {
   display: none;
