@@ -63,6 +63,15 @@
 
 共享运行时支持 `data-target`、`data-width`、`data-height`、`data-ratio`、`data-min-height`、`data-label`、`data-loading`、`data-lang` 和 `data-timeout`。`data-frame-class` 与 `data-ready-on-load` 是宫水网站预览适配选项。
 
+## 暂停协议（宿主省算力）
+
+宿主可以给作品 iframe 发两条消息，让不可见或超出预算的作品停掉渲染循环：
+
+- `{ type: 'gongshui:embed:pause' }` —— 作品的 requestAnimationFrame 循环暂停，画布保留最后一帧
+- `{ type: 'gongshui:embed:resume' }` —— 继续渲染
+
+作品页在 `<head>` 最前面加载 `/_embed/pause-shim.js` 即自动支持（它排队暂停期间的 rAF 回调，恢复时用原生 rAF 重放）。Dual-Track Card Space 在自己的主循环里响应这两条消息；Pixel Orbit 由 `showcase.html` 把内部作品页 `display:none` 收起。没有装 shim 的作品会忽略消息，不影响既有行为。
+
 ## 项目专属 API
 
 ### Pixel Daylight Switch

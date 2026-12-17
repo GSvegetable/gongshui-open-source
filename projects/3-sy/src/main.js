@@ -659,12 +659,26 @@ function resize() {
 watchTilt(() => {});
 
 window.addEventListener('resize', resize);
+// 宿主卡片离屏时发 gongshui:embed:pause，滚回来再 resume：真的停掉逐帧循环。
+let pausedByHost = false;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     cancelAnimationFrame(state.raf);
     state.lastFrame = 0;
-  } else {
+  } else if (!pausedByHost) {
     state.raf = requestAnimationFrame(frame);
+  }
+});
+window.addEventListener('message', event => {
+  const data = event.data;
+  if (!data || typeof data !== 'object') return;
+  if (data.type === 'gongshui:embed:pause') {
+    pausedByHost = true;
+    cancelAnimationFrame(state.raf);
+    state.lastFrame = 0;
+  } else if (data.type === 'gongshui:embed:resume') {
+    pausedByHost = false;
+    if (!document.hidden) state.raf = requestAnimationFrame(frame);
   }
 });
 
