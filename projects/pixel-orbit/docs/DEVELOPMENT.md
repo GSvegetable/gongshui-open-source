@@ -11,7 +11,7 @@ This project is intentionally a small, dependency-free browser experience. It is
 - `index.html` is the GitHub Pages root entry. It redirects to the main experience and includes a normal anchor fallback.
 - `lab.html` is the parameter laboratory. Its scene selector switches between the full countryside and planet editors; it also documents CSS theme tokens and public instance methods.
 - `tests/smoke.mjs` uses Node.js built-ins only. It parses inline JavaScript, executes the actual renderer in an isolated VM, and checks important UI and lifecycle contracts.
-- `.github/workflows/quality.yml` runs the same smoke suite on relevant pushes and pull requests.
+- `.github/workflows/pixel-orbit-quality.yml` in the repository root runs the same smoke suite on relevant pushes and pull requests.
 
 ## Component lifecycle
 

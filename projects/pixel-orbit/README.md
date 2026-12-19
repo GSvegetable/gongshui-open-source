@@ -25,7 +25,7 @@
 
 ---
 
-## Latest release · v1.2.3
+## Latest release · v1.2.4
 
 - Adds `embed.js`: drop two lines into any page to embed the artwork, with the same API shape as Pixel Daylight Switch.
 - Adds `embed-demo.html` documenting both usage forms and every optional attribute.
@@ -215,8 +215,7 @@ Pixel Orbit は、時刻に合わせて景色が変化する、依存ライブ�
 ## Project structure
 
 ```text
--pixel-orbit/
-├── .github/workflows/quality.yml  # GitHub Actions quality gate
+projects/pixel-orbit/
 ├── tests/smoke.mjs                # Dependency-free syntax and feature checks
 ├── pixel-orbit.html               # Main countryside experience and renderer
 ├── pixel-orbit-planet.html        # Alternate pixel-planet visual experience
@@ -236,7 +235,7 @@ Run the checks locally with Node.js 18 or newer (no package installation require
 node tests/smoke.mjs
 ```
 
-The smoke suite parses every inline script, executes the real pixel renderer at representative times, checks non-empty and varied pixel output, and verifies key controls, localization, accessibility hooks, lifecycle cleanup, entry-point navigation and lab documentation. GitHub Actions runs the same checks on pushes and pull requests that touch the application, tests, documentation or workflow.
+The smoke suite parses every inline script, executes the real pixel renderer at representative times, checks non-empty and varied pixel output, and verifies key controls, localization, accessibility hooks, lifecycle cleanup, entry-point navigation and lab documentation. GitHub Actions runs the same checks on pushes and pull requests that touch the application, tests, documentation or workflow (repository-root `.github/workflows/pixel-orbit-quality.yml`).
 
 For implementation notes, component lifecycle expectations and known testing boundaries, see [Development guide](./docs/DEVELOPMENT.md).
 

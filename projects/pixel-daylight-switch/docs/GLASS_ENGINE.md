@@ -56,7 +56,8 @@ A browser does not expose arbitrary DOM pixels as a WebGL texture. Therefore thi
 - `shine`: highlight intensity.
 - `lift`, `seam`: original lens lift and pixel-seam controls.
 - `opacity`: glass opacity from `0–1`.
-- `ink`, `light`: RGB arrays in normalized `0–1`.\n- `shellDay`, `shellNight`, `hiNight`, `loNight`, `night`: day/night environment colors and blend amount, preserving the original renderer's lighting controls.
+- `ink`, `light`: RGB arrays in normalized `0–1`.
+- `shellDay`, `shellNight`, `hiNight`, `loNight`, `night`: day/night environment colors and blend amount, preserving the original renderer's lighting controls.
 - `dpr`: render pixel-ratio ceiling, default `2`.
 - `continuous`: redraw continuously for animated sources; set `false` for static sources and call `render()` when the source changes.
 

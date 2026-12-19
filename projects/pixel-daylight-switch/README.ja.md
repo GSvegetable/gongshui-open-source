@@ -39,7 +39,7 @@ Pixel Daylight Switch は、ドラッグ操作で昼・夕暮れ・夜を切り�
 | モバイルビルド | [ビルド情報](builds/README.md) · [GitHub Actions](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-mobile-build.yml) |
 | テスト結果 | [CI ワークフロー](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml) |
 | 更新履歴 | [CHANGELOG](docs/CHANGELOG.md) |
-| 不具合を報告する | [Issues](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-daylight-switch/issues) |
+| 不具合を報告する | [Issues](https://github.com/GSvegetable/gongshui-open-source/issues) |
 
 ## 主な機能
 
@@ -269,7 +269,6 @@ iOS は初回に `npm run mobile:ios:init`、以降は `npm run mobile:ios` を�
 
 ```text
 pixel-daylight-switch/
-├── .github/workflows/       # CI、モバイルビルド、npm 公開
 ├── assets/                  # シーンギャラリー画像
 ├── builds/                  # モバイルビルド情報
 ├── docs/                    # 統合ガイド、シーン制作ガイド、変更履歴

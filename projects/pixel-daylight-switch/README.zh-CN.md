@@ -39,7 +39,7 @@ Pixel Daylight Switch 是一个可拖动的昼夜切换 UI 组件。拖动玻璃
 | 获取移动端构建 | [构建说明与限制](builds/README.md) · [GitHub Actions 构建任务](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-mobile-build.yml) |
 | 查看自动化测试 | [CI 工作流](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml) |
 | 查看版本变化 | [更新日志](docs/CHANGELOG.md) |
-| 反馈问题 | [GitHub Issues](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-daylight-switch/issues) |
+| 反馈问题 | [GitHub Issues](https://github.com/GSvegetable/gongshui-open-source/issues) |
 
 ## 功能特点
 
@@ -269,7 +269,6 @@ iOS 首次创建使用 `npm run mobile:ios:init`，后续使用 `npm run mobile:
 
 ```text
 pixel-daylight-switch/
-├── .github/workflows/       # CI、原生移动端构建、npm 发布
 ├── assets/                  # 场景展示图片
 ├── builds/                  # 移动端构建说明
 ├── docs/                    # 集成指南、场景创作指南、更新日志

@@ -1,7 +1,7 @@
 # Repository guide
 
 > Repository: `GSvegetable/gongshui-open-source`  
-> Updated: 2026-12-07
+> Updated: 2026-12-19
 
 ## Scope and ownership
 
@@ -9,17 +9,19 @@ This repository is the source of truth for the independently developed works dis
 
 | # | Project | Source of truth | Standalone URL after deployment | Version |
 |---|---|---|---|---|
-| 1 | Pixel Daylight Switch | `projects/pixel-daylight-switch/` | `/pixel-daylight-switch/preview.html` | npm package 3.1.1 |
-| 2 | Pixel Orbit | `projects/pixel-orbit/` | `/showcase.html` | 1.2.3 |
-| 3 | Contributors Globe | `projects/contributors-globe/` | `/contributors-globe/` | 1.1.0 |
-| 4 | The Bookmark Hall | `projects/bookmark-hall/` | `/bookmark-hall/` | 1.1.0 |
-| 5 | Navigation Interaction System | `projects/navigation-interaction/` | `/navigation-interaction/` | 1.1.0 |
-| 6 | Liquid Mercury Toggle | `projects/liquid-toggle/` | `/liquid-toggle/` | 1.0.0 |
-| 7 | Chrome Cube | `projects/chrome-cube/` | `/chrome-cube/` | V4 (V3 archive) |
-| 8 | Marimba | `projects/marimba/` | `/marimba/` | Original interactive version |
-| 9 | Siri Glass | `projects/siri-glass/` | `/siri-glass/` (params: `/siri-glass/versions/params/`) | 2.3.0 |
+| 1 | Pixel Daylight Switch | `projects/pixel-daylight-switch/` | `/pixel-daylight-switch/` (`preview.html`) | npm package 3.1.1 |
+| 2 | Pixel Orbit | `projects/pixel-orbit/` | `/showcase.html` (also assembled at the site root) | 1.2.4 |
+| 3 | Contributors Globe | `projects/contributors-globe/` | `/contributors-globe/` | 1.3.0 |
+| 4 | The Bookmark Hall | `projects/bookmark-hall/` | `/bookmark-hall/` | 1.2.0 |
+| 5 | Red | `projects/red/` | `/red/` | pure-black visual study |
+| 6 | Liquid Mercury Toggle | `projects/liquid-toggle/` | `/liquid-toggle/` | Math Evolution 2.0.4 (default); archives 1.7.3, Math 3.1.0, Fourth 4.0.0 |
+| 7 | Chrome Cube | `projects/chrome-cube/` | `/chrome-cube/` | V4 current; V3 and V5 under `versions/` |
+| 8 | Marimba | `projects/marimba/` | `/marimba/` | original interactive version |
+| 9 | Siri Glass | `projects/siri-glass/` | `/siri-glass/` | 2.2.1; archives `versions/2.3.0/`, `versions/2.4.0/` |
+| 10 | Thorn Rose | `projects/thorn-switch/` | `/thorn-switch/`; 2.0 at `/thorn-switch/versions/2.0/` | 1.0 (root) + 2.0 |
+| 11 | 3_sy Dual-Track Card Space | `projects/3-sy/` | `/3-sy/` | 0.19.0, build copy of [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy) |
 
-The 3_sy Dual-Rail Card Space is also published from `projects/3-sy/`; its unique editable source remains [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy). It is shown as a special spanning artwork card on the website rather than a normal searchable/detail catalog entry.
+The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js` and the vendored `vendor/three.min.js`, Three.js r128). It is not a work of its own.
 
 Each project owns its implementation, assets, tests, version, changelog and dependency notices. There is no monorepo-wide product version or blanket license. Existing projects retain their own licensing terms. The Liquid Mercury Toggle retains the author's copyright and has no separate reuse license; do not infer a broad reuse license.
 
@@ -45,23 +47,20 @@ The standalone corridor accepts `{ type: "gongshui:bookmark-hall:data", items: [
 
 The standalone globe owns contributor data, geographic assets, language strings, and the open/close lifecycle. Its embed API exposes `selectWork()` and `onOpenWork()`.
 
-### Navigation Interaction System
-
-This project is an independent 24-button interaction specimen with a public `select()` / `onSelect()` API. Actual routing and application navigation remain in `gongshui-pages`.
-
 ### Liquid Mercury Toggle
 
 The toggle is a framework-free Web Component. Its primary renderer uses WebGL2 metaballs and reflective shading, with a Canvas 2D fallback. The embed loader runs it in an isolated iframe and exposes `setChecked()`, `setGlow()`, `setDisabled()`, `toggle()`, and `onChange()`. Incoming iframe messages are accepted only from the parent window; the host loader validates both source and origin.
 
 ## Deployment
 
-The root workflow `.github/workflows/deploy-project-sites.yml` assembles the published Pages site:
-- `projects/pixel-orbit/` → site root (preserves existing URLs);
-- `projects/pixel-daylight-switch/` → `/pixel-daylight-switch/`;
-- the extracted projects → `/contributors-globe/`, `/bookmark-hall/`, `/navigation-interaction/`, and `/liquid-toggle/`;
-- `projects/3-sy/dist/` → `/3-sy/`;
-- `projects/marimba/` → `/marimba/`;
-- `projects/siri-glass/` → `/siri-glass/` (the whole directory, so the parameter edition is published at `/siri-glass/versions/params/`).
+The root workflow `.github/workflows/deploy-project-sites.yml` assembles the published Pages site on every push to `main` that touches a project:
+- builds `projects/3-sy/` (`npm ci && npm run build`) and publishes `dist/` at `/3-sy/`;
+- mounts `projects/pixel-orbit/` at the site root (preserves existing URLs);
+- publishes `projects/_embed/` at `/_embed/`;
+- publishes every other project at `/<slug>/`: `/pixel-daylight-switch/`, `/contributors-globe/`, `/bookmark-hall/`, `/liquid-toggle/`, `/red/`, `/chrome-cube/`, `/marimba/`, `/siri-glass/`, `/thorn-switch/`;
+- validates the embed entry points and verifies the assembled `_site/` before deploying to GitHub Pages.
+
+The remaining workflows in `.github/workflows/` are the quality gates and release jobs for individual projects: `independent-projects-quality.yml`, `liquid-toggle-quality.yml`, `pixel-daylight-quality.yml`, `pixel-daylight-mobile-build.yml`, `pixel-daylight-npm-publish.yml` and `pixel-orbit-quality.yml`. GitHub only reads workflows from the repository-root `.github/workflows/`; there are no per-project workflow copies.
 
 Do not point website iframes at `/projects/...`; that prefix is source-only and is not part of the deployed URL.
 

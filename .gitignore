@@ -1,0 +1,8 @@
+# Dependencies and build output
+node_modules/
+dist/
+_site/
+
+# OS / logs
+.DS_Store
+*.log

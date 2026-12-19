@@ -3,7 +3,7 @@
   'use strict';
   const script = document.currentScript;
   if (!script) return;
-  const runtimeUrl = new URL('../_embed/runtime.js', script.src).href;
+  const runtimeUrl = new URL('../../../_embed/runtime.js', script.src).href;
   const load = () => window.GongshuiEmbedRuntime.mount({
     script,
     kind: 'siri-glass',

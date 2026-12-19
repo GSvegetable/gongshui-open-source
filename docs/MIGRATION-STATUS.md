@@ -1,5 +1,8 @@
 # Three-project extraction status
 
+> Historical record (2026-11-26). The Navigation Interaction System has since been removed from the repository and more works have been added; see [REPOSITORY-GUIDE.md](REPOSITORY-GUIDE.md) for the current structure, work list and deployment.  
+> 历史文档：仅记录 2026-11-26 三件作品源码抽取完成时的状态；其中的 Navigation Interaction System 已移除，当前情况以 [REPOSITORY-GUIDE.md](REPOSITORY-GUIDE.md) 为准。
+
 Updated: 2026-11-26
 
 **Completed source extraction and website cutover.**
