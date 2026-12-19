@@ -39,6 +39,9 @@
 
 <!-- Thorn Rose -->
 <script src="https://gsvegetable.github.io/gongshui-open-source/thorn-switch/embed.js"></script>
+
+<!-- Pixel Music Box -->
+<script src="https://gsvegetable.github.io/gongshui-open-source/pixel-music-box/embed.js"></script>
 ```
 
 每个 script 应放在各自希望显示作品的位置。需要精确控制布局、尺寸或挂载时机时，使用容器加 script：
@@ -55,9 +58,9 @@
 
 ## 统一合同
 
-十一件作品均提供独立的 `embed.js` 入口，默认使用跨域 iframe 隔离宿主 DOM、CSS 和运行时。每件作品保留自己的专属参数和 API，不强迫作品拥有相同的视觉、交互或数据模型。
+十二件作品均提供独立的 `embed.js` 入口，默认使用跨域 iframe 隔离宿主 DOM、CSS 和运行时。每件作品保留自己的专属参数和 API，不强迫作品拥有相同的视觉、交互或数据模型。
 
-共享 iframe 运行时位于 `/_embed/runtime.js`。Pixel Daylight Switch、Pixel Orbit、Contributors Globe、Bookmark Hall、Red、Chrome Cube、Marimba、Siri Glass、Thorn Rose 和 Dual-Track Card Space 的 loader 使用该运行时。Liquid Mercury Toggle 保留独立 loader，因为它需要管理多个已加载版本的 iframe 缓存；它遵循相同的公开生命周期和消息来源校验约定。
+共享 iframe 运行时位于 `/_embed/runtime.js`。Pixel Daylight Switch、Pixel Orbit、Contributors Globe、Bookmark Hall、Red、Chrome Cube、Marimba、Siri Glass、Thorn Rose、Pixel Music Box 和 Dual-Track Card Space 的 loader 使用该运行时。Liquid Mercury Toggle 保留独立 loader，因为它需要管理多个已加载版本的 iframe 缓存；它遵循相同的公开生命周期和消息来源校验约定。
 
 基础 API：
 - `element`、`iframe`、`ready`
@@ -106,6 +109,10 @@
 提供标准 iframe 生命周期 API。Marimba 必须由用户主动操作后启动声音；嵌入方不得尝试绕过浏览器的用户手势音频策略。
 
 Thorn Rose 的 `embed.js` 默认嵌入 2.0（`versions/2.0/index.html`）；1.0 仍可直接用 iframe 打开 `/thorn-switch/`。
+
+### Pixel Music Box
+
+提供标准 iframe 生命周期 API。声音必须由用户主动操作后才会开始（浏览器自动播放策略）：嵌入方不得尝试绕过这一限制。`?lang=zh-CN|en|ja` 切换界面文案；被宿主暂停时走带停住。
 
 ## 安全、隐私与许可
 

@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f5ecd9">
+<meta name="color-scheme" content="light">
+<title>像素八音盒 · Pixel Music Box</title>
+<style>
+  :root {
+    color-scheme: light;
+    --paper: #f5ecd9; --body: #e9dcc0; --ink: #211d15;
+    --gold: #f4bd3c; --gold-hi: #ffd36a;
+  }
+  html, body { margin: 0; height: 100%; background: var(--paper); overflow: hidden; }
+  body {
+    display: flex; flex-direction: column;
+    font: 900 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    color: var(--ink);
+    -webkit-user-select: none; user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  #stage { position: relative; flex: 1 1 auto; min-height: 0; }
+  #scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; outline: none; }
+  #scene:focus-visible { box-shadow: inset 0 0 0 3px var(--ink); }
+  .hud {
+    flex: 0 0 auto; display: flex; flex-wrap: nowrap; align-items: center; gap: 8px;
+    padding: 7px 10px calc(9px + env(safe-area-inset-bottom));
+    border-top: 3px solid var(--ink); background: var(--paper);
+  }
+  .hud button {
+    appearance: none; flex: 0 0 auto; padding: 6px 9px;
+    border: 3px solid var(--ink); border-radius: 3px;
+    background: var(--gold); color: var(--ink);
+    font: inherit; letter-spacing: .5px; white-space: nowrap;
+    box-shadow: 3px 4px 0 var(--ink); cursor: pointer;
+    transition: transform .1s cubic-bezier(.22,.8,.2,1), box-shadow .1s, background .2s;
+  }
+  .hud button:hover { background: var(--gold-hi); }
+  .hud button:active { transform: translate(2px, 3px); box-shadow: 1px 1px 0 var(--ink); }
+  .hud button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .hint { margin-left: auto; font-weight: 700; letter-spacing: .5px; opacity: .72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  @media (max-width: 560px) { .hint { display: none; } .hud { gap: 6px; padding-left: 8px; padding-right: 8px; } .hud button { padding: 6px 7px; } }
+  @media (max-width: 279px), (max-height: 169px) { .hud { display: none; } }
+  @media (prefers-reduced-motion: reduce) { .hud button { transition: none; } }
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="scene" tabindex="0" role="application" aria-label="像素八音盒：在纸带上打孔，纸带经过音梳时拨响音齿。方向键移动光标，回车打孔，空格播放或暂停。"></canvas></div>
+<div class="hud" id="hud">
+  <button id="btn-play" type="button" aria-pressed="true">❚❚ 暂停</button>
+  <button id="btn-random" type="button">随机</button>
+  <button id="btn-clear" type="button">清空</button>
+  <button id="btn-speed" type="button">速度 · 中</button>
+  <span class="hint" id="hint" role="status" aria-live="polite"></span>
+</div>
+<script>
+(() => {
+  'use strict';
+
+  /* ================= 固定参数 ================= */
+  const VERSION = '1.0.0';
+  const COLS = 16;            /* 一圈 16 步（4 拍 × 4 个十六分音符） */
+  const ROWS = 8;             /* 8 根音齿：C 大调五声音阶 */
+  const CELL = 6;             /* 每格 6 个逻辑像素 */
+  const VISIBLE = COLS + 1;   /* 音梳下当前列 + 右侧一整圈 */
+  const COMB_W = 6;           /* 音梳底座宽度 */
+  const GX = 10;              /* 当前列左缘 x */
+  const GY = 5;               /* 第一行顶缘 y */
+  const DW = GX + VISIBLE * CELL + 3;           /* 设计宽 115 */
+  const DH = GY + ROWS * CELL + 5;              /* 设计高 58 */
+  const STORAGE_KEY = 'pixel-music-box:pattern:v1';
+  const SPEEDS = [
+    { bpm: 72, key: 'slow' },
+    { bpm: 96, key: 'mid' },
+    { bpm: 132, key: 'fast' }
+  ];
+  /* C 大调五声音阶，自上而下由高到低 */
+  const NOTES = [1318.51, 1174.66, 1046.5, 880.0, 783.99, 659.25, 587.33, 523.25];
+  /* 悬臂音齿的泛音：基频 + 弱二次 + 很短的非谐「叮」 */
+  const PARTIALS = [[1, 1.0, 0.85], [2, 0.16, 0.45], [3.01, 0.05, 0.28], [6.27, 0.11, 0.06], [17.5, 0.03, 0.02]];
+
+  const PAPER = '#f5ecd9', BODY = '#e9dcc0', STRIP = '#fffaf0', INK = '#211d15';
+  const LINE = '#e6dabd', BEAT = '#cbbd9c', GOLD = '#f4bd3c', STEEL = '#3a3630', STEEL_HI = '#6a645a';
+
+  /* ================= 文案 ================= */
+  const TEXT = {
+    zh: {
+      play: '▶ 播放', pause: '❚❚ 暂停', random: '随机', clear: '清空',
+      speed: '速度', slow: '慢', mid: '中', fast: '快',
+      locked: '点纸带打孔 · 点一下开始发声',
+      live: '点纸带打孔 · 拖动连续打孔 · 空格暂停',
+      label: '像素八音盒：在纸带上打孔，纸带经过音梳时拨响音齿。方向键移动光标，回车打孔，空格播放或暂停。'
+    },
+    en: {
+      play: '▶ Play', pause: '❚❚ Pause', random: 'Random', clear: 'Clear',
+      speed: 'Speed', slow: 'Slow', mid: 'Mid', fast: 'Fast',
+      locked: 'Tap the strip to punch · tap once for sound',
+      live: 'Tap or drag to punch · Space pauses',
+      label: 'Pixel Music Box: punch holes in the paper strip and the comb plucks them as the strip passes. Arrow keys move the cursor, Enter punches, Space plays or pauses.'
+    },
+    ja: {
+      play: '▶ 再生', pause: '❚❚ 一時停止', random: 'ランダム', clear: 'クリア',
+      speed: '速度', slow: '遅', mid: '中', fast: '速',
+      locked: '紙テープをタップして穴あけ · タップで音が出ます',
+      live: 'タップやドラッグで穴あけ · スペースで一時停止',
+      label: 'ピクセル・オルゴール：紙テープに穴を開けると、コームが弾いて音が出ます。矢印キーでカーソル移動、Enter で穴あけ、スペースで再生・一時停止。'
+    }
+  };
+  const query = new URLSearchParams(location.search);
+  const langKey = (() => {
+    const raw = (query.get('lang') || navigator.language || 'zh').toLowerCase();
+    return raw.startsWith('ja') ? 'ja' : raw.startsWith('en') ? 'en' : 'zh';
+  })();
+  const T = TEXT[langKey];
+  document.documentElement.lang = langKey === 'zh' ? 'zh-CN' : langKey;
+
+  /* ================= 图案 ================= */
+  const emptyPattern = () => Array.from({ length: ROWS }, () => Array(COLS).fill(false));
+  const DEFAULT_ROWS = [
+    '................',  /* E6 */
+    '...........x....',  /* D6 */
+    '..............x.',  /* C6 */
+    '....x...x.x.....',  /* A5 */
+    '..x...x.....x...',  /* G5 */
+    '....x...x.......',  /* E5 */
+    'x...............',  /* D5 */
+    '.......x...x....'   /* C5 */
+  ];
+  const defaultPattern = () => DEFAULT_ROWS.map(row => [...row].map(ch => ch === 'x'));
+  const randomPattern = () => {
+    const p = emptyPattern();
+    let r = 3 + Math.floor(Math.random() * 3);
+    for (let s = 0; s < COLS; s++) {
+      if (Math.random() < 0.7) {
+        p[r][s] = true;
+        if (Math.random() < 0.28) p[Math.min(ROWS - 1, r + 2)][s] = true;
+      }
+      r = Math.max(0, Math.min(ROWS - 1, r + Math.floor(Math.random() * 5) - 2));
+    }
+    p[ROWS - 1][0] = true;
+    return p;
+  };
+  const patternValid = p => Array.isArray(p) && p.length === ROWS && p.every(row => Array.isArray(row) && row.length === COLS);
+  const clonePattern = p => p.map(row => row.slice());
+  const countHoles = p => p.reduce((n, row) => n + row.filter(Boolean).length, 0);
+
+  let pattern = defaultPattern();
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+    if (patternValid(saved)) pattern = saved.map(row => row.map(Boolean));
+  } catch (_) {}
+  const save = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(pattern)); } catch (_) {} };
+
+  /* ================= 声音 ================= */
+  let ac = null, master = null, noteBuffers = null;
+  const renderTine = (ctx, freq) => {
+    const sr = ctx.sampleRate, dur = 1.7, n = Math.floor(sr * dur);
+    const buffer = ctx.createBuffer(1, n, sr);
+    const data = buffer.getChannelData(0);
+    const clickLen = Math.floor(sr * 0.004);
+    const fadeLen = Math.floor(sr * 0.03);
+    for (let i = 0; i < n; i++) {
+      const t = i / sr;
+      let v = 0;
+      for (const [mult, amp, tau] of PARTIALS) {
+        const f = freq * mult;
+        if (f > sr * 0.45) continue;
+        v += amp * Math.exp(-t / tau) * Math.sin(2 * Math.PI * f * t);
+      }
+      if (i < clickLen) v += (Math.random() * 2 - 1) * 0.22 * (1 - i / clickLen);
+      if (i > n - fadeLen) v *= (n - i) / fadeLen;
+      data[i] = v;
+    }
+    return buffer;
+  };
+  const unlockAudio = () => {
+    if (ac) {
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      ac = new AC();
+      const limiter = ac.createDynamicsCompressor();
+      limiter.threshold.value = -16; limiter.knee.value = 12; limiter.ratio.value = 6;
+      limiter.attack.value = 0.003; limiter.release.value = 0.2;
+      master = ac.createGain();
+      master.gain.value = 0.42;
+      master.connect(limiter); limiter.connect(ac.destination);
+      noteBuffers = NOTES.map(freq => renderTine(ac, freq));
+      ac.onstatechange = () => refreshHud();
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+    } catch (_) { ac = null; master = null; noteBuffers = null; }
+    refreshHud();
+  };
+  const soundOn = () => !!ac && ac.state === 'running' && !!noteBuffers;
+  const playNote = (row, delayMs, velocity) => {
+    if (!soundOn()) return;
+    const src = ac.createBufferSource();
+    src.buffer = noteBuffers[row];
+    src.playbackRate.value = 1 + (Math.random() - 0.5) * 0.004;
+    const gain = ac.createGain();
+    gain.gain.value = velocity;
+    src.connect(gain);
+    if (ac.createStereoPanner) {
+      const pan = ac.createStereoPanner();
+      pan.pan.value = -0.28 + (row / (ROWS - 1)) * 0.56;
+      gain.connect(pan); pan.connect(master);
+    } else gain.connect(master);
+    src.start(ac.currentTime + delayMs / 1000);
+  };
+
+  /* ================= 走带状态 ================= */
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let playing = !reduceMotion;
+  let step = 0;
+  let stepStart = 0;
+  let slide = 0;              /* 换步时纸带从 +CELL 滑回 0（逻辑像素） */
+  let holding = false;        /* 按住纸带时走带暂停，方便编辑 */
+  let speedIndex = 1;
+  let pluckAt = new Array(ROWS).fill(-1e9);
+  let sparks = [];
+  let cursor = { col: 0, row: ROWS - 1, visible: false };
+
+  const stepDuration = () => 60000 / SPEEDS[speedIndex].bpm / 4;
+  const tweenDuration = () => Math.min(90, stepDuration() * 0.45);
+
+  const pluck = (row, delayMs, now) => {
+    pluckAt[row] = now + delayMs;
+    if (!reduceMotion) {
+      for (let i = 0; i < 3; i++) {
+        sparks.push({
+          x: GX + 4, y: GY + row * CELL + 3,
+          vx: 6 + Math.random() * 14, vy: -(10 + Math.random() * 16),
+          born: now + delayMs, life: 380 + Math.random() * 180
+        });
+      }
+    }
+    playNote(row, delayMs, 0.8 + Math.random() * 0.2);
+  };
+  const pluckColumn = (col, delayMs, now) => {
+    for (let row = 0; row < ROWS; row++) if (pattern[row][col]) pluck(row, delayMs, now);
+  };
+  const advance = now => {
+    step = (step + 1) % COLS;
+    slide = CELL;
+    pluckColumn(step, tweenDuration(), now);
+  };
+
+  /* ================= 画布 ================= */
+  const stage = document.getElementById('stage');
+  const canvas = document.getElementById('scene');
+  const ctx = canvas.getContext('2d');
+  let S = 3, k = 3, ox = 0, oy = 0, lw = DW, lh = DH, dy = 0;
+
+  const resize = () => {
+    const rect = stage.getBoundingClientRect();
+    const cssW = Math.max(1, Math.floor(rect.width));
+    const cssH = Math.max(1, Math.floor(rect.height));
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
+    S = Math.max(1, Math.floor(Math.min(cssW / DW, cssH / DH)));
+    k = S * dpr;
+    lw = Math.floor(cssW / S);
+    lh = Math.floor(cssH / S);
+    ox = Math.floor((cssW - lw * S) / 2);
+    oy = Math.floor((cssH - lh * S) / 2);
+    dy = Math.max(0, Math.floor((lh - DH) * 0.4)); /* 底板比上方留白重，整体略上移 */
+  };
+
+  const draw = now => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = PAPER;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(k, 0, 0, k, ox * (k / S), oy * (k / S));
+
+    const top = dy + GY;
+    const stripY = top - 2;
+    const stripH = ROWS * CELL + 4;
+
+    /* 机身底板 */
+    const plateY = stripY + stripH;
+    if (plateY < lh) {
+      ctx.fillStyle = BODY;
+      ctx.fillRect(0, plateY, lw, lh - plateY);
+      ctx.fillStyle = INK;
+      ctx.fillRect(0, plateY, lw, 1);
+      ctx.fillStyle = '#d9c9a6';
+      for (let x = 3; x < lw; x += 8) ctx.fillRect(x, plateY + 3, 2, 1);
+    }
+
+    /* 纸带 */
+    ctx.fillStyle = STRIP;
+    ctx.fillRect(0, stripY, lw, stripH);
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, stripY, lw, 1);
+    ctx.fillRect(0, stripY + stripH - 1, lw, 1);
+
+    /* 列线、拍线与走纸孔 */
+    const baseX = GX + slide;
+    for (let i = -2; i <= VISIBLE; i++) {
+      const x = Math.round(baseX + i * CELL);
+      if (x < -1 || x > lw) continue;
+      ctx.fillStyle = ((i % 4) + 4) % 4 === 0 ? BEAT : LINE;
+      ctx.fillRect(x, stripY + 1, 1, stripH - 2);
+      if (x + 3 < lw) {
+        ctx.fillStyle = INK;
+        ctx.fillRect(x + 2, stripY + 1, 2, 1);
+        ctx.fillRect(x + 2, stripY + stripH - 2, 2, 1);
+      }
+    }
+    /* 行线 */
+    ctx.fillStyle = LINE;
+    for (let r = 1; r < ROWS; r++) ctx.fillRect(0, top + r * CELL, lw, 1);
+
+    /* 孔 */
+    for (let i = 0; i < VISIBLE; i++) {
+      const col = (step + i) % COLS;
+      const x = Math.round(baseX + i * CELL) + 1;
+      if (x < 0 || x > lw) continue;
+      for (let r = 0; r < ROWS; r++) {
+        if (!pattern[r][col]) continue;
+        ctx.fillStyle = INK;
+        ctx.fillRect(x, top + r * CELL + 1, 4, 4);
+        ctx.fillStyle = '#5a5145';
+        ctx.fillRect(x + 3, top + r * CELL + 2, 1, 2);
+      }
+    }
+
+    /* 当前列（音梳下方）描金 */
+    const cx = Math.round(baseX);
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(cx, stripY - 1, CELL, 1);
+    ctx.fillRect(cx, stripY + stripH, CELL, 1);
+    ctx.fillRect(cx + CELL - 1, stripY - 1, 1, stripH + 2);
+
+    /* 键盘光标 */
+    if (cursor.visible) {
+      const col = (step + cursor.col) % COLS;
+      const x = Math.round(baseX + cursor.col * CELL);
+      const y = top + cursor.row * CELL;
+      ctx.fillStyle = INK;
+      ctx.fillRect(x, y, CELL, 1); ctx.fillRect(x, y + CELL - 1, CELL, 1);
+      ctx.fillRect(x, y, 1, CELL); ctx.fillRect(x + CELL - 1, y, 1, CELL);
+      ctx.fillStyle = pattern[cursor.row][col] ? GOLD : STRIP;
+      ctx.fillRect(x + 2, y + 2, 2, 2);
+    }
+
+    /* 音梳：底座 */
+    const combY = top - 5;
+    const combH = ROWS * CELL + 10;
+    ctx.fillStyle = INK;
+    ctx.fillRect(0, combY, COMB_W, combH);
+    ctx.fillStyle = STEEL_HI;
+    ctx.fillRect(1, combY + 1, 1, combH - 2);
+    ctx.fillStyle = GOLD;
+    ctx.fillRect(2, combY + 2, 2, 2);
+    ctx.fillRect(2, combY + combH - 4, 2, 2);
+
+    /* 音齿 */
+    for (let r = 0; r < ROWS; r++) {
+      const since = now - pluckAt[r];
+      let color = STEEL, extend = 0, shift = 0;
+      if (since >= 0 && since < 150) { color = GOLD; extend = 1; }
+      else if (since >= 150 && since < 420) {
+        color = STEEL_HI;
+        shift = Math.floor(since / 32) % 2 === 0 ? 1 : 0;
+      }
+      const y = top + r * CELL + 2;
+      const len = GX + 4 - COMB_W + extend;
+      ctx.fillStyle = color;
+      ctx.fillRect(COMB_W, y, len, 2);
+      ctx.fillStyle = color === STEEL ? STEEL_HI : '#ffd36a';
+      ctx.fillRect(COMB_W, y, len, 1);
+      if (shift) { ctx.fillStyle = STEEL; ctx.fillRect(COMB_W, y + 2, len, 1); }
+    }
+
+    /* 拨响时的金屑 */
+    ctx.fillStyle = GOLD;
+    sparks = sparks.filter(s => now - s.born < s.life);
+    for (const s of sparks) {
+      const t = Math.max(0, now - s.born) / 1000;
+      const x = Math.round(s.x + s.vx * t);
+      const y = Math.round(s.y + s.vy * t + 60 * t * t);
+      ctx.fillRect(x, y, 1, 1);
+    }
+  };
+
+  /* ================= 主循环 ================= */
+  const frame = ts => {
+    const now = ts || performance.now();
+    if (playing && !holding) {
+      if (!stepStart) { stepStart = now; pluckColumn(step, 0, now); }
+      let elapsed = now - stepStart;
+      if (elapsed > stepDuration() * 4) { stepStart = now; elapsed = 0; }   /* 页面被挂起后回来：不补播 */
+      if (elapsed >= stepDuration()) { stepStart = now - (elapsed % stepDuration()); advance(now); }
+      slide = CELL * Math.max(0, 1 - (now - stepStart) / tweenDuration());
+    } else if (slide > 0 && !holding) {
+      slide = Math.max(0, slide - CELL * 0.2);
+    }
+    draw(now);
+    requestAnimationFrame(frame);
+  };
+
+  /* ================= 操作 ================= */
+  const hud = {
+    play: document.getElementById('btn-play'),
+    random: document.getElementById('btn-random'),
+    clear: document.getElementById('btn-clear'),
+    speed: document.getElementById('btn-speed'),
+    hint: document.getElementById('hint')
+  };
+  canvas.setAttribute('aria-label', T.label);
+  const refreshHud = () => {
+    hud.play.textContent = playing ? T.pause : T.play;
+    hud.play.setAttribute('aria-pressed', String(playing));
+    hud.random.textContent = T.random;
+    hud.clear.textContent = T.clear;
+    hud.speed.textContent = T.speed + ' · ' + T[SPEEDS[speedIndex].key];
+    hud.hint.textContent = soundOn() ? T.live : T.locked;
+  };
+  const setPlaying = next => {
+    playing = next;
+    stepStart = 0;
+    if (next) { cursor.visible = false; holding = false; }
+    else { step = 0; slide = CELL; pluckAt.fill(-1e9); }
+    refreshHud();
+  };
+  const cellAt = event => {
+    const rect = canvas.getBoundingClientRect();
+    const lx = (event.clientX - rect.left - ox) / S;
+    const ly = (event.clientY - rect.top - oy) / S;
+    const col = Math.floor((lx - GX - slide) / CELL);
+    const row = Math.floor((ly - dy - GY) / CELL);
+    if (col < 0 || col >= VISIBLE || row < 0 || row >= ROWS) return null;
+    return { row, col: (step + col) % COLS };
+  };
+  let paint = null;
+  canvas.addEventListener('pointerdown', event => {
+    unlockAudio();
+    const cell = cellAt(event);
+    if (!cell) return;
+    event.preventDefault();
+    try { canvas.setPointerCapture(event.pointerId); } catch (_) {}
+    paint = { value: !pattern[cell.row][cell.col], last: cell.row + ':' + cell.col };
+    pattern[cell.row][cell.col] = paint.value;
+    holding = true;
+    cursor.visible = false;
+    save();
+  });
+  canvas.addEventListener('pointermove', event => {
+    if (!paint) return;
+    const cell = cellAt(event);
+    if (!cell) return;
+    const id = cell.row + ':' + cell.col;
+    if (id === paint.last) return;
+    paint.last = id;
+    pattern[cell.row][cell.col] = paint.value;
+    save();
+  });
+  const release = () => {
+    if (!paint) return;
+    paint = null;
+    holding = false;
+    stepStart = 0;
+  };
+  canvas.addEventListener('pointerup', release);
+  canvas.addEventListener('pointercancel', release);
+  canvas.addEventListener('lostpointercapture', release);
+
+  hud.play.addEventListener('click', () => { unlockAudio(); setPlaying(!playing); });
+  hud.random.addEventListener('click', () => { unlockAudio(); pattern = randomPattern(); step = 0; stepStart = 0; slide = CELL; save(); });
+  hud.clear.addEventListener('click', () => { unlockAudio(); pattern = emptyPattern(); step = 0; stepStart = 0; slide = CELL; save(); });
+  hud.speed.addEventListener('click', () => { unlockAudio(); speedIndex = (speedIndex + 1) % SPEEDS.length; stepStart = 0; refreshHud(); });
+
+  document.addEventListener('keydown', event => {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+    const onButton = event.target && event.target.tagName === 'BUTTON';
+    const key = event.key;
+    if (key === ' ' && !onButton) { event.preventDefault(); unlockAudio(); setPlaying(!playing); return; }
+    if (key === 'r' || key === 'R') { unlockAudio(); pattern = randomPattern(); step = 0; stepStart = 0; slide = CELL; save(); return; }
+    if (key === 'c' || key === 'C') { unlockAudio(); pattern = emptyPattern(); step = 0; stepStart = 0; slide = CELL; save(); return; }
+    if (key === 's' || key === 'S') { unlockAudio(); speedIndex = (speedIndex + 1) % SPEEDS.length; stepStart = 0; refreshHud(); return; }
+    if (event.target !== canvas) return;
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[key];
+    if (move) {
+      event.preventDefault();
+      unlockAudio();
+      cursor.visible = true;
+      holding = true; /* 键盘编辑时走带暂停，格子不会从光标下溜走 */
+      cursor.col = Math.max(0, Math.min(COLS - 1, cursor.col + move[0]));
+      cursor.row = Math.max(0, Math.min(ROWS - 1, cursor.row + move[1]));
+      return;
+    }
+    if (key === 'Enter') {
+      event.preventDefault();
+      unlockAudio();
+      cursor.visible = true;
+      holding = true;
+      const col = (step + cursor.col) % COLS;
+      pattern[cursor.row][col] = !pattern[cursor.row][col];
+      pluck(cursor.row, 0, performance.now());
+      save();
+    }
+  });
+
+  if ('ResizeObserver' in window) new ResizeObserver(resize).observe(stage);
+  window.addEventListener('resize', resize);
+  resize();
+  refreshHud();
+  requestAnimationFrame(frame);
+
+  /* 只读的公开状态，方便嵌入方与自动化检查读取 */
+  window.PixelMusicBox = {
+    version: VERSION,
+    get pattern() { return clonePattern(pattern); },
+    get holes() { return countHoles(pattern); },
+    get playing() { return playing; },
+    get step() { return step; },
+    get speed() { return SPEEDS[speedIndex].bpm; },
+    get audioState() { return ac ? ac.state : 'locked'; },
+    get scale() { return S; }
+  };
+})();
+</script>
+</body>
+</html>
