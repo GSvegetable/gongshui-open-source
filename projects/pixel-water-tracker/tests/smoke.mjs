@@ -19,11 +19,14 @@ assert.match(embed, /new URL\('\.\.\/_embed\/runtime\.js', script\.src\)/, 'embe
 assert.match(embed, /kind: 'pixel-water-tracker'/, 'embed.js must announce its kind');
 
 for (const [name, pattern] of [
-  ['pixel grid', /const G = 120;/],
+  ['pixel grid', /const GW = 120, GH = 137;/],
   ['daily goal', /const GOAL = 2;/],
   ['glass size', /const STEP = 0\.25;/],
   ['scale fill', /const FILL = 0\.64;/],
   ['dither matrix', /const BAYER = \[/],
+  ['fish sprite', /const FISH = \[/],
+  ['fish spawn', /function spawnFish\(\) \{/],
+  ['pouring stream', /function startStream\(\) \{/],
   ['local storage', /localStorage\.setItem\(KEY/],
   ['read-only state', /window\.pixelWaterTracker = \{/],
   ['reduced motion', /prefers-reduced-motion: reduce/],
@@ -33,4 +36,12 @@ for (const [name, pattern] of [
 const fontFaces = (html.match(/@font-face\{/g) || []).length;
 assert.equal(fontFaces, 4, 'expected 4 embedded font faces, got ' + fontFaces);
 
-console.log('Pixel Water Tracker smoke checks passed (' + scripts.length + ' inline script parsed, ' + fontFaces + ' embedded fonts).');
+const fishRows = (html.match(/const FISH = \[([\s\S]*?)\];/) || [])[1] || '';
+const fishLines = fishRows.split('\n').map(line => line.trim().replace(/^'|',?$/g, '')).filter(Boolean);
+assert.ok(fishLines.length >= 12, 'the fish sprite needs at least 12 rows');
+assert.ok(fishLines.every(line => line.length === 20), 'every fish row must be 20 cells wide');
+const body = fishLines.join('');
+assert.ok(body.includes('O') && body.includes('R') && body.includes('W'),
+  'the fish sprite needs body, fin and belly colours');
+
+console.log('Pixel Water Tracker smoke checks passed (' + scripts.length + ' inline script parsed, ' + fontFaces + ' embedded fonts, ' + fishLines.length + ' fish rows).');

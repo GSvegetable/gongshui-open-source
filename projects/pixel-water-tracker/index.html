@@ -114,20 +114,28 @@ body{
 .readout{
   position:absolute;left:7.2%;
   display:flex;align-items:baseline;
+  transform-origin:left bottom;
   pointer-events:none;
 }
-.digits{
+.digits,.ghost{
   font-family:'Poppins',system-ui,sans-serif;
   font-weight:900;
   font-size:calc(var(--cw,320px)*0.262);
   line-height:.92;
   letter-spacing:-.022em;
+}
+.digits{
   background-image:linear-gradient(to bottom,var(--navy) 0 50%,var(--yellow) 50% 100%);
   -webkit-background-clip:text;background-clip:text;
   color:transparent;
   -webkit-text-fill-color:transparent;
 }
-.probe{display:inline-block;width:0;height:0;vertical-align:baseline}
+.ghost{
+  position:absolute;left:0;top:0;
+  color:var(--yellow);
+  opacity:0;
+  white-space:nowrap;
+}
 .unit{
   margin-left:calc(var(--cw,320px)*0.012);
   font-family:'Poppins',system-ui,sans-serif;
@@ -151,7 +159,6 @@ body{
   font-weight:600;
   line-height:1;
   white-space:nowrap;
-  letter-spacing:-.01em;
 }
 .mark .tick{
   width:calc(var(--cw,320px)*0.046);
@@ -182,7 +189,7 @@ body{
       </button>
       <button class="add" id="add" type="button">+ 250 ml</button>
       <div class="readout" id="readout" aria-live="polite">
-        <span class="digits" id="digits">0.00</span><span class="unit" id="unit">L</span><span class="probe" id="probe" aria-hidden="true"></span>
+        <span class="digits" id="digits">0.00</span><span class="unit" id="unit">L</span><span class="probe" id="probe" aria-hidden="true"></span><span class="ghost" id="ghost" aria-hidden="true"></span>
       </div>
       <div class="scale" id="scale" aria-hidden="true"></div>
     </div>
@@ -193,21 +200,44 @@ body{
   'use strict';
 
   /* ------------------------------------------------------------------
-     Pixel Water Tracker — 一格一格的水
-     低分辨率画布按整数倍放大：水面、抖动、浪花全部落在逻辑像素网格上。
+     Pixel Water Tracker — 一格一格的水（2.0）
+     低分辨率画布按整数倍放大：水面、抖动、浪花、鱼全都落在逻辑像素网格上。
      卡片是参考视频里的那张：米纸底、黄卡、深蓝数字，水线穿过数字时
      数字下半截变成卡片本身的黄。
+     2.0 补上了视频里才看得到的三件事：按钮会倒水、水里有一条红鱼、
+     数字在跳动时会歪一下。
      ------------------------------------------------------------------ */
 
-  const G = 120;                 // 逻辑像素网格边长
-  const GOAL = 2;                // 目标 2 L
-  const STEP = 0.25;             // 一杯 250 ml
-  const FILL = 0.64;             // 2 L 刻度占卡片高度的比例
+  const GW = 120, GH = 137;   // 逻辑像素网格（卡片比例 0.876 → 120 × 137）
+  const GOAL = 2;             // 目标 2 L
+  const STEP = 0.25;          // 一杯 250 ml
+  const FILL = 0.64;          // 2 L 刻度占卡片高度的比例
+  const BUTTON_BOTTOM = 31;   // 加号胶囊底边所在行
+  const STREAM_X = 85;        // 水柱从按钮下方落下
+  const STREAM_W = 5;
 
-  const CREAM = 0xfbf7e8;
+  const CREAM = 0xfdfcf1;
   const BLUE  = 0x195bcb;
   const NAVY  = 0x0c1e50;
   const CYAN  = 0x6ecedc;
+  const ORANGE = 0xff6136;
+  const DARKRED = 0xd5381a;
+
+  // 红鱼：20 × 12 格，从原片逐格取下来的像素
+  const FISH = [
+    '.....RRRR...........',
+    '....RRRRR...........',
+    '....RRRRRRRRR.......',
+    '...RRRRRRRRRRRR.....',
+    '..RRROORORRRRO.W....',
+    '..OOOOOOORROOO..O...',
+    'OOOOOOOOORROOOOOOO..',
+    'OOOOOOOOORRROOOOOO..',
+    'OOOOOOOOORRWWOOOO...',
+    'OOOOOOOOWRROOWO.....',
+    '..WWWWWWWWWWWW......',
+    '...WWWWWWW..........'
+  ];
 
   const TEXT = {
     en: {
@@ -243,6 +273,7 @@ body{
   const canvas = document.getElementById('water');
   const ctx = canvas.getContext('2d', { alpha: true });
   const digitsEl = document.getElementById('digits');
+  const ghostEl = document.getElementById('ghost');
   const unitEl = document.getElementById('unit');
   const statusEl = document.getElementById('status');
   const readout = document.getElementById('readout');
@@ -252,13 +283,14 @@ body{
   const scaleEl = document.getElementById('scale');
   const titleEl = document.getElementById('title');
 
-  canvas.width = G;
-  canvas.height = G;
-  const image = ctx.createImageData(G, G);
+  canvas.width = GW;
+  canvas.height = GH;
+  const image = ctx.createImageData(GW, GH);
   const buf = new Uint32Array(image.data.buffer);
 
   const pack = rgb => (255 << 24) | ((rgb & 0xff) << 16) | (((rgb >> 8) & 0xff) << 8) | ((rgb >> 16) & 0xff);
-  const PACK_CREAM = pack(CREAM), PACK_BLUE = pack(BLUE), PACK_NAVY = pack(NAVY), PACK_CYAN = pack(CYAN);
+  const PACK_CREAM = pack(CREAM), PACK_BLUE = pack(BLUE), PACK_NAVY = pack(NAVY);
+  const PACK_CYAN = pack(CYAN), PACK_ORANGE = pack(ORANGE), PACK_RED = pack(DARKRED);
 
   /* ---------- 噪声 ---------- */
   function hash(x, y) {
@@ -279,15 +311,14 @@ body{
          + 0.17 * noise(x * 4.13 + 31.7, y * 4.13 + 19.4);
   }
 
-  // 静态噪声场：抖动纹样固定在空间里，水位上升时纹样自然从底下冒出来。
-  const field = new Float32Array(G * G);
-  const fieldLow = new Float32Array(G * G);
-  const sprayField = new Float32Array(G * G);
-  for (let y = 0; y < G; y++) {
-    for (let x = 0; x < G; x++) {
-      field[y * G + x] = fbm(x * 0.055, y * 0.055);
-      fieldLow[y * G + x] = fbm(x * 0.028 + 40.5, y * 0.028 + 17.25);
-      sprayField[y * G + x] = hash(x * 7 + 13, y * 5 + 29);
+  const field = new Float32Array(GW * GH);
+  const fieldLow = new Float32Array(GW * GH);
+  const sprayField = new Float32Array(GW * GH);
+  for (let y = 0; y < GH; y++) {
+    for (let x = 0; x < GW; x++) {
+      field[y * GW + x] = fbm(x * 0.055, y * 0.055);
+      fieldLow[y * GW + x] = fbm(x * 0.028 + 40.5, y * 0.028 + 17.25);
+      sprayField[y * GW + x] = hash(x * 7 + 13, y * 5 + 29);
     }
   }
 
@@ -301,11 +332,13 @@ body{
 
   /* ---------- 状态 ---------- */
   const KEY = 'pixel-water-tracker/v1';
-  let level = 0;        // 真实值（升）
-  let shown = 0;        // 画面上的值（缓动）
-  let from = 0, to = 0, animStart = 0, animDur = 0;
-  let glasses = 0;      // 今天喝了几杯
+  let level = 0;
+  let shown = 0;
+  let from = 0, to = 0, animStart = 0, animDur = 0, animDir = 1;
+  let glasses = 0;
   let splashes = [];
+  let stream = null;
+  let fish = null;
 
   function today() {
     const d = new Date();
@@ -358,7 +391,7 @@ body{
   }
 
   /* ---------- 几何 ---------- */
-  let baselineDrop = 0;      // 数字盒底到基线的距离
+  let baselineDrop = 0;
   function measureBaseline() {
     const prev = readout.style.bottom;
     readout.style.bottom = '0px';
@@ -376,68 +409,166 @@ body{
   if (window.ResizeObserver) new ResizeObserver(sizeCard).observe(card);
   window.addEventListener('resize', sizeCard);
 
-  // 水面在卡片坐标里的行号（0 在顶）
   function surfaceRow() {
     const h = card.clientHeight || 320;
     return h * (1 - shown / GOAL * FILL);
   }
 
-  /* ---------- 画面 ---------- */
+  /* ---------- 水面 ---------- */
   function waveAt(x, t) {
-    const p = x / G;
-    return (
-      Math.sin(p * 6.3 + t * 0.85) * 1.1 +
-      Math.sin(p * 11.7 - t * 0.62) * 0.7 +
-      Math.sin(p * 3.4 + t * 0.37) * 0.9 +
-      (noise(p * 4.2 + t * 0.22, 4.7) - 0.5) * 2.4
+    const p = x / GW;
+    return Math.round(
+      Math.sin(p * 3.05 + t * 0.52) * 2.7 +
+      Math.sin(p * 5.7 - t * 0.34) * 1.5 +
+      Math.sin(p * 1.55 + t * 0.19) * 2.1 +
+      (noise(p * 2.6 + t * 0.15, 4.7) - 0.5) * 2.6
     );
   }
 
+  /* ---------- 鱼 ---------- */
+  function spawnFish() {
+    if (fish) return;
+    fish = {
+      x: 14, y: GH - 18, vx: 0.42, vy: 0,
+      dir: 1, state: 'swim', timer: 0, bob: 0, splashAt: 0
+    };
+  }
+  function fishUpdate(dt) {
+    if (!fish) return;
+    const surf = surfaceRow() / (card.clientHeight || 1) * GH;
+    if (fish.state === 'swim') {
+      fish.x += fish.vx * fish.dir * dt * 60;
+      fish.bob += dt * 3.2;
+      const depth = 7 + Math.sin(fish.bob) * 2.4;
+      fish.y = surf + depth + 9;
+      if (fish.x > GW - 26 || fish.x < 12) {
+        fish.dir *= -1;
+        fish.state = 'leap';
+        fish.vy = -3.6;
+        fish.timer = 0;
+        splashAt(surf, fish.x, 10);
+      }
+    } else if (fish.state === 'leap') {
+      fish.timer += dt;
+      fish.x += fish.vx * fish.dir * dt * 60 * 1.25;
+      fish.vy += 0.16 * dt * 60;
+      fish.y += fish.vy * dt * 60;
+      if (fish.y >= surf + 6) {
+        fish.y = surf + 6;
+        fish.state = 'swim';
+        splashAt(surf, fish.x, 12);
+      }
+      if (fish.x < 6 || fish.x > GW - 6) fish.dir *= -1;
+    }
+  }
+  function splashAt(row, col, count) {
+    for (let i = 0; i < count; i++) {
+      splashes.push({
+        x: col + (Math.random() - 0.5) * 6,
+        y: row,
+        vx: (Math.random() - 0.5) * 1.1,
+        vy: -(0.4 + Math.random() * 1.5),
+        life: 0.3 + Math.random() * 0.35,
+        col: Math.random() < 0.5 ? PACK_CREAM : PACK_CYAN
+      });
+    }
+  }
+  function drawFish() {
+    if (!fish) return;
+    const rows = FISH.length, cols = FISH[0].length;
+    const flip = fish.dir < 0;
+    const ox = Math.round(fish.x), oy = Math.round(fish.y);
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const ch = FISH[r][flip ? cols - 1 - c : c];
+        if (ch === '.') continue;
+        const x = ox + c, y = oy + r;
+        if (x < 0 || x >= GW || y < 0 || y >= GH) continue;
+        buf[y * GW + x] = ch === 'O' ? PACK_ORANGE : ch === 'R' ? PACK_RED : PACK_CREAM;
+      }
+    }
+  }
+
+  /* ---------- 水柱 ---------- */
+  function startStream() {
+    stream = { x: STREAM_X, y0: BUTTON_BOTTOM, len: 0, t: 0, landed: false };
+  }
+  function drawStream(dt) {
+    if (!stream) return;
+    stream.t += dt;
+    const surf = surfaceRow() / (card.clientHeight || 1) * GH;
+    const target = Math.max(0, surf - stream.y0);
+    stream.len = Math.min(target, stream.len + dt * 320);
+    const wob = Math.sin(stream.t * 9) * 0.8;
+    for (let i = 0; i < stream.len; i++) {
+      const y = Math.round(stream.y0 + i);
+      if (y < 0 || y >= GH) continue;
+      const dx = Math.round(wob + Math.sin((y + stream.t * 40) * 0.35) * 0.9);
+      const x0 = stream.x - STREAM_W / 2 + dx;
+      for (let k = 0; k < STREAM_W; k++) {
+        const x = Math.round(x0) + k;
+        if (x < 0 || x >= GW) continue;
+        let col = PACK_CYAN;
+        if (k === 0) col = PACK_CREAM;
+        else if (k === STREAM_W - 1) col = PACK_BLUE;
+        else if (k === 2 && hash(x + Math.floor(stream.t * 24), y) > 0.82) col = PACK_CREAM;
+        buf[y * GW + x] = col;
+      }
+    }
+    if (!stream.landed && stream.len >= target) {
+      stream.landed = true;
+      splashAt(surf, stream.x, 14);
+    }
+    if (stream.t > 1.6) stream = null;
+  }
+
+  /* ---------- 画面 ---------- */
   function paint(now) {
     const t = now / 1000;
-    const baseTop = Math.round(G * (1 - shown / GOAL * FILL));
+    buf.fill(0);                       // 先清空：水面之上要留给卡片底色
+    const baseTop = Math.round(GH * (1 - shown / GOAL * FILL));
 
-    for (let x = 0; x < G; x++) {
-      let sy = baseTop + Math.round(waveAt(x, t));
+    for (let x = 0; x < GW; x++) {
+      let sy = baseTop + waveAt(x, t);
       if (sy < 1) sy = 1;
-      if (sy > G - 1) sy = G - 1;
+      if (sy > GH - 1) sy = GH - 1;
 
-      for (let y = sy; y < G; y++) {
-        const i = y * G + x;
-        const depth = (y - sy) / (G - sy);
+      for (let y = sy; y < GH; y++) {
+        const i = y * GW + x;
+        const depth = (y - sy) / (GH - sy);
         const n = field[i];
         const nLow = fieldLow[i];
         let col = PACK_BLUE;
         const b1 = (BAYER[y & 3][x & 3] + 0.5) / 16;
         const b2 = (BAYER[(y + 2) & 3][(x + 1) & 3] + 0.5) / 16;
         const cyanAmt = clamp01((0.17 - depth) * 3.2 + (n - 0.5) * 1.7);
-        const navyAmt = clamp01((depth - 0.30) * 1.95 + (nLow - 0.5) * 1.55);
+        const navyAmt = clamp01((depth - 0.44) * 2.35 + (nLow - 0.5) * 1.45);
         if (b1 < cyanAmt) col = PACK_CYAN;
         if (b2 < navyAmt) col = PACK_NAVY;
         buf[i] = col;
       }
 
-      // 水面白线：跟着浪一格一格地走
-      buf[(sy - 1) * G + x] = PACK_CREAM;
+      buf[(sy - 1) * GW + x] = PACK_CREAM;
 
-      // 溅出来的小点
       for (let k = 2; k <= 3; k++) {
         const y = sy - k;
         if (y < 0) break;
-        if (sprayField[y * G + x] > 0.994 - k * 0.002) buf[y * G + x] = PACK_NAVY;
+        if (sprayField[y * GW + x] > 0.994 - k * 0.002) buf[y * GW + x] = PACK_NAVY;
       }
     }
 
-    // 浪花
+    drawFish();
+    drawStream(0.016);
+
     for (let i = splashes.length - 1; i >= 0; i--) {
       const p = splashes[i];
       p.vy += 0.042;
       p.x += p.vx;
       p.y += p.vy;
       p.life -= 0.022;
-      if (p.life <= 0 || p.y > G + 2 || p.x < 0 || p.x >= G) { splashes.splice(i, 1); continue; }
+      if (p.life <= 0 || p.y > GH + 2 || p.x < 0 || p.x >= GW) { splashes.splice(i, 1); continue; }
       const px = Math.round(p.x), py = Math.round(p.y);
-      if (py >= 0 && py < G) buf[py * G + px] = p.col;
+      if (py >= 0 && py < GH) buf[py * GW + px] = p.col;
     }
 
     ctx.putImageData(image, 0, 0);
@@ -451,10 +582,9 @@ body{
     const h = card.clientHeight || 320;
     const w = card.clientWidth || 320;
     const waterFromBottom = (shown / GOAL) * FILL * h;
-    const target = (h - waterFromBottom) + w * 0.0975;   // 基线：水线下方 9.75%
+    const target = (h - waterFromBottom) + w * 0.0975;
     readout.style.bottom = (h - target - baselineDrop).toFixed(1) + 'px';
 
-    // 水线穿过数字：上半截深蓝，下半截变成卡片的黄
     const box = digitsEl.getBoundingClientRect();
     const cardBox = card.getBoundingClientRect();
     const line = surfaceRow();
@@ -465,7 +595,6 @@ body{
         `linear-gradient(to bottom, var(--navy) 0 ${split.toFixed(1)}px, var(--yellow) ${split.toFixed(1)}px 100%)`;
     }
 
-    // 刻度：泡在水里变白，露在水上是橄榄色，正被水线切到时是深蓝
     const surfaceY = line;
     for (const m of marks) {
       const y = h - (m.L / GOAL) * FILL * h;
@@ -484,27 +613,20 @@ body{
   }
 
   /* ---------- 交互 ---------- */
-  function animateTo(value, duration) {
+  function animateTo(value, duration, dir) {
     from = shown;
     to = value;
     animStart = performance.now();
     animDur = duration;
-  }
-
-  function splash(intensity) {
-    const count = Math.round(7 + intensity * 13);
-    for (let i = 0; i < count; i++) {
-      const x = Math.random() * G;
-      const baseTop = Math.round(G * (1 - shown / GOAL * FILL));
-      splashes.push({
-        x: x,
-        y: baseTop - 1 - Math.random() * 2,
-        vx: 0.15 + Math.random() * 0.75,
-        vy: -(0.22 + Math.random() * 0.62),
-        life: 0.26 + Math.random() * 0.3,
-        col: Math.random() < 0.45 ? PACK_CREAM : PACK_CYAN
-      });
-    }
+    animDir = dir;
+    // 旧数字往旁边挪一点淡出，像被水冲走
+    ghostEl.textContent = from.toFixed(2);
+    ghostEl.style.opacity = '0.75';
+    ghostEl.style.transform = dir > 0 ? 'translateY(-14%)' : 'translateY(16%)';
+    setTimeout(() => {
+      ghostEl.style.opacity = '0';
+      ghostEl.style.transform = dir > 0 ? 'translateY(-34%)' : 'translateY(38%)';
+    }, 30);
   }
 
   addBtn.addEventListener('click', () => {
@@ -512,8 +634,8 @@ body{
     level = Math.min(GOAL, level + STEP);
     glasses = Math.round(level / STEP);
     save();
-    animateTo(level, 620);
-    splash(1);
+    animateTo(level, 620, 1);
+    startStream();
     syncHUD();
   });
 
@@ -522,7 +644,7 @@ body{
     level = Math.max(0, level - STEP);
     glasses = Math.round(level / STEP);
     save();
-    animateTo(level, 460);
+    animateTo(level, 460, -1);
     syncHUD();
   });
 
@@ -538,15 +660,26 @@ body{
   /* ---------- 循环 ---------- */
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   let last = 0;
+  let lastT = performance.now();
   function frame(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
     if (animDur > 0) {
       const p = Math.min(1, (now - animStart) / animDur);
       const e = 1 - Math.pow(1 - p, 3);
       shown = from + (to - from) * e;
-      if (p >= 1) { shown = to; animDur = 0; }
+      // 数字在跳动时歪一下
+      const tilt = Math.sin(p * Math.PI * 3) * (1 - p) * 3.2 * animDir;
+      readout.style.transform = `rotate(${tilt.toFixed(2)}deg)`;
+      if (p >= 1) {
+        shown = to;
+        animDur = 0;
+        readout.style.transform = 'rotate(0deg)';
+        if (level >= GOAL - 1e-6) spawnFish();
+      }
       syncHUD();
     }
-    // 浪只需要 ~30fps，省一半算力
+    fishUpdate(dt);
     if (now - last > 30 || reduceMotion.matches) {
       last = now;
       paint(now);
@@ -556,12 +689,11 @@ body{
 
   load();
   shown = level;
-  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measureBaseline(); syncHUD(); });
   syncHUD();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { measureBaseline(); syncHUD(); });
   paint(performance.now());
   requestAnimationFrame(frame);
 
-  // 给宿主（宫水.com 的卡片）一个可读的当前状态
   window.pixelWaterTracker = {
     get level() { return level; },
     add: () => addBtn.click(),
