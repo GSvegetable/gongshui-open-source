@@ -21,7 +21,7 @@ This repository is the source of truth for the independently developed works dis
 | 10 | Thorn Rose | `projects/thorn-switch/` | `/thorn-switch/`; 2.0 at `/thorn-switch/versions/2.0/` | 1.0 (root) + 2.0 |
 | 11 | 3_sy Dual-Track Card Space | `projects/3-sy/` | `/3-sy/` | 0.19.0, build copy of [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy) |
 | 12 | Pixel Music Box | `projects/pixel-music-box/` | `/pixel-music-box/` | 1.0.0 |
-| 13 | Pixel Water Tracker | `projects/pixel-water-tracker/` | `/pixel-water-tracker/` | 1.0.0 |
+| 13 | Pixel Water Tracker | `projects/pixel-water-tracker/` | `/pixel-water-tracker/` | 1.0.1 |
 
 The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js` and the vendored `vendor/three.min.js`, Three.js r128). It is not a work of its own.
 

@@ -64,7 +64,7 @@ body{
 }
 .titles p{
   margin-top:calc(var(--cw,320px)*0.016);
-  font-size:calc(var(--cw,320px)*0.036);
+  font-size:calc(var(--cw,320px)*0.032);
   line-height:1.15;
   font-weight:600;
   letter-spacing:-.005em;
@@ -73,7 +73,7 @@ body{
 
 .undo{
   position:absolute;
-  left:40%;top:12.4%;
+  left:41%;top:12.4%;
   width:calc(var(--cw,320px)*0.12);
   aspect-ratio:1/1;
   transform:translate(-50%,-50%);
@@ -137,7 +137,7 @@ body{
   color:var(--yellow);
 }
 
-.scale{position:absolute;right:4.3%;top:0;bottom:0;width:26%}
+.scale{position:absolute;right:4.3%;top:0;bottom:0;width:26%;pointer-events:none}
 .mark{
   position:absolute;right:0;
   bottom:calc(var(--p)*1%);
@@ -178,7 +178,7 @@ body{
         <p id="status">0 glasses to go</p>
       </div>
       <button class="undo" id="undo" type="button" aria-label="Undo">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 2v6h6"/><path d="M3.51 9a9 9 0 1 0 2.13-9.36L3 0"/></svg>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 9.5a7.5 7.5 0 1 0 2.1-5.6"/><path d="M3.2 2.6v5.4h5.4"/></svg>
       </button>
       <button class="add" id="add" type="button">+ 250 ml</button>
       <div class="readout" id="readout" aria-live="polite">
@@ -431,7 +431,7 @@ body{
     // 浪花
     for (let i = splashes.length - 1; i >= 0; i--) {
       const p = splashes[i];
-      p.vy += 0.055;
+      p.vy += 0.042;
       p.x += p.vx;
       p.y += p.vy;
       p.life -= 0.022;
@@ -492,16 +492,16 @@ body{
   }
 
   function splash(intensity) {
-    const count = Math.round(18 + intensity * 26);
+    const count = Math.round(7 + intensity * 13);
     for (let i = 0; i < count; i++) {
       const x = Math.random() * G;
       const baseTop = Math.round(G * (1 - shown / GOAL * FILL));
       splashes.push({
         x: x,
         y: baseTop - 1 - Math.random() * 2,
-        vx: (Math.random() - 0.35) * 0.7,
-        vy: -(0.5 + Math.random() * 1.5),
-        life: 0.5 + Math.random() * 0.5,
+        vx: 0.15 + Math.random() * 0.75,
+        vy: -(0.22 + Math.random() * 0.62),
+        life: 0.26 + Math.random() * 0.3,
         col: Math.random() < 0.45 ? PACK_CREAM : PACK_CYAN
       });
     }
