@@ -21,6 +21,7 @@
 | Siri Glass | [projects/siri-glass/](projects/siri-glass/) | `/siri-glass/` | 当前 `2.2.1`；保留 2.3.0、2.4.0 |
 | 荆棘玫瑰 / Thorn Rose | [projects/thorn-switch/](projects/thorn-switch/) | `/thorn-switch/` | 根目录 1.0，`versions/2.0/` 为 2.0（站点默认展示） |
 | 像素八音盒 Pixel Music Box | [projects/pixel-music-box/](projects/pixel-music-box/) | `/pixel-music-box/` | `1.0.0`；8 根音齿 × 16 步的纸带八音盒，声音实时合成 |
+| 像素喝水追踪器 Pixel Water Tracker | [projects/pixel-water-tracker/](projects/pixel-water-tracker/) | `/pixel-water-tracker/` | `1.0.0`；黄卡片上的像素水面，水线把数字切成深蓝与黄两截 |
 | 3_sy 双轨卡片空间 | [projects/3-sy/](projects/3-sy/) | `/3-sy/` | [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy) 的构建副本，源码改动先落在 3_sy 仓库 |
 
 `projects/3-sy/` 由 Pages 工作流用 Vite 编译后发布在 `/3-sy/`，首页把它嵌在一个控制台小面板里。

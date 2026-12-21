@@ -16,6 +16,7 @@ on:
       - "projects/siri-glass/**"
       - "projects/thorn-switch/**"
       - "projects/pixel-music-box/**"
+      - "projects/pixel-water-tracker/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -65,7 +66,9 @@ jobs:
           node --check projects/3-sy/embed.js
           node --check projects/thorn-switch/embed.js
           node --check projects/pixel-music-box/embed.js
+          node --check projects/pixel-water-tracker/embed.js
           node projects/pixel-music-box/tests/smoke.mjs
+          node projects/pixel-water-tracker/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -84,7 +87,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -99,6 +102,7 @@ jobs:
           cp -a projects/siri-glass/. _site/siri-glass/
           cp -a projects/thorn-switch/. _site/thorn-switch/
           cp -a projects/pixel-music-box/. _site/pixel-music-box/
+          cp -a projects/pixel-water-tracker/. _site/pixel-water-tracker/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -120,6 +124,8 @@ jobs:
           test -s _site/thorn-switch/versions/2.0/index.html
           test -s _site/pixel-music-box/embed.js
           test -s _site/pixel-music-box/index.html
+          test -s _site/pixel-water-tracker/embed.js
+          test -s _site/pixel-water-tracker/index.html
           test -s _site/siri-glass/versions/2.3.0/index.html
           test -s _site/siri-glass/versions/2.3.0/scripts/glass.js
           test -s _site/contributors-globe/index.html

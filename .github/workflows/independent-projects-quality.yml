@@ -8,6 +8,7 @@ on:
       - "projects/red/**"
       - "projects/siri-glass/**"
       - "projects/pixel-music-box/**"
+      - "projects/pixel-water-tracker/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -17,6 +18,7 @@ on:
       - "projects/red/**"
       - "projects/siri-glass/**"
       - "projects/pixel-music-box/**"
+      - "projects/pixel-water-tracker/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -45,6 +47,7 @@ jobs:
           node --check projects/siri-glass/versions/2.3.0/scripts/voice.js
           node --check projects/siri-glass/versions/2.3.0/scripts/app.js
           node --check projects/pixel-music-box/embed.js
+          node --check projects/pixel-water-tracker/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -70,3 +73,9 @@ jobs:
           grep -q 'pause-shim.js' projects/pixel-music-box/index.html
           grep -q 'pixel-music-box' projects/pixel-music-box/embed.js
           node projects/pixel-music-box/tests/smoke.mjs
+          test -s projects/pixel-water-tracker/index.html
+          test -s projects/pixel-water-tracker/README.md
+          test -s projects/pixel-water-tracker/CHANGELOG.md
+          grep -q 'pause-shim.js' projects/pixel-water-tracker/index.html
+          grep -q 'pixel-water-tracker' projects/pixel-water-tracker/embed.js
+          node projects/pixel-water-tracker/tests/smoke.mjs
