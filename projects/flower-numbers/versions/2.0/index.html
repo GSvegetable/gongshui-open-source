@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../../../_embed/pause-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>花朵数字</title>
+<meta name="description" content="草地上用花朵拼出数字的互动动画。点一下换下一个数字，手指划过花会散开，还能切换成花朵时钟。">
+<style>
+html,body{height:100%;margin:0;background:#17301a;overflow:hidden}
+:root{color-scheme:dark;box-sizing:border-box}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+nav{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center}
+button{font:15px system-ui,sans-serif;color:#eef5e8;background:#0008;border:1px solid #fff3;border-radius:99px;padding:10px 18px}
+button.on{background:#eef5e8;color:#17301a}
+</style>
+</head>
+<body>
+<canvas></canvas>
+<nav><button id="auto" class="on">自动</button><button id="next">下一个</button><button id="clock">时钟</button></nav>
+<script>
+const cv=document.querySelector('canvas'),c=cv.getContext('2d');
+// 花瓣色、花心色、花瓣数
+const KINDS=[['#f4f1e6','#e8b21e',11],['#d8202a','#4a0d10',5],['#93c4ee','#f3e58a',5],['#f6c318','#6b3a0c',12],['#f4b4cb','#c9466f',5],['#a768d8','#f6e9a0',5],['#f5862a','#8a2d08',9],['#f7f3fb','#7a55c0',6],['#ef4f8b','#ffd45a',8],['#5a7ff0','#fff3b0',7]];
+const oval=(cx,cy,rx,ry,a,b)=>Array.from({length:25},(_,i)=>{const t=(a+(b-a)*i/24)*Math.PI/180;return[cx+rx*Math.cos(t),cy+ry*Math.sin(t)]});
+const P=[
+[oval(50,75,38,68,0,360)],
+[[[28,35],[55,8],[55,140]],[[22,140],[88,140]]],
+[[...oval(50,42,36,34,180,390),[14,140],[88,140]]],
+[[...oval(48,40,32,32,200,450),...oval(48,106,36,35,270,520)]],
+[[[68,140],[68,8],[10,100],[92,100]]],
+[[[82,8],[24,8],[18,70],...oval(48,100,38,40,225,510)]],
+[[...oval(58,70,44,62,290,180),...oval(50,103,36,37,180,540)]],
+[[[14,8],[86,8],[38,140]]],
+[oval(50,40,31,32,0,360),oval(50,107,38,35,0,360)],
+[oval(50,45,36,37,0,360),[...oval(42,78,44,62,0,110)]]
+];
+function sample(d,n){
+  const seg=[];let L=0;
+  for(const s of P[d])for(let i=1;i<s.length;i++){const a=s[i-1],b=s[i],l=Math.hypot(b[0]-a[0],b[1]-a[1]);seg.push([a,b,l]);L+=l}
+  return Array.from({length:n},(_,k)=>{let t=(k+.5)/n*L,i=0;while(i<seg.length-1&&t>seg[i][2])t-=seg[i++][2];const[a,b,l]=seg[i],u=l?t/l:0;return[a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u]});
+}
+const R=(a,b)=>a+Math.random()*(b-a);
+function make(size,draw){const s=document.createElement('canvas');s.width=s.height=size;const g=s.getContext('2d');g.translate(size/2,size/2);draw(g);return s}
+const mix=(h,k)=>'#'+[1,3,5].map(i=>{const v=parseInt(h.slice(i,i+2),16);return Math.round(k<0?v*(1+k):v+(255-v)*k).toString(16).padStart(2,'0')}).join('');
+// 每种花画 4 个不同的版本：渐变花瓣、叶脉、花蕊、随机倾斜
+const sprites=KINDS.map(([petal,core,n])=>[0,1,2,3].map(()=>make(128,g=>{
+  g.scale(1,R(.72,1));g.rotate(R(0,7));
+  const wide=n>8?.16:n===5?.82:.5;
+  for(let ring=0;ring<(n>8?2:1);ring++)for(let i=0;i<n;i++){
+    g.save();g.rotate((i+ring*.5)*Math.PI*2/n+R(-.12,.12));
+    const L=R(46,56)*(ring?.82:1),w=L*wide*R(.85,1.1);
+    const gr=g.createLinearGradient(0,0,0,-L);gr.addColorStop(0,mix(petal,-.55));gr.addColorStop(.45,mix(petal,-.1));gr.addColorStop(1,mix(petal,R(0,.25)));
+    g.fillStyle=gr;g.shadowColor='#0006';g.shadowBlur=5;
+    g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-w,-L*.3,-w*.9,-L*1.05,-w*.15,-L*.96);g.quadraticCurveTo(0,-L*.88,w*.2,-L);g.bezierCurveTo(w*.95,-L*.98,w,-L*.3,0,0);g.fill();
+    g.shadowColor='transparent';g.strokeStyle=mix(petal,-.3);g.globalAlpha=.35;g.lineWidth=1;
+    for(const k of[-.35,0,.35]){g.beginPath();g.moveTo(0,-6);g.quadraticCurveTo(k*w*.6,-L*.5,k*w,-L*.8);g.stroke()}
+    g.restore();
+  }
+  const r=n>10?17:11,cg=g.createRadialGradient(-3,-3,1,0,0,r);cg.addColorStop(0,mix(core,.35));cg.addColorStop(1,mix(core,-.35));
+  g.fillStyle=cg;g.beginPath();g.arc(0,0,r,0,7);g.fill();
+  for(let i=0;i<45;i++){const a=R(0,7),d=R(r*.3,r*1.35);g.fillStyle=Math.random()<.5?mix(core,.3):mix(core,-.3);g.beginPath();g.arc(Math.cos(a)*d,Math.sin(a)*d,R(.8,2),0,7);g.fill()}
+})));
+function leaf(g,x,y,a,L,l){
+  g.save();g.translate(x,y);g.rotate(a);const gr=g.createLinearGradient(0,-L*.2,0,L*.2);
+  gr.addColorStop(0,`hsl(105 34% ${l+9}%)`);gr.addColorStop(1,`hsl(125 40% ${l-5}%)`);g.fillStyle=gr;
+  g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(L*.45,-L*.28,L,0);g.quadraticCurveTo(L*.45,L*.28,0,0);g.fill();
+  g.strokeStyle=`hsl(95 30% ${l+16}%)`;g.lineWidth=.6;g.beginPath();g.moveTo(0,0);g.lineTo(L*.85,0);g.stroke();g.restore();
+}
+const clumps=[0,1,2,3,4].map(()=>make(128,g=>{g.shadowColor='#000a';g.shadowBlur=9;g.shadowOffsetX=6;g.shadowOffsetY=7;for(let i=0;i<9;i++)leaf(g,R(-8,8),R(-8,8),R(0,7),R(30,52),R(17,28))}));
+let W,H,bg,flowers=[],petals=[],value=0,mode='auto',last=0,shown='',touch=null;
+function grass(){
+  bg=document.createElement('canvas');bg.width=cv.width;bg.height=cv.height;const g=bg.getContext('2d');
+  g.scale(cv.width/W,cv.height/H);g.fillStyle='#1c3320';g.fillRect(0,0,W,H);
+  for(let i=0;i<W*H/110;i++)leaf(g,R(0,W),R(0,H),R(0,7),R(6,20),R(12,27));
+  g.lineCap='round';
+  for(let i=0;i<W*H/30;i++){const x=R(0,W),y=R(0,H);g.strokeStyle=`hsl(${R(85,135)} ${R(20,42)}% ${R(16,42)}% / .75)`;g.lineWidth=R(.5,1.6);g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+R(-7,7),y-R(3,9),x+R(-12,12),y-R(6,17));g.stroke()}
+  for(let i=0;i<W*H/2500;i++){g.fillStyle='#cfd8b866';g.beginPath();g.arc(R(0,W),R(0,H),R(.6,1.8),0,7);g.fill()}
+  for(let i=0;i<9;i++){const x=R(0,W),y=R(0,H),r=R(80,220),v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,i%2?'#e8f5b01c':'#0007');v.addColorStop(1,'#0000');g.fillStyle=v;g.fillRect(0,0,W,H)}
+}
+function layout(){
+  let digits,boxes,n;
+  if(mode==='clock'){
+    const d=new Date();digits=[d.getHours(),d.getMinutes()].map(v=>String(v).padStart(2,'0')).join('').split('').map(Number);
+    const s=Math.min(W/260,(H-110)/340);n=38;
+    boxes=digits.map((_,i)=>[W/2+((i%2)*120-110)*s,(H-70)/2+(Math.floor(i/2)*170-160)*s,s]);
+  }else{
+    digits=[value];const s=Math.min(W/140,(H-150)/170);n=85;boxes=[[W/2-50*s,(H-60)/2-74*s,s]];
+  }
+  const targets=[];
+  digits.forEach((d,i)=>{const[x,y,s]=boxes[i];sample(d,n).forEach(p=>targets.push({x:x+(p[0]+R(-9,9))*s,y:y+(p[1]+R(-9,9))*s,k:mode==='clock'?[0,4,2,3][i]:d,r:(Math.random()<.2?R(5,7):R(9,13.5))*s*(mode==='clock'?1.2:1)}))});
+  while(flowers.length<targets.length){const t=targets[flowers.length];flowers.push({x:t.x,y:t.y,r:0,k:t.k,a:R(0,7),v:flowers.length%4,ox:0,oy:0,vx:0,vy:0})}
+  flowers.length=targets.length;
+  const now=performance.now(),low=Math.max(...targets.map(t=>t.y)),high=Math.min(...targets.map(t=>t.y));
+  targets.sort((a,b)=>a.y-b.y);flowers.sort((a,b)=>a.y-b.y);
+  flowers.forEach((f,i)=>{const t=targets[i];
+    // 从下往上依次换花
+    Object.assign(f,{sx:f.x,sy:f.y,sr:f.r,tx:t.x,ty:t.y,tr:t.r,nk:t.k,start:now+(low-t.y)/(low-high||1)*450+R(0,150),bend:R(-.22,.22)})});
+}
+function resize(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;c.setTransform(d,0,0,d,0,0);grass();layout()}
+function step(){value=(value+1)%10;last=performance.now();layout()}
+function setMode(m){mode=m;last=performance.now();document.getElementById('auto').classList.toggle('on',m==='auto');document.getElementById('clock').classList.toggle('on',m==='clock');layout()}
+document.getElementById('auto').onclick=()=>setMode(mode==='auto'?'manual':'auto');
+document.getElementById('clock').onclick=()=>setMode(mode==='clock'?'auto':'clock');
+document.getElementById('next').onclick=()=>{if(mode==='clock')setMode('manual');step()};
+let down;
+cv.onpointerdown=e=>{down=[e.clientX,e.clientY];touch=down};
+cv.onpointermove=e=>{if(touch)touch=[e.clientX,e.clientY]};
+cv.onpointerup=e=>{touch=null;if(down&&Math.hypot(e.clientX-down[0],e.clientY-down[1])<10&&mode!=='clock')step()};
+cv.onpointercancel=()=>touch=null;
+addEventListener('keydown',e=>{if(/^\d$/.test(e.key)){value=+e.key;setMode('manual')}});
+function frame(now){
+  if(mode==='auto'&&now-last>2200)step();
+  if(mode==='clock'){const m=new Date().getMinutes();if(m!==shown){shown=m;layout()}}
+  c.drawImage(bg,0,0,W,H);
+  for(const f of flowers){
+    const p=Math.min(Math.max((now-f.start)/850,0),1),e=p*p*(3-2*p),w=Math.sin(Math.PI*p);
+    f.x=f.sx+(f.tx-f.sx)*e-(f.ty-f.sy)*f.bend*w;f.y=f.sy+(f.ty-f.sy)*e+(f.tx-f.sx)*f.bend*w;f.r=f.sr+(f.tr-f.sr)*e;
+    if(p>.5&&f.k!==f.nk){if(petals.length<200&&Math.random()<.6)petals.push({x:f.x,y:f.y,vx:R(-4,4),vy:R(-4,2),life:1,c:KINDS[f.k][0],a:R(0,7)});f.k=f.nk}
+    if(touch){const dx=f.x+f.ox-touch[0],dy=f.y+f.oy-touch[1],d=Math.hypot(dx,dy)||1;if(d<75){f.vx+=dx/d*(75-d)*.08;f.vy+=dy/d*(75-d)*.08}}
+    f.vx=(f.vx-f.ox*.03)*.8;f.vy=(f.vy-f.oy*.03)*.8;f.ox+=f.vx;f.oy+=f.vy;
+    f.px=f.x+f.ox;f.py=f.y+f.oy;f.q=1-.45*w;
+  }
+  // 先画叶子，再画花
+  flowers.forEach((f,i)=>{if(i%2)return;const z=f.r*2.9;c.save();c.translate(f.px,f.py);c.rotate(f.a);c.drawImage(clumps[i%5],-z,-z,z*2,z*2);c.restore()});
+  c.shadowColor='#0008';c.shadowBlur=6;c.shadowOffsetX=4;c.shadowOffsetY=6;
+  for(const f of flowers){const z=f.r*f.q*1.15;c.save();c.translate(f.px,f.py);c.rotate(f.a+Math.sin(now/1100+f.a)*.07);c.drawImage(sprites[f.k][f.v],-z,-z,z*2,z*2);c.restore()}
+  c.shadowColor='transparent';
+  petals=petals.filter(p=>p.life>0);
+  for(const p of petals){p.x+=p.vx;p.y+=p.vy;p.vx*=.95;p.vy=p.vy*.95+.05;p.a+=.1;p.life-=.012;c.globalAlpha=Math.max(p.life,0);c.fillStyle=p.c;c.beginPath();c.ellipse(p.x,p.y,6,3,p.a,0,7);c.fill()}
+  c.globalAlpha=1;requestAnimationFrame(frame);
+}
+addEventListener('resize',resize);resize();last=performance.now();requestAnimationFrame(frame);
+</script>
+</body>
+</html>

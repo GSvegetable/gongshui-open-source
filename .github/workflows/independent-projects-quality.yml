@@ -9,6 +9,9 @@ on:
       - "projects/siri-glass/**"
       - "projects/pixel-music-box/**"
       - "projects/pixel-water-tracker/**"
+      - "projects/flower-numbers/**"
+      - "projects/roman-columns/**"
+      - "projects/jungle-rally/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -19,6 +22,9 @@ on:
       - "projects/siri-glass/**"
       - "projects/pixel-music-box/**"
       - "projects/pixel-water-tracker/**"
+      - "projects/flower-numbers/**"
+      - "projects/roman-columns/**"
+      - "projects/jungle-rally/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -48,6 +54,9 @@ jobs:
           node --check projects/siri-glass/versions/2.3.0/scripts/app.js
           node --check projects/pixel-music-box/embed.js
           node --check projects/pixel-water-tracker/embed.js
+          node --check projects/flower-numbers/embed.js
+          node --check projects/roman-columns/embed.js
+          node --check projects/jungle-rally/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -79,3 +88,25 @@ jobs:
           grep -q 'pause-shim.js' projects/pixel-water-tracker/index.html
           grep -q 'pixel-water-tracker' projects/pixel-water-tracker/embed.js
           node projects/pixel-water-tracker/tests/smoke.mjs
+          test -s projects/flower-numbers/index.html
+          test -s projects/flower-numbers/README.md
+          test -s projects/flower-numbers/CHANGELOG.md
+          grep -q 'pause-shim.js' projects/flower-numbers/index.html
+          grep -q 'flower-numbers' projects/flower-numbers/embed.js
+          node projects/flower-numbers/tests/smoke.mjs
+          test -s projects/roman-columns/index.html
+          test -s projects/roman-columns/README.md
+          test -s projects/roman-columns/CHANGELOG.md
+          test -s projects/roman-columns/versions/2.0/index.html
+          test -s projects/roman-columns/versions/3.0/index.html
+          test -s projects/roman-columns/versions/4.0/index.html
+          grep -q 'pause-shim.js' projects/roman-columns/index.html
+          grep -q 'roman-columns' projects/roman-columns/embed.js
+          node projects/roman-columns/tests/smoke.mjs
+          test -s projects/jungle-rally/index.html
+          test -s projects/jungle-rally/README.md
+          test -s projects/jungle-rally/CHANGELOG.md
+          test -s projects/jungle-rally/versions/2.0/index.html
+          grep -q 'pause-shim.js' projects/jungle-rally/index.html
+          grep -q 'jungle-rally' projects/jungle-rally/embed.js
+          node projects/jungle-rally/tests/smoke.mjs

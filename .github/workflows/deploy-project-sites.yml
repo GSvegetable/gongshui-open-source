@@ -17,6 +17,9 @@ on:
       - "projects/thorn-switch/**"
       - "projects/pixel-music-box/**"
       - "projects/pixel-water-tracker/**"
+      - "projects/flower-numbers/**"
+      - "projects/roman-columns/**"
+      - "projects/jungle-rally/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -69,6 +72,12 @@ jobs:
           node --check projects/pixel-water-tracker/embed.js
           node projects/pixel-music-box/tests/smoke.mjs
           node projects/pixel-water-tracker/tests/smoke.mjs
+          node --check projects/flower-numbers/embed.js
+          node --check projects/roman-columns/embed.js
+          node --check projects/jungle-rally/embed.js
+          node projects/flower-numbers/tests/smoke.mjs
+          node projects/roman-columns/tests/smoke.mjs
+          node projects/jungle-rally/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -87,7 +96,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -103,6 +112,9 @@ jobs:
           cp -a projects/thorn-switch/. _site/thorn-switch/
           cp -a projects/pixel-music-box/. _site/pixel-music-box/
           cp -a projects/pixel-water-tracker/. _site/pixel-water-tracker/
+          cp -a projects/flower-numbers/. _site/flower-numbers/
+          cp -a projects/roman-columns/. _site/roman-columns/
+          cp -a projects/jungle-rally/. _site/jungle-rally/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -126,6 +138,17 @@ jobs:
           test -s _site/pixel-music-box/index.html
           test -s _site/pixel-water-tracker/embed.js
           test -s _site/pixel-water-tracker/index.html
+          test -s _site/flower-numbers/embed.js
+          test -s _site/flower-numbers/index.html
+          test -s _site/flower-numbers/versions/2.0/index.html
+          test -s _site/roman-columns/embed.js
+          test -s _site/roman-columns/index.html
+          test -s _site/roman-columns/versions/2.0/index.html
+          test -s _site/roman-columns/versions/3.0/index.html
+          test -s _site/roman-columns/versions/4.0/index.html
+          test -s _site/jungle-rally/embed.js
+          test -s _site/jungle-rally/index.html
+          test -s _site/jungle-rally/versions/2.0/index.html
           test -s _site/siri-glass/versions/2.3.0/index.html
           test -s _site/siri-glass/versions/2.3.0/scripts/glass.js
           test -s _site/contributors-globe/index.html

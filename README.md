@@ -22,6 +22,9 @@
 | 荆棘玫瑰 / Thorn Rose | [projects/thorn-switch/](projects/thorn-switch/) | `/thorn-switch/` | 根目录 1.0，`versions/2.0/` 为 2.0（站点默认展示） |
 | 像素八音盒 Pixel Music Box | [projects/pixel-music-box/](projects/pixel-music-box/) | `/pixel-music-box/` | `1.0.0`；8 根音齿 × 16 步的纸带八音盒，声音实时合成 |
 | 像素喝水追踪器 Pixel Water Tracker | [projects/pixel-water-tracker/](projects/pixel-water-tracker/) | `/pixel-water-tracker/` | `2.0.0`；黄卡片上的像素水面，水线把数字切成深蓝与黄两截 |
+| 花朵数字 Flower Numbers | [projects/flower-numbers/](projects/flower-numbers/) | `/flower-numbers/` | `2.0.0`；草地上用花朵拼出数字，`versions/2.0/` 为渐变花瓣版 |
+| 罗马立柱 Roman Columns | [projects/roman-columns/](projects/roman-columns/) | `/roman-columns/` | `4.0.0`；程序建模的科林斯柱与葡萄藤柱，`versions/` 下共 4 个版本 |
+| 雨林拉力 · 车内视角 Jungle Rally | [projects/jungle-rally/](projects/jungle-rally/) | `/jungle-rally/` | `2.0.0`；雨天森林拉力赛车内视角，`versions/2.0/` 为可驾驶的比赛版 |
 | 3_sy 双轨卡片空间 | [projects/3-sy/](projects/3-sy/) | `/3-sy/` | [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy) 的构建副本，源码改动先落在 3_sy 仓库 |
 
 `projects/3-sy/` 由 Pages 工作流用 Vite 编译后发布在 `/3-sy/`，首页把它嵌在一个控制台小面板里。
@@ -29,7 +32,7 @@
 ## 目录
 
 - `projects/<slug>/` —— 作品源码与资源。每件作品有独立入口 `index.html`、`embed.js` 与 README，历史版本放在该目录的 `versions/` 下。
-- `projects/_embed/` —— 共享 iframe 嵌入运行时 `runtime.js`、暂停协议 `pause-shim.js`、本地化的 `vendor/three.min.js`（r128），部署到站点根 `/_embed/`。
+- `projects/_embed/` —— 共享 iframe 嵌入运行时 `runtime.js`、暂停协议 `pause-shim.js`、本地化的 `vendor/three.min.js`（r128）与 `vendor/three-r149.min.js`（r149），部署到站点根 `/_embed/`。
 - `docs/` —— 嵌入标准（EMBEDDING.md）、仓库指南（REPOSITORY-GUIDE.md）、历史迁移记录（MIGRATION-STATUS.md）。
 - `.github/workflows/` —— 根部署工作流与各作品的质量 / 移动端构建 / npm 发布工作流。
 

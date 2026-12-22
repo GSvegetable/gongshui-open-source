@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../../../_embed/pause-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>三柱庭</title>
+<meta name="description" content="三根用代码建模的 3D 立柱：大理石科林斯柱、鎏金葡萄藤螺旋柱，以及带浑仪环、星尘和环廊的镂空发光天穹柱。可旋转缩放细看。Interactive 3D fantasy columns.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--a:#d2cbbd;--b:#7c7568;--ink:#211f1b;--chip:#fff9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--a:#38353e;--b:#0e0d11;--ink:#eee8dc;--chip:#fff2}}
+:root[data-theme="dark"]{--a:#38353e;--b:#0e0d11;--ink:#eee8dc;--chip:#fff2}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(circle at 50% 40%,var(--a),var(--b));color:var(--ink);font-family:"Songti SC","Noto Serif CJK SC",serif}
+canvas{position:fixed;inset:0;touch-action:none}
+header,nav{position:fixed;left:0;right:0;text-align:center;z-index:1}
+header{top:0;padding:calc(env(safe-area-inset-top,0px) + 14px) 8px 0;pointer-events:none;font-size:20px;letter-spacing:.2em}
+small{font-size:12px;letter-spacing:0;opacity:.75}
+nav br{display:none}
+nav{white-space:nowrap;overflow-x:auto;bottom:0;padding:0 8px calc(env(safe-area-inset-bottom,0px) + 16px)}
+button{font:inherit;color:inherit;background:var(--chip);border:0;border-radius:20px;padding:8px 13px;margin:3px;font-size:14px}
+</style>
+</head>
+<body>
+<header id="hd">三柱庭<br><small>单指旋转，双指缩放和上下移动</small></header>
+<nav><button data-v="star">天穹柱</button><button data-v="crown">天球冠</button><button data-v="lat">镂空身</button><button data-v="court">环廊</button><button data-v="trio">三根</button><button data-v="duo">两根</button><button data-v="neo">新柱</button><button data-v="ncap">新柱头</button><button data-v="ped">台座</button><br><button data-v="all">旧柱</button><button data-v="cap">旧柱头</button><button data-v="mid">旧柱身</button><button data-v="base">旧柱础</button></nav>
+<script src="../../../_embed/vendor/three.min.js"></script>
+<script>
+if(!window.THREE){hd.textContent='3D 库没有加载成功，请刷新重试';throw 0}
+const T=THREE,PI=Math.PI,TAU=PI*2;
+const R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,1.5));
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+document.body.appendChild(R.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(35,1,.1,100);
+
+const M=new T.MeshStandardMaterial({color:0xeee8dd,roughness:.55,side:T.DoubleSide});
+M.onBeforeCompile=s=>{
+s.vertexShader='varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
+s.fragmentShader=`varying vec3 vP;
+float hsh(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(mix(hsh(i),hsh(i+vec3(1,0,0)),f.x),mix(hsh(i+vec3(0,1,0)),hsh(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(hsh(i+vec3(0,0,1)),hsh(i+vec3(1,0,1)),f.x),mix(hsh(i+vec3(0,1,1)),hsh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+float q=vn(vP*2.)*.6+vn(vP*5.)*.3+vn(vP*13.)*.1;
+float vein=pow(1.-abs(sin(vP.x*2.3+vP.y*1.1+vP.z*1.7+q*7.)),14.);
+diffuseColor.rgb*=1.-.15*vein-.09*q-.04*vn(vP*55.);`)};
+
+let cur=M,root=S;
+function add(g,p=root){const m=new T.Mesh(g,cur);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function grid(nu,nv,f){const p=[],ix=[];
+for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)p.push(...f(i/nu,j/nv,j));
+for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;ix.push(a,b,a+1,b,b+1,a+1)}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return add(g)}
+const lathe=P=>add(new T.LatheGeometry(P.map(q=>new T.Vector2(...q)),128));
+const ball=new T.SphereGeometry(1,20,14);
+function egg(p,s,par){const m=add(ball,par);m.position.set(...p);m.scale.set(...s);return m}
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+
+/* 柱础：方座、圆盘线脚、凹弧 */
+add(new T.BoxGeometry(1.76,.22,1.76)).position.y=.11;
+const B=[[0,.22],[.74,.22]];
+function arc(r,y,k){for(let i=0;i<=20;i++){const a=PI*(i/20-.5);B.push([r+k*Math.cos(a),y+k*Math.sin(a)])}}
+arc(.74,.31,.09);
+B.push([.74,.4],[.74,.425],[.74,.425],[.72,.425]);
+for(let i=0;i<=16;i++){const s=i/16;B.push([.72-.05*s-.07*Math.sin(PI*s),.425+.095*s])}
+B.push([.67,.52],[.67,.54]);
+arc(.67,.595,.055);
+B.push([.67,.65],[.668,.65],[.668,.68],[.668,.68],[0,.68]);
+lathe(B);
+
+/* 柱身：24 道圆头凹槽，带收分与卷杀 */
+const y0=.68,y1=10.2;
+grid(480,220,(u,v)=>{const t=.5-.5*Math.cos(PI*v),y=y0+t*(y1-y0),a=u*TAU;
+const r=.6-.09*Math.pow(t,1.7)+.05*Math.exp((y0-y)/.07)+.03*Math.exp((y-y1)/.06);
+const x=(u*24%1-.5)/.4,hw=.4*TAU*r/24,e=Math.max(0,1-Math.min(y-y0-.2,y1-.17-y)/hw);
+const k=1-x*x-e*e,q=r-(k>0?.055*Math.sqrt(k):0);
+return [q*Math.cos(a),y,q*Math.sin(a)]});
+
+/* 柱颈联珠纹 */
+lathe([[0,10.2],[.56,10.2],[.56,10.22],[.56,10.22],[.515,10.22],[.515,10.3],[.515,10.3],[.56,10.3],[.56,10.32],[0,10.32]]);
+for(let i=0;i<30;i++){const a=i/30*TAU;
+for(const [d,s] of [[0,[.038,.033,.033]],[.092,[.008,.032,.032]],[.117,[.008,.032,.032]]]){
+const b=a+d;egg([.533*Math.cos(b),10.26,.533*Math.sin(b)],s).rotation.y=-b-PI/2}}
+
+/* 钟形柱心 */
+const K0=[[0,10.3]];for(let i=0;i<=20;i++)K0.push([.48+.17*Math.pow(i/20,3),10.3+1.25*i/20]);
+K0.push([0,11.55]);lathe(K0);
+
+/* 莨苕叶：裂片、细齿、叶脉、外翻叶尖 */
+function leaf(phi,r0,L,W){const N=130,sp=[];let r=r0,y=10.3;
+for(let j=0;j<=N;j++){const th=.07+2.75*Math.pow(sm(.64,1,j/N),1.4);sp.push([r,y,th]);r+=Math.sin(th)*L/N;y+=Math.cos(th)*L/N}
+return grid(48,N,(s,v,j)=>{const u=2*s-1,a=Math.abs(u),[r,y,th]=sp[j];
+const lobe=Math.pow(Math.abs(Math.sin(PI*(v*4-a*.7))),.4),tooth=Math.abs(Math.sin(PI*(v*15-a*3)));
+const env=W*(.78+.22*Math.sin(PI*v))*(1-.85*sm(.78,1,v));
+const x=u*env*(1-a*a*(.34*(1-lobe)+.1*(1-tooth)));
+const off=.026*Math.exp(-u*u*90)+.015*Math.exp(-Math.pow(a-.4,2)*130)
++.012*Math.pow(Math.abs(Math.sin(PI*(v*9-a*2.6))),6)*sm(.06,.3,a)+.05*a*a*(.5+.5*lobe);
+const rr=r+off*Math.cos(th),an=phi+x/rr;
+return [rr*Math.cos(an),y-off*Math.sin(th),rr*Math.sin(an)]})}
+for(let k=0;k<8;k++){leaf(k*PI/4,.505,1.08,.205);leaf((k+.5)*PI/4,.548,.66,.215)}
+
+/* 涡卷：茎升起后螺旋内卷，正面起槽 */
+function scroll(O,e,n,start,c,rad,w,th){const [sx,sy]=start,[cx,cy]=c,hi=cy+rad,P=[];
+for(let i=0;i<40;i++){const t=i/40,m=1-t,qx=cx-(cx-sx)*.5;
+P.push([m*m*m*sx+3*m*m*t*sx+3*m*t*t*qx+t*t*t*cx,m*m*m*sy+3*m*m*t*(sy+(hi-sy)*.7)+3*m*t*t*hi+t*t*t*hi])}
+for(let i=0;i<=160;i++){const t=i/160,an=t*2.3*TAU,q=rad*(1-.82*t);P.push([cx+q*Math.sin(an),cy+q*Math.cos(an)])}
+const N=P.length-1;
+grid(20,N,(u,v,j)=>{const a=P[Math.max(0,j-1)],b=P[Math.min(N,j+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
+const al=u*TAU,k=1-.75*sm(.2,1,v),side=w*k*Math.cos(al)*(1-.5*Math.exp(-Math.pow(Math.sin(al),2)*9)),ip=th*k*Math.sin(al);
+const X=P[j][0]-dy/l*ip,Y=P[j][1]+dx/l*ip;
+return [O[0]+e[0]*X+n[0]*side,Y,O[1]+e[1]*X+n[1]*side]});
+const z=w*.55;egg([O[0]+e[0]*cx,cy,O[1]+e[1]*cx],[z,z,z])}
+for(let k=0;k<4;k++){const a=k*PI/2,c=Math.cos(a),s=Math.sin(a),d=a+PI/4;
+scroll([0,0],[Math.cos(d),Math.sin(d)],[-Math.sin(d),Math.cos(d)],[.5,10.75],[.93,11.37],.175,.055,.032);
+for(const f of [-1,1])scroll([c*.66-s*.35*f,s*.66+c*.35*f],[s*f,-c*f],[c,s],[0,10.8],[.235,11.36],.1,.028,.02);
+/* 盘面中央的花饰 */
+const g=new T.Group();g.position.set(c*.72,11.66,s*.72);g.rotation.y=PI/2-a;S.add(g);
+for(let i=0;i<6;i++){const b=i*TAU/6;egg([Math.cos(b)*.058,Math.sin(b)*.058,.01],[.056,.03,.022],g).rotation.z=b}
+egg([0,0,.03],[.028,.028,.028],g)}
+
+/* 凹边顶板 */
+function slab(s,y,h){const sh=new T.Shape(),c=.08,rot=(x,z,k)=>{const a=k*PI/2;return [x*Math.cos(a)-z*Math.sin(a),x*Math.sin(a)+z*Math.cos(a)]};
+sh.moveTo(...rot(s,c-s,0));
+for(let k=0;k<4;k++){sh.quadraticCurveTo(...rot(s*.55,0,k),...rot(s,s-c,k));sh.lineTo(...rot(s,c-s,k+1))}
+const g=new T.ExtrudeGeometry(sh,{depth:h-.03,bevelThickness:.015,bevelSize:.015,bevelSegments:3,curveSegments:40});
+g.rotateX(-PI/2);add(g).position.y=y+.015}
+slab(.86,11.55,.11);slab(.91,11.665,.11);
+
+/* ===== 第二根：鎏金葡萄藤螺旋柱 ===== */
+const gold=new T.MeshStandardMaterial({color:0xdcae4c,metalness:.65,roughness:.32,emissive:0x2b1c04,side:T.DoubleSide});
+const wine=new T.MeshStandardMaterial({color:0x6b2450,metalness:.3,roughness:.22,emissive:0x16040f});
+const Q=new T.Group();Q.position.x=3.1;S.add(Q);root=Q;
+function tube(p,r,closed){return add(new T.TubeGeometry(new T.CatmullRomCurve3(p.map(q=>new T.Vector3(...q)),closed),p.length*2,r,8,closed))}
+
+/* 台座：线脚、齿饰、金框、月桂花环 */
+const sq=new T.LatheGeometry([[0,0],[1.14,0],[1.14,.18],[1.02,.18],[1.02,.3],[.94,.34],[.9,.42],[.82,.46],[.82,1.52],[.9,1.56],[.92,1.66],[1.06,1.72],[1.06,1.84],[0,1.84]].map(q=>new T.Vector2(q[0]*Math.SQRT2,q[1])),4).toNonIndexed();
+sq.computeVertexNormals();add(sq).rotation.y=PI/4;
+for(let k=0;k<4;k++){const g=new T.Group();g.rotation.y=k*PI/2;Q.add(g);root=g;
+for(let i=0;i<13;i++)add(new T.BoxGeometry(.08,.09,.1)).position.set(-.9+i*.15,1.67,.94);
+cur=gold;
+for(const [w,h,x,y] of [[1.34,.04,0,.54],[1.34,.04,0,1.44],[.04,.94,-.67,.99],[.04,.94,.67,.99]])add(new T.BoxGeometry(w,h,.05)).position.set(x,y,.83);
+for(let i=0;i<34;i++){const b=i/34*TAU;egg([.32*Math.cos(b),.99+.32*Math.sin(b),.85],[.095,.035,.03]).rotation.z=b+(i%2?1.15:2)}
+for(let i=0;i<8;i++){const b=i*TAU/8;egg([.09*Math.cos(b),.99+.09*Math.sin(b),.84],[.09,.035,.03]).rotation.z=b}
+cur=wine;egg([0,.99,.87],[.05,.05,.05]);
+for(const x of [-.52,.52])for(const y of [.68,1.3])egg([x,y,.84],[.045,.045,.035]);
+cur=M}
+root=Q;
+
+/* 圆柱础与绞绳纹 */
+lathe([[0,1.84],[.66,1.84],[.7,1.9],[.7,1.96],[.64,2],[.56,2.02],[.52,2.08],[.57,2.13],[.55,2.18],[.45,2.2],[0,2.2]]);
+cur=gold;
+for(const ph of [0,PI]){const p=[];for(let i=0;i<360;i++){const t=i/360*TAU,q=.71+.03*Math.cos(24*t+ph);p.push([q*Math.cos(t),1.93+.03*Math.sin(24*t+ph),q*Math.sin(t)])}tube(p,.022,true)}
+
+/* 扭动的螺旋柱身 */
+const h0=2.2,h1=6.6;
+const axis=t=>{const A=.15*Math.sin(PI*t),w=t*TAU*2.5;return [A*Math.cos(w),A*Math.sin(w),.44-.06*t]};
+const on=(t,a,l)=>{const [x,z,r]=axis(t);return [x+(r+l)*Math.cos(a),h0+t*(h1-h0),z+(r+l)*Math.sin(a)]};
+cur=M;
+grid(256,280,(u,t)=>{const r=axis(t)[2],x=((u*16+t*20)%1-.5)/.42;return on(t,u*TAU,Math.abs(x)<1?-.045*Math.sqrt(1-x*x)*Math.pow(Math.abs(Math.sin(PI*t)),.2):0)});
+
+/* 葡萄藤、掌状叶、卷须、葡萄串 */
+cur=gold;
+const lg=grid(80,6,(u,v)=>{const a=u*TAU,b=Math.abs(Math.cos(2.5*(a-PI/2))),q=v*.16*(.6+.4*Math.sqrt(b))*(1+.05*Math.sin(a*30));return [q*Math.cos(a),q*Math.sin(a),.05*v*v+.014*Math.pow(b,12)*(1-v*.6)]});
+Q.remove(lg);
+for(const [s,ph] of [[1,0],[-1,PI]]){const at=t=>s*t*TAU*3+ph,p=[];
+for(let i=0;i<=240;i++){const t=.02+.96*i/240;p.push(on(t,at(t)+.1*Math.sin(t*60),.02))}
+cur=gold;tube(p,.022);
+for(let i=0;i<26;i++){const t=.05+.9*(i+.5)/26,a=at(t)+(i%2?.25:-.25),m=lg.clone();m.position.set(...on(t,a,.05));m.rotation.set(0,PI/2-a,(i%2?1:-1)*.7,'YXZ');Q.add(m)}
+for(let i=0;i<7;i++){const t=.1+.125*i,q=[];for(let j=0;j<=40;j++){const f=j/40,r=.11*(1-.85*f),w=f*TAU*2.3*s;q.push(on(t+(.11-r*Math.cos(w))/4.4,at(t)+r*Math.sin(w)/.45,.045))}tube(q,.006)}
+cur=wine;
+for(let i=0;i<5;i++){const t=.11+.19*i+(s>0?0:.07),o=on(t,at(t)+.5,.09);
+[3,6,6,5,4,2,1].forEach((n,row)=>{for(let j=0;j<n;j++){const b=j/n*TAU+row,q=n>1?.018+.007*n:0;egg([o[0]+q*Math.cos(b),o[1]-row*.034,o[2]+q*Math.sin(b)],[.029,.029,.029])}})}}
+cur=gold;lathe([[0,6.6],[.44,6.6],[.45,6.63],[.4,6.65],[.43,6.69],[.41,6.72],[0,6.72]]);
+
+/* 复合柱头：三层叶、大涡卷、卵锚纹 */
+const cap=new T.Group();cap.scale.setScalar(.82);cap.position.y=6.72-10.3*.82;Q.add(cap);root=cap;
+cur=M;lathe(K0);lathe([[0,11.4],[.66,11.4],[.68,11.55],[0,11.55]]);
+for(let k=0;k<8;k++){cur=M;leaf(k*PI/4,.505,1.08,.205);cur=gold;leaf((k+.5)*PI/4,.548,.7,.2);cur=M;leaf(k*PI/4,.58,.38,.16)}
+for(let k=0;k<4;k++){const a=k*PI/2,c=Math.cos(a),s=Math.sin(a),d=a+PI/4;cur=gold;
+scroll([0,0],[Math.cos(d),Math.sin(d)],[-Math.sin(d),Math.cos(d)],[.5,10.75],[.97,11.3],.25,.075,.045);
+for(const f of [-1,1])scroll([c*.66-s*.35*f,s*.66+c*.35*f],[s*f,-c*f],[c,s],[0,10.8],[.235,11.33],.11,.03,.022);
+const g=new T.Group();g.position.set(c*.77,11.67,s*.77);g.rotation.y=PI/2-a;cap.add(g);
+for(let i=0;i<8;i++){const b=i*TAU/8;egg([Math.cos(b)*.075,Math.sin(b)*.075,.01],[.07,.03,.022],g).rotation.z=b}
+cur=wine;egg([0,0,.035],[.04,.04,.04],g)}
+const ed=new T.TorusGeometry(.05,.009,8,24,PI),dart=new T.ConeGeometry(.012,.11,8);
+for(let i=0;i<36;i++){const b=i/36*TAU,g=new T.Group();g.position.set(.69*Math.cos(b),11.47,.69*Math.sin(b));g.rotation.y=PI/2-b;cap.add(g);
+cur=M;egg([0,0,0],[.033,.052,.033],g);cur=gold;add(ed,g).rotation.z=PI;const m=add(dart,g);m.position.x=.06;m.rotation.z=PI}
+cur=M;slab(.95,11.55,.11);cur=gold;slab(1,11.66,.05);cur=M;slab(.97,11.71,.09);
+
+/* 顶饰：金松果，鳞片按黄金角排列 */
+cur=gold;
+lathe([[0,11.8],[.3,11.8],[.3,11.84],[.14,11.9],[.11,11.98],[.2,12.02],[0,12.02]]);
+egg([0,12.42,0],[.26,.41,.26]);
+for(let i=0;i<170;i++){const s=i/170,y=-.92+1.86*s,q=.27*Math.sqrt(1-y*y),b=i*2.39996,m=egg([q*Math.cos(b),12.42+.42*y,q*Math.sin(b)],[.048,.062*(1-s*.4),.028]);m.rotation.set(-y*.9,PI/2-b,0,'YXZ')}
+cur=M;root=S;
+
+/* ===== 第三根：天穹柱 ===== */
+const anim=[],pm=new T.PMREMGenerator(R),es=new T.Scene();es.background=new T.Color(0x1a1e33);
+for(const [x,y,z,c,k] of [[6,8,6,0xfff0d0,4],[-8,3,2,0x88aaff,2.5],[0,-6,-7,0xff9955,1.5],[2,9,-5,0xffffff,3]]){const m=new T.Mesh(new T.SphereGeometry(2.6,16,16),new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k)}));m.position.set(x,y,z);es.add(m)}
+const envMap=pm.fromScene(es,.03).texture,mk=q=>new T.MeshStandardMaterial({envMap,side:T.DoubleSide,...q});
+const au=mk({color:0xffcf6e,metalness:1,roughness:.2}),lapis=mk({color:0x1c3aa8,metalness:.6,roughness:.18}),pearl=mk({color:0xf2f6ff,metalness:.25,roughness:.1}),ruby=mk({color:0xff2455,emissive:0x550012,metalness:.5,roughness:.05,flatShading:true}),crystal=mk({color:0x9cefff,emissive:0x2299cc,metalness:.2,roughness:.05,flatShading:true,transparent:true,opacity:.82});
+const Z=new T.Group();Z.position.x=8.4;S.add(Z);root=Z;
+const put=(g,m,x=0,y=0,z=0,p)=>{cur=m;const q=add(g,p);q.position.set(x,y,z);return q};
+const ring=(r,t,y,m,seg=96,p)=>{const q=put(new T.TorusGeometry(r,t,10,seg),m,0,y,0,p);q.rotation.x=PI/2;return q};
+const gem=new T.OctahedronGeometry(1),around=(n,r,f)=>{for(let i=0;i<n;i++){const a=i*TAU/n;f(r*Math.cos(a),r*Math.sin(a),i)}};
+const canvas=s=>{const c=document.createElement('canvas');c.width=c.height=s;return [c,c.getContext('2d')]};
+const [dc,dx2]=canvas(128),gr=dx2.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'#fff');gr.addColorStop(.25,'#fff6');gr.addColorStop(1,'#fff0');dx2.fillStyle=gr;dx2.fillRect(0,0,128,128);
+const dot=new T.CanvasTexture(dc),add3={transparent:true,depthWrite:false,blending:T.AdditiveBlending};
+const glow=(x,y,z,s,color,opacity=.7)=>{const q=new T.Sprite(new T.SpriteMaterial({map:dot,color,opacity,...add3}));q.position.set(x,y,z);q.scale.set(s,s,1);Z.add(q)};
+
+/* 青金石十二边台基 */
+for(let i=0;i<3;i++){const r=2.1-i*.25;put(new T.CylinderGeometry(r,r,.22,12),lapis,0,.11+i*.22);ring(r,.035,.22+i*.22,au,12)}
+around(48,2.04,(x,z)=>put(gem,ruby,x,.11,z).scale.set(.06,.08,.06));
+
+/* 环廊：八根小柱托起金环 */
+cur=pearl;const ms=grid(96,2,(u,v)=>{const a=u*TAU,r=.095-.014*Math.sqrt(Math.abs(Math.sin(a*8)));return [r*Math.cos(a),v*1.4,r*Math.sin(a)]});Z.remove(ms);
+around(8,1.5,(x,z)=>{const c=ms.clone();c.position.set(x,.72,z);Z.add(c);put(new T.CylinderGeometry(.11,.16,.12,16),au,x,.72,z);put(new T.CylinderGeometry(.18,.09,.22,16),au,x,2.2,z);put(gem,ruby,x,2.64,z).scale.set(.07,.15,.07);glow(x,2.64,z,.55,0xff5577)});
+ring(1.5,.085,2.37,au);ring(1.5,.04,2.48,lapis);
+cur=au;lathe([[0,.66],[.95,.66],[.98,.8],[.82,.86],[.74,.95],[0,.95]]);
+cur=lapis;lathe([[0,.95],[.66,.95],[.6,1.52],[.66,2.1],[0,2.1]]);
+cur=au;lathe([[0,2.1],[.72,2.1],[.86,2.22],[.86,2.32],[.66,2.4],[.55,2.5],[0,2.5]]);
+ring(.66,.025,1.15,au);ring(.66,.025,1.9,au);around(12,.63,(x,z)=>put(gem,ruby,x,1.52,z).scale.set(.09,.2,.09));
+
+/* 镂空柱身：双向金丝网、珍珠结、水晶芯 */
+const L0=2.5,LH=7.4,rad=t=>.46+.19*Math.pow(Math.abs(Math.sin(PI*t*3)),.7)-.04*t;
+cur=au;for(let k=0;k<12;k++)for(const s of [-1,1]){const p=[];for(let i=0;i<=120;i++){const t=i/120,a=k*TAU/12+s*t*TAU;p.push([rad(t)*Math.cos(a),L0+t*LH,rad(t)*Math.sin(a)])}tube(p,.022)}
+const ps=new T.InstancedMesh(ball,pearl,276),dm=new T.Object3D();
+for(let j=1,n=0;j<24;j++)for(let k=0;k<12;k++){const t=j/24,a=k*TAU/12+j*PI/12;dm.position.set(rad(t)*Math.cos(a),L0+t*LH,rad(t)*Math.sin(a));dm.scale.setScalar(.042);dm.updateMatrix();ps.setMatrixAt(n++,dm.matrix)}Z.add(ps);
+for(let i=0;i<4;i++){const y=L0+i*LH/3,r=rad(i/3);ring(r+.03,.055,y,au);ring(r+.19,.018,y,lapis);around(12,r+.11,(x,z)=>put(gem,ruby,x,y,z).scale.set(.055,.11,.055))}
+cur=crystal;const core=grid(36,90,(u,t)=>{const a=u*TAU+t*TAU*2,r=(.16+.1*Math.pow(Math.abs(Math.cos(3*u*TAU)),3))*(1+.3*Math.pow(Math.sin(PI*t*3),2));return [r*Math.cos(a),L0+t*LH,r*Math.sin(a)]});core.castShadow=false;
+for(let i=0;i<4;i++)glow(0,L0+LH*(i+.5)/4,0,1.9,0x44bbff,.4);
+
+/* 莲冠：三层莨苕叶与八向涡卷 */
+const cr=new T.Group();cr.scale.setScalar(1.25);cr.position.y=9.9-10.3*1.25;Z.add(cr);root=cr;
+cur=au;lathe(K0);
+for(const [m,off,r,L,W] of [[au,0,.5,1.25,.19],[pearl,.5,.545,.88,.18],[lapis,0,.59,.52,.15]]){cur=m;const l=leaf(off*TAU/12,r,L,W);for(let k=1;k<12;k++){const c=l.clone();c.rotation.y=-k*TAU/12;cr.add(c)}}
+cur=au;for(let k=0;k<8;k++){const a=(k+.25)*TAU/8,c=Math.cos(a),s=Math.sin(a);scroll([0,0],[c,s],[-s,c],[.5,10.75],[1,11.33],.24,.06,.038)}
+put(new T.CylinderGeometry(.86,.7,.14,48),lapis,0,11.62);ring(.86,.05,11.69,au);around(40,.88,(x,z)=>put(ball,pearl,x,11.6,z).scale.setScalar(.035));
+root=Z;
+
+/* 天球与浑仪环 */
+const orb=put(new T.SphereGeometry(.46,48,32),crystal,0,12.9);orb.castShadow=false;
+const cage=new T.LineSegments(new T.EdgesGeometry(new T.IcosahedronGeometry(.64,1)),new T.LineBasicMaterial({color:0xffdc8a}));cage.position.y=12.9;Z.add(cage);
+glow(0,12.9,0,4.4,0x66ccff,.65);glow(0,12.9,0,1.5,0xffffff,.8);
+const rings=[.9,1.13,1.36].map((r,i)=>{const g=new T.Group();g.position.y=12.9;Z.add(g);ring(r,.03,0,au,128,g);around(3+i,r,(x,z)=>put(gem,ruby,x,0,z,g).scale.setScalar(.075));g.children.forEach(c=>c.castShadow=false);return g});
+put(gem,au,0,14.6).scale.set(.1,.5,.1);glow(0,15,0,.9,0xfff0b0);
+const orbit=new T.Group();Z.add(orbit);for(let i=0;i<36;i++){const t=i/36,a=t*TAU*3,q=put(gem,i%3?au:crystal,1.25*Math.cos(a),2.9+t*7,1.25*Math.sin(a),orbit);q.scale.set(.05,.14,.05);q.castShadow=false}
+
+/* 升腾的星尘 */
+const pos=new Float32Array(4800),seed=[...Array(1600)].map(()=>[Math.random()*TAU,Math.random(),1+Math.random()**2*1.5]),pg=new T.BufferGeometry();
+pg.setAttribute('position',new T.BufferAttribute(pos,3));
+const dust=new T.Points(pg,new T.PointsMaterial({map:dot,color:0xffdf99,size:.1,...add3}));dust.frustumCulled=false;Z.add(dust);
+
+/* 地面星盘 */
+const [mc,g2]=canvas(1024);g2.translate(512,512);g2.strokeStyle='#ffd88a';g2.lineWidth=3;
+for(const r of [505,482,420,300,284]){g2.beginPath();g2.arc(0,0,r,0,TAU);g2.stroke()}
+for(let i=0;i<120;i++){g2.rotate(TAU/120);g2.beginPath();g2.moveTo(0,i%5?445:424);g2.lineTo(0,478);g2.stroke()}
+for(let k=0;k<3;k++){g2.beginPath();around(4,420,(x,y)=>g2.lineTo(x,y));g2.closePath();g2.stroke();g2.rotate(PI/6)}
+const disc=new T.Mesh(new T.CircleGeometry(3.7,96),new T.MeshBasicMaterial({map:new T.CanvasTexture(mc),...add3}));disc.rotation.x=-PI/2;disc.position.y=.02;Z.add(disc);
+const L1=new T.PointLight(0x55ccff,1.3,6),L2=new T.PointLight(0xffaa55,.9,5);L1.position.set(0,12.9,0);L2.position.set(0,3,1.5);Z.add(L1,L2);
+anim.push(t=>{core.rotation.y=t*.4;cage.rotation.y=-t*.5;orbit.rotation.y=t*.25;disc.rotation.z=t*.08;
+rings.forEach((g,i)=>g.rotation.set(t*(.3+i*.17)+i,t*.2,t*(.23-i*.11)));
+seed.forEach(([a,h,r],i)=>{const q=a+t*.3/r;pos.set([r*Math.cos(q),(h+t*.025)%1*15,r*Math.sin(q)],i*3)});pg.attributes.position.needsUpdate=true});
+cur=M;root=S;
+
+const fl=new T.Mesh(new T.CircleGeometry(7,64),new T.ShadowMaterial({opacity:.3}));
+fl.position.x=1.55;fl.rotation.x=-PI/2;fl.receiveShadow=true;S.add(fl);
+S.add(new T.HemisphereLight(0xfff5e6,0x45413c,.5));
+const key=new T.DirectionalLight(0xfff0d8,.72),fill=new T.DirectionalLight(0xc8d6ff,.18);
+key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-10,right:10,top:9,bottom:-9,near:1,far:50});
+key.shadow.bias=-.0004;key.shadow.normalBias=.012;key.target.position.set(4,6,0);
+S.add(key,key.target,fill);
+
+const V={star:[7.4,17,5,.05,8.4],crown:[12.4,4.8,3.2,-.02,8.4],lat:[6.2,3.6,2.3,.03,8.4],court:[1.5,3.4,4.6,.3,8.4],trio:[6.8,17,12.6,.06,4.2],duo:[5.9,13.4,6.4,.05,1.55],neo:[4.5,10,3,.08,3.1],ncap:[7.8,2.8,2.4,-.05,3.1],ped:[1.15,2.8,2.7,.22,3.1],all:[5.9,13.4,2.4,.05,0],cap:[11.05,2.3,2.5,-.08,0],mid:[5.4,2.6,1.6,0,0],base:[.55,1.8,2.4,.3,0]};
+let az=.25,el=0,d=20,ty=6,tx=0,tz=0,wait=false;
+function draw(){wait=true}
+R.shadowMap.autoUpdate=false;requestAnimationFrame(tick);
+function tick(ms){requestAnimationFrame(tick);if(wait){wait=false;R.shadowMap.needsUpdate=true;
+C.position.set(tx+d*Math.cos(el)*Math.sin(az),ty+d*Math.sin(el),tz+d*Math.cos(el)*Math.cos(az));C.lookAt(tx,ty,tz);
+key.position.set(4+Math.sin(az+.85)*12,15,Math.cos(az+.85)*12);
+fill.position.set(Math.sin(az-1.4)*10,5,Math.cos(az-1.4)*10);
+}
+for(const f of anim)f(ms/1000);R.render(S,C)}
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();draw()}
+function view(n){document.body.style.cssText=['star','crown','lat','court','trio'].includes(n)?'--a:#222a5c;--b:#03040b;--ink:#f6e7c1;--chip:#ffffff22':'';
+const [y,h,w,e,x]=V[n];tx=x;tz=0;ty=y;el=e;d=Math.max(h,w/C.aspect)/.63;draw()}
+addEventListener('resize',size);size();view('star');
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+
+const pts=new Map(),cv=R.domElement;
+cv.onpointerdown=e=>{pts.set(e.pointerId,e);cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=cv.onpointercancel=e=>pts.delete(e.pointerId);
+cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;
+if(pts.size===1){az-=(e.clientX-o.clientX)*.008;el=Math.min(1.2,Math.max(-.6,el+(e.clientY-o.clientY)*.005))}
+else{const p=[...pts.values()].find(p=>p.pointerId!==e.pointerId);
+const was=Math.hypot(o.clientX-p.clientX,o.clientY-p.clientY),now=Math.hypot(e.clientX-p.clientX,e.clientY-p.clientY);
+if(now>0)d=Math.min(40,Math.max(2,d*was/now));
+const dx=(e.clientX-o.clientX)*.5*d*.63/innerHeight;tx-=dx*Math.cos(az);tz+=dx*Math.sin(az);
+ty=Math.min(15,Math.max(0,ty+(e.clientY-o.clientY)*.5*d*.63/innerHeight))}
+pts.set(e.pointerId,e);draw()};
+cv.addEventListener('wheel',e=>{e.preventDefault();d=Math.min(40,Math.max(2,d*Math.exp(e.deltaY*.001)));draw()},{passive:false});
+</script>
+</body>
+</html>

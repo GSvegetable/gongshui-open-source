@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>科林斯柱</title>
+<meta name="description" content="一根用代码建模的罗马科林斯柱，可旋转缩放，细看柱头的莨苕叶与涡卷、凹槽柱身和柱础。白色大理石质感。An interactive 3D Roman Corinthian column.">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--a:#d2cbbd;--b:#7c7568;--ink:#211f1b;--chip:#fff9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--a:#38353e;--b:#0e0d11;--ink:#eee8dc;--chip:#fff2}}
+:root[data-theme="dark"]{--a:#38353e;--b:#0e0d11;--ink:#eee8dc;--chip:#fff2}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;overflow:hidden}
+body{background:radial-gradient(circle at 50% 40%,var(--a),var(--b));color:var(--ink);font-family:"Songti SC","Noto Serif CJK SC",serif}
+canvas{position:fixed;inset:0;touch-action:none}
+header,nav{position:fixed;left:0;right:0;text-align:center;z-index:1}
+header{top:0;padding:calc(env(safe-area-inset-top,0px) + 14px) 8px 0;pointer-events:none;font-size:20px;letter-spacing:.2em}
+small{font-size:12px;letter-spacing:0;opacity:.75}
+nav{bottom:0;padding:0 8px calc(env(safe-area-inset-bottom,0px) + 16px)}
+button{font:inherit;color:inherit;background:var(--chip);border:0;border-radius:20px;padding:10px 16px;margin:0 3px}
+</style>
+</head>
+<body>
+<header id="hd">科林斯柱<br><small>单指旋转，双指缩放和上下移动</small></header>
+<nav><button data-v="cap">柱头</button><button data-v="all">全景</button><button data-v="mid">柱身</button><button data-v="base">柱础</button></nav>
+<script src="../_embed/vendor/three.min.js"></script>
+<script>
+if(!window.THREE){hd.textContent='3D 库没有加载成功，请刷新重试';throw 0}
+const T=THREE,PI=Math.PI,TAU=PI*2;
+const R=new T.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+document.body.appendChild(R.domElement);
+const S=new T.Scene(),C=new T.PerspectiveCamera(35,1,.1,100);
+
+const M=new T.MeshStandardMaterial({color:0xeee8dd,roughness:.55,side:T.DoubleSide});
+M.onBeforeCompile=s=>{
+s.vertexShader='varying vec3 vP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP=position;');
+s.fragmentShader=`varying vec3 vP;
+float hsh(vec3 p){return fract(sin(dot(p,vec3(12.9,78.2,37.7)))*43758.5);}
+float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(mix(hsh(i),hsh(i+vec3(1,0,0)),f.x),mix(hsh(i+vec3(0,1,0)),hsh(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(hsh(i+vec3(0,0,1)),hsh(i+vec3(1,0,1)),f.x),mix(hsh(i+vec3(0,1,1)),hsh(i+vec3(1,1,1)),f.x),f.y),f.z);}
+`+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+float q=vn(vP*2.)*.6+vn(vP*5.)*.3+vn(vP*13.)*.1;
+float vein=pow(1.-abs(sin(vP.x*2.3+vP.y*1.1+vP.z*1.7+q*7.)),14.);
+diffuseColor.rgb*=1.-.15*vein-.09*q-.04*vn(vP*55.);`)};
+
+function add(g,p=S){const m=new T.Mesh(g,M);m.castShadow=m.receiveShadow=true;p.add(m);return m}
+function grid(nu,nv,f){const p=[],ix=[];
+for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)p.push(...f(i/nu,j/nv,j));
+for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){const a=j*(nu+1)+i,b=a+nu+1;ix.push(a,b,a+1,b,b+1,a+1)}
+const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setIndex(ix);g.computeVertexNormals();return add(g)}
+const lathe=P=>add(new T.LatheGeometry(P.map(q=>new T.Vector2(...q)),128));
+const ball=new T.SphereGeometry(1,20,14);
+function egg(p,s,par){const m=add(ball,par);m.position.set(...p);m.scale.set(...s);return m}
+const sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*(3-2*x)};
+
+/* 柱础：方座、圆盘线脚、凹弧 */
+add(new T.BoxGeometry(1.76,.22,1.76)).position.y=.11;
+const B=[[0,.22],[.74,.22]];
+function arc(r,y,k){for(let i=0;i<=20;i++){const a=PI*(i/20-.5);B.push([r+k*Math.cos(a),y+k*Math.sin(a)])}}
+arc(.74,.31,.09);
+B.push([.74,.4],[.74,.425],[.74,.425],[.72,.425]);
+for(let i=0;i<=16;i++){const s=i/16;B.push([.72-.05*s-.07*Math.sin(PI*s),.425+.095*s])}
+B.push([.67,.52],[.67,.54]);
+arc(.67,.595,.055);
+B.push([.67,.65],[.668,.65],[.668,.68],[.668,.68],[0,.68]);
+lathe(B);
+
+/* 柱身：24 道圆头凹槽，带收分与卷杀 */
+const y0=.68,y1=10.2;
+grid(480,220,(u,v)=>{const t=.5-.5*Math.cos(PI*v),y=y0+t*(y1-y0),a=u*TAU;
+const r=.6-.09*Math.pow(t,1.7)+.05*Math.exp((y0-y)/.07)+.03*Math.exp((y-y1)/.06);
+const x=(u*24%1-.5)/.4,hw=.4*TAU*r/24,e=Math.max(0,1-Math.min(y-y0-.2,y1-.17-y)/hw);
+const k=1-x*x-e*e,q=r-(k>0?.055*Math.sqrt(k):0);
+return [q*Math.cos(a),y,q*Math.sin(a)]});
+
+/* 柱颈联珠纹 */
+lathe([[0,10.2],[.56,10.2],[.56,10.22],[.56,10.22],[.515,10.22],[.515,10.3],[.515,10.3],[.56,10.3],[.56,10.32],[0,10.32]]);
+for(let i=0;i<30;i++){const a=i/30*TAU;
+for(const [d,s] of [[0,[.038,.033,.033]],[.092,[.008,.032,.032]],[.117,[.008,.032,.032]]]){
+const b=a+d;egg([.533*Math.cos(b),10.26,.533*Math.sin(b)],s).rotation.y=-b-PI/2}}
+
+/* 钟形柱心 */
+const K0=[[0,10.3]];for(let i=0;i<=20;i++)K0.push([.48+.17*Math.pow(i/20,3),10.3+1.25*i/20]);
+K0.push([0,11.55]);lathe(K0);
+
+/* 莨苕叶：裂片、细齿、叶脉、外翻叶尖 */
+function leaf(phi,r0,L,W){const N=130,sp=[];let r=r0,y=10.3;
+for(let j=0;j<=N;j++){const th=.07+2.75*Math.pow(sm(.64,1,j/N),1.4);sp.push([r,y,th]);r+=Math.sin(th)*L/N;y+=Math.cos(th)*L/N}
+grid(48,N,(s,v,j)=>{const u=2*s-1,a=Math.abs(u),[r,y,th]=sp[j];
+const lobe=Math.pow(Math.abs(Math.sin(PI*(v*4-a*.7))),.4),tooth=Math.abs(Math.sin(PI*(v*15-a*3)));
+const env=W*(.78+.22*Math.sin(PI*v))*(1-.85*sm(.78,1,v));
+const x=u*env*(1-a*a*(.34*(1-lobe)+.1*(1-tooth)));
+const off=.026*Math.exp(-u*u*90)+.015*Math.exp(-Math.pow(a-.4,2)*130)
++.012*Math.pow(Math.abs(Math.sin(PI*(v*9-a*2.6))),6)*sm(.06,.3,a)+.05*a*a*(.5+.5*lobe);
+const rr=r+off*Math.cos(th),an=phi+x/rr;
+return [rr*Math.cos(an),y-off*Math.sin(th),rr*Math.sin(an)]})}
+for(let k=0;k<8;k++){leaf(k*PI/4,.505,1.08,.205);leaf((k+.5)*PI/4,.548,.66,.215)}
+
+/* 涡卷：茎升起后螺旋内卷，正面起槽 */
+function scroll(O,e,n,start,c,rad,w,th){const [sx,sy]=start,[cx,cy]=c,hi=cy+rad,P=[];
+for(let i=0;i<40;i++){const t=i/40,m=1-t,qx=cx-(cx-sx)*.5;
+P.push([m*m*m*sx+3*m*m*t*sx+3*m*t*t*qx+t*t*t*cx,m*m*m*sy+3*m*m*t*(sy+(hi-sy)*.7)+3*m*t*t*hi+t*t*t*hi])}
+for(let i=0;i<=160;i++){const t=i/160,an=t*2.3*TAU,q=rad*(1-.82*t);P.push([cx+q*Math.sin(an),cy+q*Math.cos(an)])}
+const N=P.length-1;
+grid(20,N,(u,v,j)=>{const a=P[Math.max(0,j-1)],b=P[Math.min(N,j+1)],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1;
+const al=u*TAU,k=1-.75*sm(.2,1,v),side=w*k*Math.cos(al)*(1-.5*Math.exp(-Math.pow(Math.sin(al),2)*9)),ip=th*k*Math.sin(al);
+const X=P[j][0]-dy/l*ip,Y=P[j][1]+dx/l*ip;
+return [O[0]+e[0]*X+n[0]*side,Y,O[1]+e[1]*X+n[1]*side]});
+const z=w*.55;egg([O[0]+e[0]*cx,cy,O[1]+e[1]*cx],[z,z,z])}
+for(let k=0;k<4;k++){const a=k*PI/2,c=Math.cos(a),s=Math.sin(a),d=a+PI/4;
+scroll([0,0],[Math.cos(d),Math.sin(d)],[-Math.sin(d),Math.cos(d)],[.5,10.75],[.93,11.37],.175,.055,.032);
+for(const f of [-1,1])scroll([c*.66-s*.35*f,s*.66+c*.35*f],[s*f,-c*f],[c,s],[0,10.8],[.235,11.36],.1,.028,.02);
+/* 盘面中央的花饰 */
+const g=new T.Group();g.position.set(c*.72,11.66,s*.72);g.rotation.y=PI/2-a;S.add(g);
+for(let i=0;i<6;i++){const b=i*TAU/6;egg([Math.cos(b)*.058,Math.sin(b)*.058,.01],[.056,.03,.022],g).rotation.z=b}
+egg([0,0,.03],[.028,.028,.028],g)}
+
+/* 凹边顶板 */
+function slab(s,y,h){const sh=new T.Shape(),c=.08,rot=(x,z,k)=>{const a=k*PI/2;return [x*Math.cos(a)-z*Math.sin(a),x*Math.sin(a)+z*Math.cos(a)]};
+sh.moveTo(...rot(s,c-s,0));
+for(let k=0;k<4;k++){sh.quadraticCurveTo(...rot(s*.55,0,k),...rot(s,s-c,k));sh.lineTo(...rot(s,c-s,k+1))}
+const g=new T.ExtrudeGeometry(sh,{depth:h-.03,bevelThickness:.015,bevelSize:.015,bevelSegments:3,curveSegments:40});
+g.rotateX(-PI/2);add(g).position.y=y+.015}
+slab(.86,11.55,.11);slab(.91,11.665,.11);
+
+const fl=new T.Mesh(new T.CircleGeometry(4,64),new T.ShadowMaterial({opacity:.3}));
+fl.rotation.x=-PI/2;fl.receiveShadow=true;S.add(fl);
+S.add(new T.HemisphereLight(0xfff5e6,0x45413c,.5));
+const key=new T.DirectionalLight(0xfff0d8,.72),fill=new T.DirectionalLight(0xc8d6ff,.18);
+key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,{left:-4,right:4,top:8,bottom:-8,near:1,far:40});
+key.shadow.bias=-.0004;key.shadow.normalBias=.012;key.target.position.set(0,6,0);
+S.add(key,key.target,fill);
+
+const V={all:[5.9,13.4,2.4,.05],cap:[11.05,2.3,2.5,-.08],mid:[5.4,2.6,1.6,0],base:[.55,1.8,2.4,.3]};
+let az=.6,el=0,d=20,ty=6,wait=false;
+function draw(){if(wait)return;wait=true;requestAnimationFrame(()=>{wait=false;
+C.position.set(d*Math.cos(el)*Math.sin(az),ty+d*Math.sin(el),d*Math.cos(el)*Math.cos(az));C.lookAt(0,ty,0);
+key.position.set(Math.sin(az+.85)*12,15,Math.cos(az+.85)*12);
+fill.position.set(Math.sin(az-1.4)*10,5,Math.cos(az-1.4)*10);
+R.render(S,C)})}
+function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeight;C.updateProjectionMatrix();draw()}
+function view(n){const [y,h,w,e]=V[n];ty=y;el=e;d=Math.max(h,w/C.aspect)/.63;draw()}
+addEventListener('resize',size);size();view('cap');
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+
+const pts=new Map(),cv=R.domElement;
+cv.onpointerdown=e=>{pts.set(e.pointerId,e);cv.setPointerCapture(e.pointerId)};
+cv.onpointerup=cv.onpointercancel=e=>pts.delete(e.pointerId);
+cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;
+if(pts.size===1){az-=(e.clientX-o.clientX)*.008;el=Math.min(1.2,Math.max(-.6,el+(e.clientY-o.clientY)*.005))}
+else{const p=[...pts.values()].find(p=>p.pointerId!==e.pointerId);
+const was=Math.hypot(o.clientX-p.clientX,o.clientY-p.clientY),now=Math.hypot(e.clientX-p.clientX,e.clientY-p.clientY);
+if(now>0)d=Math.min(40,Math.max(2,d*was/now));
+ty=Math.min(12,Math.max(0,ty+(e.clientY-o.clientY)*.5*d*.63/innerHeight))}
+pts.set(e.pointerId,e);draw()};
+cv.addEventListener('wheel',e=>{e.preventDefault();d=Math.min(40,Math.max(2,d*Math.exp(e.deltaY*.001)));draw()},{passive:false});
+</script>
+</body>
+</html>
