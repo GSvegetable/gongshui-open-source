@@ -24,9 +24,12 @@ This repository is the source of truth for the independently developed works dis
 | 13 | Pixel Water Tracker | `projects/pixel-water-tracker/` | `/pixel-water-tracker/` | 2.0.0 |
 | 14 | Flower Numbers | `projects/flower-numbers/` | `/flower-numbers/`; 2.0 at `/flower-numbers/versions/2.0/` | 2.0.0 |
 | 15 | Roman Columns | `projects/roman-columns/` | `/roman-columns/`; 2.0–4.0 under `versions/` | 4.0.0 |
-| 16 | Jungle Rally | `projects/jungle-rally/` | `/jungle-rally/`; race build at `/jungle-rally/versions/2.0/` | 2.0.0 |
+| 16 | Jungle Rally | `projects/jungle-rally/` | `/jungle-rally/`; race build at `/jungle-rally/versions/2.0/`; AAA build at `/jungle-rally/versions/3.0/` | 3.0.0 |
+| 17 | Pixel Radio | `projects/pixel-radio/` | `/pixel-radio/` | 1.0.0 |
 
-The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
+The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js`, `work-commands.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
+
+`work-commands.js` lets the host move a work's own buttons into the site's detail panel: the work says `gongshui:work:hello`, the host answers `gongshui:work:host`, the work hides its in-artwork controls, and the host then drives them with `gongshui:work:command` messages. Works that keep their buttons inside the artwork simply never say hello.
 
 Each project owns its implementation, assets, tests, version, changelog and dependency notices. There is no monorepo-wide product version or blanket license. Existing projects retain their own licensing terms. The Liquid Mercury Toggle retains the author's copyright and has no separate reuse license; do not infer a broad reuse license.
 
@@ -62,7 +65,7 @@ The root workflow `.github/workflows/deploy-project-sites.yml` assembles the pub
 - builds `projects/3-sy/` (`npm ci && npm run build`) and publishes `dist/` at `/3-sy/`;
 - mounts `projects/pixel-orbit/` at the site root (preserves existing URLs);
 - publishes `projects/_embed/` at `/_embed/`;
-- publishes every other project at `/<slug>/`: `/pixel-daylight-switch/`, `/contributors-globe/`, `/bookmark-hall/`, `/liquid-toggle/`, `/red/`, `/chrome-cube/`, `/marimba/`, `/siri-glass/`, `/thorn-switch/`, `/pixel-music-box/`, `/pixel-water-tracker/`, `/flower-numbers/`, `/roman-columns/`, `/jungle-rally/`;
+- publishes every other project at `/<slug>/`: `/pixel-daylight-switch/`, `/contributors-globe/`, `/bookmark-hall/`, `/liquid-toggle/`, `/red/`, `/chrome-cube/`, `/marimba/`, `/siri-glass/`, `/thorn-switch/`, `/pixel-music-box/`, `/pixel-water-tracker/`, `/flower-numbers/`, `/roman-columns/`, `/jungle-rally/`, `/pixel-radio/`;
 - validates the embed entry points and verifies the assembled `_site/` before deploying to GitHub Pages.
 
 The remaining workflows in `.github/workflows/` are the quality gates and release jobs for individual projects: `independent-projects-quality.yml`, `liquid-toggle-quality.yml`, `pixel-daylight-quality.yml`, `pixel-daylight-mobile-build.yml`, `pixel-daylight-npm-publish.yml` and `pixel-orbit-quality.yml`. GitHub only reads workflows from the repository-root `.github/workflows/`; there are no per-project workflow copies.

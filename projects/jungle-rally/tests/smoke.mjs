@@ -28,6 +28,18 @@ for (const [version, file] of pages) {
   scripts.forEach((code, i) => new Script(code, { filename: 'jungle-rally-' + version + '-' + i + '.js' }));
 }
 
+// 3.0 (AAA 版) 是一个 10MB 的自包含单文件：three.js、几何包、贴图、音频 worklet
+// 全部内联。这里只做结构性检查，不整份解析内联脚本。
+const v3 = read('../versions/3.0/index.html');
+assert.ok(v3.includes('<script src="../../../_embed/pause-shim.js"></script>'),
+  '3.0: the host pause protocol shim must be the first script in head');
+assert.ok(v3.includes('_embed/work-commands.js'), '3.0: the work must join the host command protocol');
+assert.deepEqual(externalRefs(v3).filter(ref => !ref.includes('w3.org')),
+  [], '3.0: the work must not pull anything from a CDN');
+assert.ok(v3.includes('AudioWorklet'), '3.0 runs its engine model in an AudioWorklet');
+assert.ok(v3.includes('mainsrc'), '3.0 ships the main scene source inline');
+assert.ok(v3.length > 1000000, '3.0 is the full AAA build, not a stub');
+
 const v1 = read('../index.html');
 const v2 = read('../versions/2.0/index.html');
 assert.match(v1, /挡风玻璃雨滴着色器/, '1.0 renders the rain on the windshield');

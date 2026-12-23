@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <script src="../../../_embed/pause-shim.js"></script>
+<script src="../../../_embed/work-commands.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>花朵数字</title>
@@ -12,6 +13,7 @@ html,body{height:100%;margin:0;background:#17301a;overflow:hidden}
 canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 nav{position:fixed;left:0;right:0;bottom:0;padding:12px 12px calc(14px + env(safe-area-inset-bottom,0px));display:flex;gap:8px;justify-content:center}
 button{font:15px system-ui,sans-serif;color:#eef5e8;background:#0008;border:1px solid #fff3;border-radius:99px;padding:10px 18px}
+html.gongshui-panel-controls nav{display:none}
 button.on{background:#eef5e8;color:#17301a}
 </style>
 </head>
@@ -103,6 +105,13 @@ function setMode(m){mode=m;last=performance.now();document.getElementById('auto'
 document.getElementById('auto').onclick=()=>setMode(mode==='auto'?'manual':'auto');
 document.getElementById('clock').onclick=()=>setMode(mode==='clock'?'auto':'clock');
 document.getElementById('next').onclick=()=>{if(mode==='clock')setMode('manual');step()};
+/* 宿主把按钮搬到详情面板后，由宿主发命令驱动同样的动作 */
+window.addEventListener('gongshui:work:command',e=>{
+  const id=e.detail&&e.detail.id;
+  if(id==='auto')setMode(mode==='auto'?'manual':'auto');
+  else if(id==='clock')setMode(mode==='clock'?'auto':'clock');
+  else if(id==='next'){if(mode==='clock')setMode('manual');step();}
+});
 let down;
 cv.onpointerdown=e=>{down=[e.clientX,e.clientY];touch=down};
 cv.onpointermove=e=>{if(touch)touch=[e.clientX,e.clientY]};

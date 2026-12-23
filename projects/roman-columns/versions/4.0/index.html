@@ -2,6 +2,7 @@
 <html lang="zh-CN">
 <head>
 <script src="../../../_embed/pause-shim.js"></script>
+<script src="../../../_embed/work-commands.js"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>三柱庭</title>
@@ -19,6 +20,7 @@ header{top:0;padding:calc(env(safe-area-inset-top,0px) + 14px) 8px 0;pointer-eve
 small{font-size:12px;letter-spacing:0;opacity:.75}
 nav br{display:none}
 nav{white-space:nowrap;overflow-x:auto;bottom:0;padding:0 8px calc(env(safe-area-inset-bottom,0px) + 16px)}
+html.gongshui-panel-controls nav{display:none}
 button{font:inherit;color:inherit;background:var(--chip);border:0;border-radius:20px;padding:8px 13px;margin:3px;font-size:14px}
 </style>
 </head>
@@ -300,6 +302,11 @@ function size(){R.setSize(innerWidth,innerHeight);C.aspect=innerWidth/innerHeigh
 function view(n){const [y,h,w,e,x]=V[n];tx=x;tz=0;ty=y;el=e;d=Math.max(h,w/C.aspect)/.63;draw()}
 addEventListener('resize',size);size();view('star');
 document.querySelectorAll('button').forEach(b=>b.onclick=()=>view(b.dataset.v));
+/* 宿主把按钮搬到详情面板后，由宿主发命令驱动同样的动作 */
+window.addEventListener('gongshui:work:command',e=>{
+  const d=e.detail||{};
+  if(d.id==='view'&&typeof d.value==='string')view(d.value);
+});
 
 const pts=new Map(),cv=R.domElement;
 cv.onpointerdown=e=>{pts.set(e.pointerId,e);cv.setPointerCapture(e.pointerId)};

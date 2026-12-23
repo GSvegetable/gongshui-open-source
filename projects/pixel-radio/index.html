@@ -1,0 +1,615 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<script src="../_embed/work-commands.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>像素收音机 · Pixel Radio</title>
+<meta name="description" content="一台用代码画出来的像素收音机。转动调频盘在五个电台之间滑动，屏幕上的节目与电台里的声音一起变；声音全部实时合成，不加载任何音频文件。">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{height:100%;margin:0;overflow:hidden;background:#0c0f0a}
+body{display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;touch-action:none;max-width:100%;max-height:100%}
+@media (prefers-reduced-motion: reduce){canvas{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="radio" aria-label="像素收音机：拖动调频盘换台，左右方向键微调频率，上下方向键调音量，空格开关机。"></canvas>
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     像素收音机 · Pixel Radio
+     逻辑分辨率 320×180，整数倍放大。机身、屏幕、刻度盘全部程序绘制；
+     五个电台各有一套画面和一套合成器，没有一个外部资源。
+     ========================================================= */
+
+  const W = 320, H = 180;
+  const cv = document.getElementById('radio');
+  const c = cv.getContext('2d');
+  c.imageSmoothingEnabled = false;
+
+  const INK = '#0c0f0a', DESK = '#171b12', BODY = '#39422f', BODY_HI = '#4e5a3f', BODY_LO = '#222a1b';
+  const PLATE = '#e7dcbe', PLATE_LO = '#c6bb97', AMBER = '#e8a33c', AMBER_HI = '#ffc76e';
+  const GOLD = '#f4bd3c', RED = '#cf4530', PHOS = '#ffb340', PHOS_LO = '#8a5514', GRID = '#140f07';
+
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------------- 3×5 像素字 ---------------- */
+  const GLYPH = {
+    '0':'111101101101111','1':'010110010010111','2':'111001111100111','3':'111001011001111',
+    '4':'101101111001001','5':'111100111001111','6':'111100111101111','7':'111001010010010',
+    '8':'111101111101111','9':'111101111001111','A':'111101111101101','B':'110101110101110',
+    'C':'111100100100111','D':'110101101101110','E':'111100111100111','F':'111100111100100',
+    'G':'111100101101111','H':'101101111101101','I':'111010010010111','J':'001001001101111',
+    'K':'101110110101101','L':'100100100100111','M':'101111111101101','N':'101111111111101',
+    'O':'111101101101111','P':'111101111100100','Q':'111101101111011','R':'110101110110101',
+    'S':'111100111001111','T':'111010010010010','U':'101101101101111','V':'101101101101010',
+    'W':'101101111111101','X':'101101010101101','Y':'101101010010010','Z':'111001010100111',
+    '.':'000000000000010','-':'000000111000000',':':'000010000010000','/':'001001010100100',' ':'000000000000000'
+  };
+  const text = (str, x, y, color) => {
+    let px = x;
+    c.fillStyle = color;
+    for (const ch of String(str).toUpperCase()) {
+      const g = GLYPH[ch];
+      if (g) for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++)
+        if (g[r * 3 + k] === '1') c.fillRect(px + k, y + r, 1, 1);
+      px += 4;
+    }
+  };
+  const rect = (x, y, w, h, color) => { c.fillStyle = color; c.fillRect(x, y, w, h); };
+
+  /* ---------------- 电台表 ---------------- */
+  const STATIONS = [
+    { f: 88.1,  key: 'TIDE',   scene: 'tide',   tempo: 58,  root: 50, scale: [0,2,3,5,7,9,10], timbre: 'triangle', bass: 'sine',      density: 4, chords: [[0,3,7],[5,9,12],[7,10,14]], drums: false },
+    { f: 92.3,  key: 'CITY',   scene: 'city',   tempo: 104, root: 57, scale: [0,3,5,7,10],    timbre: 'square',   bass: 'triangle',  density: 2, chords: [[0,3,7],[3,7,10],[5,8,12]], drums: true },
+    { f: 96.7,  key: 'WAVE',   scene: 'wave',   tempo: 52,  root: 69, scale: [0,2,4,7,9],    timbre: 'sine',     bass: 'sine',      density: 8, chords: [[0,4,9],[2,7,11]],             drums: false },
+    { f: 101.5, key: 'ORBIT',  scene: 'orbit',  tempo: 126, root: 45, scale: [0,2,3,5,7,8,10],timbre: 'sawtooth', bass: 'sawtooth',  density: 1, chords: [[0,3,7],[0,3,10]],             drums: true },
+    { f: 107.9, key: 'AURORA', scene: 'aurora', tempo: 42,  root: 57, scale: [0,2,4,7,11],   timbre: 'fm',       bass: 'sine',      density: 3, chords: [[0,4,7],[2,7,9]],              drums: false }
+  ];
+
+  /* ---------------- 布局常量 ---------------- */
+  const SCREEN = { x: 84, y: 22, w: 148, h: 84 };
+  const DIAL = { x: 78, y: 120, w: 160, h: 30, f0: 86, f1: 110 };
+  const WIN = { x: 244, y: 16, w: 62, h: 30 };
+  const VU = { x: 244, y: 52, w: 62, h: 10 };
+  const POWER = { x: 244, y: 70, w: 28, h: 28 };
+  const KNOB = { x: 289, y: 84, r: 15 };
+
+  /* ---------------- 状态 ---------------- */
+  let freq = 92.3, volume = 0.7, power = true, dragging = null;
+  let pointer = { x: 0, y: 0 };
+
+  /* ---------------- 机身（静态，一次画好） ---------------- */
+  const shell = document.createElement('canvas');
+  shell.width = W; shell.height = H;
+  const s = shell.getContext('2d');
+  const srect = (x, y, w, h, col) => { s.fillStyle = col; s.fillRect(x, y, w, h); };
+  const roundRect = (x, y, w, h, r, col) => {
+    s.fillStyle = col;
+    s.fillRect(x + r, y, w - r * 2, h); s.fillRect(x, y + r, w, h - r * 2);
+    for (const [cx, cy] of [[x + r, y + r], [x + w - r - 1, y + r], [x + r, y + h - r - 1], [x + w - r - 1, y + h - r - 1]]) {
+      s.fillRect(cx - 1, cy, 3, 3); s.fillRect(cx, cy - 1, 3, 3);
+    }
+  };
+  const drawShell = () => {
+    s.fillStyle = DESK; s.fillRect(0, 0, W, H);
+    // 桌面颗粒
+    let seed = 7;
+    const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+    for (let i = 0; i < 420; i++) {
+      s.fillStyle = rnd() > 0.5 ? '#1d2317' : '#12160f';
+      s.fillRect((rnd() * W) | 0, (rnd() * H) | 0, 1, 1);
+    }
+    // 机身
+    roundRect(8, 8, 304, 164, 8, BODY);
+    srect(8, 8, 304, 2, BODY_HI);
+    srect(8, 168, 304, 4, BODY_LO);
+    srect(8, 8, 2, 164, BODY_HI);
+    srect(310, 8, 2, 164, BODY_LO);
+    // 机身纹理：横向拉丝
+    for (let y = 12; y < 168; y += 3) {
+      s.fillStyle = y % 6 === 0 ? '#414b36' : '#363f2c';
+      s.fillRect(10, y, 300, 1);
+    }
+    // 左边铭牌
+    roundRect(16, 126, 58, 26, 4, PLATE);
+    srect(16, 126, 58, 1, PLATE_LO);
+    srect(20, 132, 3, 14, AMBER);
+    srect(26, 132, 3, 14, AMBER);
+    srect(32, 132, 3, 14, AMBER);
+    srect(40, 132, 28, 2, BODY_LO);
+    srect(40, 137, 20, 2, BODY_LO);
+    srect(40, 142, 24, 2, BODY_LO);
+    // 喇叭：点阵网
+    roundRect(16, 22, 58, 100, 4, BODY_LO);
+    for (let gy = 28; gy < 116; gy += 7) {
+      for (let gx = 22; gx < 68; gx += 7) {
+        s.fillStyle = '#161c11'; s.fillRect(gx, gy, 4, 4);
+        s.fillStyle = '#2d3624'; s.fillRect(gx, gy, 4, 1);
+      }
+    }
+    // 屏幕外框
+    roundRect(78, 16, 160, 96, 5, '#20261a');
+    srect(78, 16, 160, 1, BODY_HI);
+    srect(SCREEN.x, SCREEN.y, SCREEN.w, SCREEN.h, GRID);
+    // 调频刻度盘
+    roundRect(DIAL.x - 2, DIAL.y - 2, DIAL.w + 4, DIAL.h + 4, 4, BODY_LO);
+    srect(DIAL.x, DIAL.y, DIAL.w, DIAL.h, PLATE_LO);
+    srect(DIAL.x, DIAL.y, DIAL.w, 1, '#e0d6b6');
+    // 频率窗
+    roundRect(WIN.x, WIN.y, WIN.w, WIN.h, 4, '#12160e');
+    srect(WIN.x, WIN.y, WIN.w, 1, BODY_HI);
+    // VU 槽
+    srect(VU.x, VU.y, VU.w, VU.h, '#12160e');
+    // 电源键座
+    srect(POWER.x - 3, POWER.y - 3, POWER.w + 6, POWER.h + 6, '#20261a');
+    // 音量旋钮座
+    s.fillStyle = '#20261a';
+    s.beginPath(); s.arc(KNOB.x, KNOB.y, KNOB.r + 3, 0, Math.PI * 2); s.fill();
+    // 品牌字
+    s.fillStyle = AMBER;
+    const brand = 'GS-88';
+    let bx = 246;
+    for (const ch of brand) {
+      const g = GLYPH[ch] || GLYPH[' '];
+      for (let r = 0; r < 5; r++) for (let k = 0; k < 3; k++)
+        if (g[r * 3 + k] === '1') s.fillRect(bx + k, 108 + r, 1, 1);
+      bx += 4;
+    }
+  };
+
+  /* ---------------- 音频 ---------------- */
+  let AC = null, master = null, analyser = null, waveData = null;
+  let stationBus = null, hissBus = null, timer = 0, nextTime = 0, step = 0, bar = 0;
+  let melodyPos = 0, rngState = 99;
+  const rnd = () => (rngState = (rngState * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  const noiseBuffer = (ctx, seconds) => {
+    const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * seconds), ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    return buf;
+  };
+
+  const unlock = () => {
+    if (AC) { if (AC.state === 'suspended') AC.resume(); return; }
+    const Ctor = window.AudioContext || window.webkitAudioContext;
+    if (!Ctor) return;
+    AC = new Ctor();
+    master = AC.createGain(); master.gain.value = volume;
+    analyser = AC.createAnalyser(); analyser.fftSize = 512;
+    waveData = new Uint8Array(analyser.fftSize);
+    stationBus = AC.createGain(); stationBus.gain.value = 0;
+    hissBus = AC.createGain(); hissBus.gain.value = 0;
+    stationBus.connect(master);
+    const hiss = AC.createBufferSource(); hiss.buffer = noiseBuffer(AC, 2); hiss.loop = true;
+    const hf = AC.createBiquadFilter(); hf.type = 'bandpass'; hf.frequency.value = 1500; hf.Q.value = 0.6;
+    hiss.connect(hf).connect(hissBus);
+    hissBus.connect(master);
+    master.connect(analyser);
+    analyser.connect(AC.destination);
+    hiss.start();
+    nextTime = AC.currentTime + 0.12;
+    timer = setInterval(schedule, 25);
+    if (AC.state === 'suspended') AC.resume();
+  };
+
+  const tone = (freq, when, dur, timbre, vol) => {
+    const o = AC.createOscillator();
+    const g = AC.createGain();
+    o.type = timbre === 'fm' ? 'sine' : timbre;
+    o.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, when);
+    g.gain.exponentialRampToValueAtTime(Math.max(vol, 0.0002), when + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + dur);
+    let node = o;
+    if (timbre === 'sawtooth' || timbre === 'square') {
+      const f = AC.createBiquadFilter();
+      f.type = 'lowpass'; f.Q.value = 1.4;
+      f.frequency.setValueAtTime(2800, when);
+      f.frequency.exponentialRampToValueAtTime(700, when + dur);
+      o.connect(f); node = f;
+    }
+    if (timbre === 'fm') {
+      const mod = AC.createOscillator(); mod.frequency.value = freq * 2.51;
+      const mg = AC.createGain(); mg.gain.setValueAtTime(freq * 1.4, when);
+      mg.gain.exponentialRampToValueAtTime(1, when + dur * 0.8);
+      mod.connect(mg).connect(o.frequency);
+      mod.start(when); mod.stop(when + dur + 0.02);
+    }
+    node.connect(g).connect(stationBus);
+    o.start(when); o.stop(when + dur + 0.06);
+  };
+
+  const kick = (when) => {
+    const o = AC.createOscillator(); const g = AC.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(140, when);
+    o.frequency.exponentialRampToValueAtTime(42, when + 0.12);
+    g.gain.setValueAtTime(0.22, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.22);
+    o.connect(g).connect(stationBus);
+    o.start(when); o.stop(when + 0.26);
+  };
+  const hat = (when) => {
+    const src = AC.createBufferSource(); src.buffer = noiseBuffer(AC, 0.06);
+    const f = AC.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = 6500;
+    const g = AC.createGain();
+    g.gain.setValueAtTime(0.06, when);
+    g.gain.exponentialRampToValueAtTime(0.0001, when + 0.05);
+    src.connect(f).connect(g).connect(stationBus);
+    src.start(when); src.stop(when + 0.07);
+  };
+
+  const schedule = () => {
+    if (!AC) return;
+    const st = lockedStation();
+    const beat = 60 / (st ? st.tempo : 90);
+    while (nextTime < AC.currentTime + 0.22) {
+      if (st && power) {
+        const s16 = step % 16;
+        if (s16 === 0) {
+          const chord = st.chords[bar % st.chords.length];
+          for (const deg of chord) tone(mtof(st.root + st.scale[deg % st.scale.length] + 12 * Math.floor(deg / st.scale.length)), nextTime, beat * 3.4, 'triangle', 0.045);
+        }
+        if (s16 % 4 === 0) {
+          const deg = st.chords[bar % st.chords.length][0];
+          tone(mtof(st.root + st.scale[deg % st.scale.length] - 12), nextTime, beat * 1.4, st.bass, 0.13);
+        }
+        if (step % st.density === 0) {
+          melodyPos += (rnd() > 0.5 ? 1 : -1) * (1 + (rnd() > 0.7 ? 1 : 0));
+          const len = st.scale.length;
+          melodyPos = ((melodyPos % len) + len) % len;
+          const oct = rnd() > 0.82 ? 12 : 0;
+          tone(mtof(st.root + st.scale[melodyPos] + oct), nextTime, beat * 0.9, st.timbre, 0.075);
+        }
+        if (st.drums) {
+          if (s16 === 0 || s16 === 8) kick(nextTime);
+          if (s16 % 2 === 1) hat(nextTime);
+        }
+      }
+      nextTime += beat / 2;
+      step = (step + 1) % 32;
+      if (step === 0) bar = (bar + 1) % 4;
+    }
+  };
+
+  const lockedStation = () => {
+    if (!power) return null;
+    for (const st of STATIONS) if (Math.abs(freq - st.f) <= 0.3) return st;
+    return null;
+  };
+
+  /* ---------------- 屏幕画面 ---------------- */
+  const staticCanvas = document.createElement('canvas');
+  staticCanvas.width = SCREEN.w; staticCanvas.height = SCREEN.h;
+  const staticCtx = staticCanvas.getContext('2d');
+  const scene = (st, t) => {
+    const { x, y, w, h } = SCREEN;
+    c.save();
+    c.beginPath(); c.rect(x, y, w, h); c.clip();
+    rect(x, y, w, h, GRID);
+    if (!st) {
+      // 没对上电台：逐像素雪花，外加一条跳动的横向噪带
+      const img = staticCtx.createImageData(w, h);
+      const d = img.data;
+      const seed = ((t * 60) | 0) * 2654435761;
+      for (let i = 0; i < d.length; i += 4) {
+        const n = ((seed + i * 2246822519) >>> 0) % 997;
+        const v = n % 100;
+        if (v < 26) { d[i] = 12; d[i + 1] = 9; d[i + 2] = 4; }
+        else if (v < 62) { d[i] = 74; d[i + 1] = 48; d[i + 2] = 16; }
+        else if (v < 88) { d[i] = 138; d[i + 1] = 88; d[i + 2] = 26; }
+        else { d[i] = 226; d[i + 1] = 150; d[i + 2] = 58; }
+        d[i + 3] = 255;
+      }
+      staticCtx.putImageData(img, 0, 0);
+      c.drawImage(staticCanvas, x, y, w, h);
+      const band = ((t * 90) % (h + 8)) | 0;
+      rect(x, y + band - 4, w, 3, 'rgba(0,0,0,.45)');
+    } else if (st.scene === 'tide') {
+      // 天空：由下往上渐暗的抖动色带
+      for (let i = 0; i < 34; i++) {
+        const k = 1 - i / 34;
+        rect(x, y + i, w, 1, i > 26 ? '#6b3f0d' : i > 18 ? '#4a2c0b' : i > 8 ? '#2a1d0a' : '#191206');
+        if (i % 3 === 0 && ((i * 7919) % 11) < 4) rect(x, y + i, w, 1, '#3a260d');
+        void k;
+      }
+      // 太阳
+      const sx = x + 26, sy = y + 15;
+      for (let j = -8; j <= 8; j++) for (let i = -8; i <= 8; i++) {
+        const d2 = i * i + j * j;
+        if (d2 <= 64) rect(sx + i, sy + j, 1, 1, d2 <= 30 ? PHOS : PHOS_LO);
+      }
+      // 海平线
+      rect(x, y + 33, w, 1, PHOS);
+      for (let i = 0; i < w; i += 3) rect(x + i, y + 34, 2, 1, PHOS_LO);
+      // 海面：一层一层的横向波纹，越远越密越亮
+      for (let row = 0; row < 48; row += 2) {
+        const depth = row / 48;
+        const phase = (t * 16 + row * 2.5) % 26;
+        const len = 5 + ((row * 0.6) | 0);
+        const col = depth < 0.3 ? PHOS : depth < 0.62 ? PHOS_LO : '#6b3f0d';
+        for (let i = -26; i < w; i += 26) {
+          const px = x + ((i + phase) | 0);
+          if (px >= x && px < x + w - len) rect(px, y + 35 + row, len, 1, col);
+        }
+      }
+      // 浪尖闪光
+      for (let i = 0; i < 14; i++) {
+        const k = (t * 1.7 + i * 1.3) % 1;
+        const px = x + ((i * 17 + k * w) | 0) % w;
+        const py = y + 38 + ((i * 7) % 42);
+        if (Math.sin(t * 5 + i) > 0.6) rect(px, py, 2, 1, PHOS);
+      }
+    } else if (st.scene === 'city') {
+      rect(x, y, w, 26, '#241a0c');
+      rect(x + 108, y + 8, 9, 9, PHOS);
+      let seed = 3;
+      const nr = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      for (let i = 0; i < 9; i++) {
+        const bw = 10 + (nr() * 8) | 0;
+        const bx = x + i * 17;
+        const bh = 18 + (nr() * 38) | 0;
+        rect(bx, y + h - bh, bw, bh, '#2a1f0e');
+        rect(bx, y + h - bh, bw, 1, PHOS_LO);
+        for (let wy = y + h - bh + 4; wy < y + h - 3; wy += 5) {
+          for (let wx = bx + 2; wx < bx + bw - 2; wx += 4) {
+            const lit = ((wx * 7 + wy * 13 + i * 31 + Math.floor(t / 1.7)) % 11) < 2;
+            if (lit) rect(wx, wy, 2, 2, PHOS);
+          }
+        }
+      }
+    } else if (st.scene === 'wave') {
+      rect(x, y + 40, w, 3, PHOS_LO);
+      if (analyser && waveData) {
+        analyser.getByteTimeDomainData(waveData);
+        const n = waveData.length, stepX = Math.max(1, (n / w) | 0);
+        for (let i = 0; i < w; i++) {
+          const v = (waveData[i * stepX] - 128) / 128;
+          const py = y + 42 - Math.round(v * 30);
+          rect(x + i, py, 1, 2, PHOS);
+        }
+      } else {
+        for (let i = 0; i < w; i++) {
+          const v = Math.sin(i * 0.22 + t * 3) * 0.25 + (rnd() - 0.5) * 0.15;
+          rect(x + i, y + 42 - Math.round(v * 30), 1, 2, PHOS_LO);
+        }
+      }
+      for (let i = 0; i < 40; i++) rect(x, y + 6 + i, w, 1, i % 4 === 0 ? '#241a0c' : GRID);
+    } else if (st.scene === 'orbit') {
+      rect(x, y, w, h, GRID);
+      const cx = x + w / 2, cy = y + h / 2;
+      for (let r = 12; r < 60; r += 12) {
+        for (let a = 0; a < 360; a += 4) {
+          const rad = a * Math.PI / 180;
+          rect(cx + Math.cos(rad) * r - 1, cy + Math.sin(rad) * r - 1, 2, 2, '#2c2113');
+        }
+      }
+      const sweep = (t * 1.1) % (Math.PI * 2);
+      for (let i = 0; i < 56; i++) {
+        const rad = sweep - i * 0.022;
+        rect(cx + Math.cos(rad) * 56 - 1, cy + Math.sin(rad) * 56 - 1, 2, 2, i < 10 ? PHOS : PHOS_LO);
+      }
+      for (let i = 0; i < 5; i++) {
+        const a = (i * 1.7 + 0.6) % (Math.PI * 2);
+        const d = 14 + (i * 11) % 44;
+        const bl = Math.max(0, 1 - ((t * 0.7 + i * 0.4) % 2));
+        rect(cx + Math.cos(a) * d - 1, cy + Math.sin(a) * d - 1, 3, 3, bl > 0.5 ? PHOS : '#4a3312');
+      }
+    } else if (st.scene === 'aurora') {
+      rect(x, y, w, h, GRID);
+      let seed = 11;
+      const nr = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      for (let i = 0; i < 60; i++) rect(x + ((nr() * w) | 0), y + ((nr() * 44) | 0), 1, 1, '#6b5a2e');
+      // 三道从顶部垂下的光幕：竖直光带之间留空，下缘随时间起伏
+      for (let k = 0; k < 3; k++) {
+        const speed = 0.18 + k * 0.14;
+        for (let i = 0; i < w; i++) {
+          if (Math.sin(i * 0.22 + k * 1.7 + t * speed * 0.5) < -0.15) continue;
+          const wave = Math.sin(i * 0.06 + k * 2 + t * speed) * 0.5 + 0.5;
+          const depth = 14 + k * 6 + (wave * 22) | 0;
+          for (let yy = y; yy < y + depth && yy < y + h; yy++) {
+            const fade = 1 - (yy - y) / depth;
+            if (fade < 0.18) continue;
+            if ((yy + i) % 3 === 0 && fade < 0.45) continue;
+            rect(x + i, yy, 1, 1, fade > 0.8 ? PHOS : fade > 0.45 ? PHOS_LO : '#3f2c10');
+          }
+        }
+      }
+      // 地平线
+      rect(x, y + h - 10, w, 1, '#33240c');
+    }
+    // 扫描线与暗角
+    for (let i = 0; i < h; i += 3) rect(x, y + i, w, 1, 'rgba(0,0,0,.28)');
+    c.restore();
+  };
+
+  /* ---------------- 刻度盘、旋钮、VU ---------------- */
+  const drawDial = (st) => {
+    const { x, y, w, h } = DIAL;
+    for (let f = 87; f <= 109; f++) {
+      const px = x + ((f - DIAL.f0) / (DIAL.f1 - DIAL.f0)) * w;
+      const tall = f % 5 === 0 ? 10 : 5;
+      rect(px, y + 4, 1, tall, f % 5 === 0 ? '#2b2a1e' : '#5d573f');
+      if (f % 5 === 0) {
+        const label = String(f);
+        text(label, px - 6, y + 17, '#3b382a');
+      }
+    }
+    // 指针
+    const nx = x + ((freq - DIAL.f0) / (DIAL.f1 - DIAL.f0)) * w;
+    rect(nx, y + 1, 2, 16, RED);
+    rect(nx, y + 2, 1, 13, '#ff7a5c');
+    // 匹配到的电台高亮
+    if (st) {
+      const px = x + ((st.f - DIAL.f0) / (DIAL.f1 - DIAL.f0)) * w;
+      rect(px - 2, y + 1, 4, 3, GOLD);
+    }
+  };
+
+  const drawWin = (st) => {
+    const { x, y, w, h } = WIN;
+    const label = st ? st.key : '----';
+    const digits = st ? st.f.toFixed(1) : '  --.-';
+    text(digits, x + 4, y + 6, st ? PHOS : '#3a2d14');
+    text(label, x + 4, y + 18, st ? GOLD : '#3a2d14');
+  };
+
+  const drawVu = () => {
+    const { x, y, w, h } = VU;
+    let level = 0;
+    if (analyser && waveData) {
+      analyser.getByteTimeDomainData(waveData);
+      let sum = 0;
+      for (let i = 0; i < waveData.length; i++) { const v = (waveData[i] - 128) / 128; sum += v * v; }
+      level = Math.min(1, Math.sqrt(sum / waveData.length) * 2.6);
+    }
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const on = level * n > i;
+      rect(x + 2 + i * 5, y + 2, 4, h - 4, on ? (i > 9 ? RED : AMBER) : '#20260f');
+    }
+  };
+
+  const drawKnob = () => {
+    c.fillStyle = '#2b3324';
+    c.beginPath(); c.arc(KNOB.x, KNOB.y, KNOB.r, 0, Math.PI * 2); c.fill();
+    c.fillStyle = '#46513a';
+    c.beginPath(); c.arc(KNOB.x, KNOB.y, KNOB.r - 3, 0, Math.PI * 2); c.fill();
+    for (let i = 0; i < 12; i++) {
+      const a = i * Math.PI / 6;
+      rect(KNOB.x + Math.cos(a) * (KNOB.r - 2) - 1, KNOB.y + Math.sin(a) * (KNOB.r - 2) - 1, 2, 2, '#20260f');
+    }
+    const a = -Math.PI * 0.75 + volume * Math.PI * 1.5;
+    rect(KNOB.x + Math.cos(a) * 6, KNOB.y + Math.sin(a) * 6, 3, 3, GOLD);
+  };
+
+  const drawPower = () => {
+    rect(POWER.x, POWER.y, POWER.w, POWER.h, power ? '#5a2018' : '#3a2018');
+    rect(POWER.x + 2, POWER.y + 2, POWER.w - 4, POWER.h - 4, power ? RED : '#2c1a14');
+    rect(POWER.x + 7, POWER.y + 7, 14, 10, power ? '#ffb4a2' : '#4a2a20');
+    rect(POWER.x + 12, POWER.y + 17, 4, 6, power ? RED : '#2c1a14');
+  };
+
+  /* ---------------- 主循环 ---------------- */
+  let scale = 1, offX = 0, offY = 0;
+  const resize = () => {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const avail = { w: window.innerWidth, h: window.innerHeight };
+    scale = Math.max(1, Math.min(Math.floor(avail.w / W), Math.floor(avail.h / H)));
+    const cssW = W * scale, cssH = H * scale;
+    cv.style.width = cssW + 'px'; cv.style.height = cssH + 'px';
+    cv.width = cssW * dpr; cv.height = cssH * dpr;
+    c.imageSmoothingEnabled = false;
+    // 逻辑坐标 320×180 映射到整块画布：先按整数倍放大，再按设备像素比
+    c.setTransform(dpr * scale, 0, 0, dpr * scale, 0, 0);
+    offX = 0; offY = 0;
+  };
+
+  const frame = (now) => {
+    const t = now / 1000;
+    const st = lockedStation();
+    c.clearRect(0, 0, W, H);
+    c.drawImage(shell, 0, 0);
+    scene(st, t);
+    drawDial(st);
+    drawWin(st);
+    drawVu();
+    drawKnob();
+    drawPower();
+    // 电源指示灯
+    rect(222, 18, 6, 6, power ? '#ff6a4a' : '#3a1f18');
+    // 画面整体压暗（关机时）
+    if (!power) { c.fillStyle = 'rgba(6,8,4,.62)'; c.fillRect(0, 0, W, H); }
+    // 音频跟随
+    if (AC) {
+      const target = st ? 1 : 0;
+      stationBus.gain.setTargetAtTime(target, AC.currentTime, 0.18);
+      hissBus.gain.setTargetAtTime(st ? 0 : 0.05, AC.currentTime, 0.15);
+      master.gain.setTargetAtTime(power ? volume : 0, AC.currentTime, 0.1);
+    }
+    requestAnimationFrame(frame);
+  };
+
+  /* ---------------- 交互 ---------------- */
+  const toLocal = (event) => {
+    const rect = cv.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) / (rect.width / W), y: (event.clientY - rect.top) / (rect.height / H) };
+  };
+  const freqFromX = (x) => {
+    const t = Math.max(0, Math.min(1, (x - DIAL.x) / DIAL.w));
+    return DIAL.f0 + t * (DIAL.f1 - DIAL.f0);
+  };
+  const inRect = (p, r) => p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;
+
+  cv.addEventListener('pointerdown', event => {
+    unlock();
+    const p = toLocal(event);
+    pointer = p;
+    if (inRect(p, POWER)) { power = !power; dragging = null; return; }
+    if (Math.hypot(p.x - KNOB.x, p.y - KNOB.y) <= KNOB.r + 6) { dragging = 'volume'; return; }
+    if (inRect(p, { x: DIAL.x - 4, y: DIAL.y - 4, w: DIAL.w + 8, h: DIAL.h + 8 })) {
+      dragging = 'tune'; freq = freqFromX(p.x); return;
+    }
+    dragging = null;
+  });
+  cv.addEventListener('pointermove', event => {
+    if (!dragging) return;
+    const p = toLocal(event);
+    if (dragging === 'tune') freq = freqFromX(p.x);
+    else if (dragging === 'volume') {
+      const dy = (pointer.y - p.y) / 60;
+      volume = Math.max(0, Math.min(1, volume + dy));
+      pointer = p;
+    }
+  });
+  const release = () => { dragging = null; };
+  cv.addEventListener('pointerup', release);
+  cv.addEventListener('pointercancel', release);
+  cv.addEventListener('wheel', event => {
+    event.preventDefault();
+    unlock();
+    freq = Math.max(DIAL.f0, Math.min(DIAL.f1, freq + (event.deltaY > 0 ? -0.1 : 0.1)));
+  }, { passive: false });
+
+  window.addEventListener('keydown', event => {
+    const k = event.key;
+    if (k === 'ArrowLeft' || k === 'ArrowRight') {
+      unlock();
+      freq = Math.max(DIAL.f0, Math.min(DIAL.f1, freq + (k === 'ArrowRight' ? 0.1 : -0.1) * (event.shiftKey ? 10 : 1)));
+      event.preventDefault();
+    } else if (k === 'ArrowUp' || k === 'ArrowDown') {
+      unlock();
+      volume = Math.max(0, Math.min(1, volume + (k === 'ArrowUp' ? 0.06 : -0.06)));
+      event.preventDefault();
+    } else if (k === ' ' || k === 'Spacebar') {
+      unlock(); power = !power; event.preventDefault();
+    }
+  });
+
+  /* 宿主把按钮搬到详情面板后，由宿主发命令驱动同样的动作 */
+  window.addEventListener('gongshui:work:command', e => {
+    const id = e.detail && e.detail.id;
+    unlock();
+    if (id === 'tune-left') freq = Math.max(DIAL.f0, freq - 0.2);
+    else if (id === 'tune-right') freq = Math.min(DIAL.f1, freq + 0.2);
+    else if (id === 'volume-up') volume = Math.min(1, volume + 0.1);
+    else if (id === 'volume-down') volume = Math.max(0, volume - 0.1);
+    else if (id === 'power') power = !power;
+  });
+
+  window.addEventListener('resize', resize);
+  drawShell();
+  resize();
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
