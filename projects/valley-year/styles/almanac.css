@@ -1,0 +1,39 @@
+.almanac-card {
+  position: fixed;
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  right: calc(16px + env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: row-reverse; gap: 10px;
+  pointer-events: none;
+  opacity: 0; transform: translateY(-6px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+  text-shadow: 0 1px 0 #0a0e14, 0 0 8px rgba(10, 14, 20, 0.85);
+  font-family: "Songti SC", "Noto Serif CJK SC", SimSun, serif;
+}
+.almanac-card.is-visible { opacity: 1; transform: none; }
+.almanac-card p { margin: 0; }
+.almanac-name { font-size: 26px; letter-spacing: 0.2em; }
+.almanac-line { font-size: 13px; font-weight: 400; letter-spacing: 0.15em; padding-top: 4px; }
+:lang(zh) .almanac-card p { writing-mode: vertical-rl; }
+
+.almanac-bar {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 50%; transform: translateX(-50%);
+  width: min(440px, calc(100% - 24px));
+}
+.almanac-bar input {
+  display: block; width: 100%; height: 28px; margin: 0;
+  accent-color: #f4bd3c; cursor: pointer; opacity: 0.85;
+}
+.almanac-marks {
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  text-shadow: 0 1px 2px #0a0e14; pointer-events: none;
+}
+
+html.hud-hidden .almanac-card,
+html.hud-hidden .almanac-bar,
+html.gongshui-panel-controls .almanac-bar { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .almanac-card { transition: none; transform: none; }
+}
