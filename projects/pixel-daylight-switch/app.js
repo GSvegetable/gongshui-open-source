@@ -1,5 +1,5 @@
 /*!
- * Pixel Day-Night Switch (Unlicense, public domain)
+ * Pixel Day-Night Switch (MIT)
  * https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-daylight-switch
  *
  * 用法：引入这个文件，页面里放一个空的 div 就行。

@@ -1,5 +1,7 @@
 # Chrome Cube
 
+> **Live demo:** <https://gsvegetable.github.io/gongshui-open-source/chrome-cube/> · **Source:** <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/chrome-cube> · **Version:** `V4` · **License:** [MIT](LICENSE)
+
 A real-time reflective soft-cube study built with Three.js. The current entry point is the V4 studio-lighting and smooth-surface iteration.
 
 ## Run

@@ -1,5 +1,7 @@
 # 红 / Red
 
+> **Live demo:** <https://gsvegetable.github.io/gongshui-open-source/red/> · **Source:** <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/red> · **Version:** `1.0.0` · **License:** [MIT](LICENSE)
+
 一个以纯黑为作品本体的极简视觉实验。
 
 ## 核心定义

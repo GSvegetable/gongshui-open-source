@@ -1,5 +1,7 @@
 # 罗马立柱 · Roman Columns
 
+> **Live demo:** <https://gsvegetable.github.io/gongshui-open-source/roman-columns/versions/4.0/> · **Source:** <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/roman-columns> · **Version:** `4.0.0` · **License:** [MIT](LICENSE)
+
 用代码建模的罗马立柱。没有一个模型文件，全部是运行时算出来的几何体。
 
 - **柱础**：方座 + 圆盘线脚 + 凹弧，用 `LatheGeometry` 旋转成型。

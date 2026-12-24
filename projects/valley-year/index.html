@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<script src="../_embed/work-commands.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="山谷一年 · A Year in the Valley — 一座会过完一整年的像素河谷：昼夜、四季、天气、生灵与灯光，全部程序生成。">
+<title>山谷一年 · A Year in the Valley</title>
+<link rel="stylesheet" href="styles/valley.css">
+</head>
+<body>
+<canvas id="valley" aria-label="山谷一年：一座像素河谷。拖动平移，点天空放孔明灯，点河岸种树，点水面起涟漪。"></canvas>
+
+<div class="hud" id="hud">
+  <p class="readout" id="readout" aria-live="off">春 · 08:10 · 晴</p>
+  <div class="buttons">
+    <button id="btn-season" type="button">春</button>
+    <button id="btn-weather" type="button">晴</button>
+    <button id="btn-speed" type="button">1×</button>
+    <button id="btn-sound" type="button">关</button>
+    <button id="btn-auto" type="button">开</button>
+  </div>
+</div>
+
+<script src="scripts/core.js"></script>
+<script src="scripts/world.js"></script>
+<script src="scripts/sky.js"></script>
+<script src="scripts/life.js"></script>
+<script src="scripts/audio.js"></script>
+<script src="scripts/main.js"></script>
+</body>
+</html>

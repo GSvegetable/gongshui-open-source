@@ -21,6 +21,7 @@ on:
       - "projects/roman-columns/**"
       - "projects/jungle-rally/**"
       - "projects/pixel-radio/**"
+      - "projects/valley-year/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -82,6 +83,8 @@ jobs:
           node projects/roman-columns/tests/smoke.mjs
           node projects/jungle-rally/tests/smoke.mjs
           node projects/pixel-radio/tests/smoke.mjs
+          node --check projects/valley-year/embed.js
+          node projects/valley-year/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -100,7 +103,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -120,6 +123,7 @@ jobs:
           cp -a projects/roman-columns/. _site/roman-columns/
           cp -a projects/jungle-rally/. _site/jungle-rally/
           cp -a projects/pixel-radio/. _site/pixel-radio/
+          cp -a projects/valley-year/. _site/valley-year/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -157,6 +161,10 @@ jobs:
           test -s _site/jungle-rally/versions/3.0/index.html
           test -s _site/pixel-radio/embed.js
           test -s _site/pixel-radio/index.html
+          test -s _site/valley-year/embed.js
+          test -s _site/valley-year/index.html
+          test -s _site/valley-year/styles/valley.css
+          test -s _site/valley-year/scripts/main.js
           test -s _site/_embed/work-commands.js
           test -s _site/siri-glass/versions/2.3.0/index.html
           test -s _site/siri-glass/versions/2.3.0/scripts/glass.js

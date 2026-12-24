@@ -1,10 +1,12 @@
 # 3_sy — 双轨卡片空间
 
+> **Live demo:** <https://gsvegetable.github.io/gongshui-open-source/3-sy/> · **Source:** <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/3-sy> · **Version:** `0.19.0` · **License:** [MIT](LICENSE)
+
 **当前版本：0.19.0**
 
 双轨卡片空间的 Web / Capacitor 实现，保留三种空间状态、双轨滚动、卡片翻面与触控交互。
 
-在线预览：https://3-sy-workspace.vercel.app
+在线预览：https://gsvegetable.github.io/gongshui-open-source/3-sy/
 
 ## 本次更新
 

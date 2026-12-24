@@ -2,7 +2,7 @@
 
 [![Quality checks](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml/badge.svg)](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml)
 [![npm version](https://img.shields.io/npm/v/pixel-daylight-switch-gsvegetable)](https://www.npmjs.com/package/pixel-daylight-switch-gsvegetable)
-[![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Languages:** [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -88,3 +88,7 @@ npm run test:browser
 ```
 
 The iframe embed is the recommended integration for third-party websites. The npm package and direct browser runtime are intentionally retained for advanced developers who explicitly want a component rather than an isolated embed.
+
+## License
+
+[MIT](LICENSE). Versions up to 3.1.1 on npm were published under the Unlicense; the repository and every later release are MIT.

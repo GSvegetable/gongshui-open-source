@@ -2,7 +2,7 @@
 
 [![自动化检查](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml/badge.svg)](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml)
 [![npm 版本](https://img.shields.io/npm/v/pixel-daylight-switch-gsvegetable)](https://www.npmjs.com/package/pixel-daylight-switch-gsvegetable)
-[![Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **语言切换：** [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -294,4 +294,4 @@ pixel-daylight-switch/
 
 ## 许可证
 
-项目采用 [Unlicense](LICENSE)。你可以自由复制、修改、发布、分发，并用于个人或商业项目，无需署名。软件按现状提供，不附带任何担保。
+项目采用 [MIT](LICENSE)。npm 上 3.1.1 及更早版本按 Unlicense 发布，仓库与之后的版本均为 MIT。软件按现状提供，不附带任何担保。

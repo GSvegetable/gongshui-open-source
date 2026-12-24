@@ -1,7 +1,7 @@
 # Repository guide
 
 > Repository: `GSvegetable/gongshui-open-source`  
-> Updated: 2026-12-23 (Flower Numbers, Roman Columns and Jungle Rally added)
+> Updated: 2026-12-24 (A Year in the Valley added; licensing unified to MIT)
 
 ## Scope and ownership
 
@@ -26,12 +26,13 @@ This repository is the source of truth for the independently developed works dis
 | 15 | Roman Columns | `projects/roman-columns/` | `/roman-columns/`; 2.0–4.0 under `versions/` | 4.0.0 |
 | 16 | Jungle Rally | `projects/jungle-rally/` | `/jungle-rally/`; race build at `/jungle-rally/versions/2.0/`; AAA build at `/jungle-rally/versions/3.0/` | 3.0.0 |
 | 17 | Pixel Radio | `projects/pixel-radio/` | `/pixel-radio/` | 1.0.0 |
+| 18 | A Year in the Valley | `projects/valley-year/` | `/valley-year/` | 1.0.0 |
 
 The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js`, `work-commands.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
 
 `work-commands.js` lets the host move a work's own buttons into the site's detail panel: the work says `gongshui:work:hello`, the host answers `gongshui:work:host`, the work hides its in-artwork controls, and the host then drives them with `gongshui:work:command` messages. Works that keep their buttons inside the artwork simply never say hello.
 
-Each project owns its implementation, assets, tests, version, changelog and dependency notices. There is no monorepo-wide product version or blanket license. Existing projects retain their own licensing terms. The Liquid Mercury Toggle retains the author's copyright and has no separate reuse license; do not infer a broad reuse license.
+Each project owns its implementation, assets, tests, version, changelog and dependency notices. There is no monorepo-wide product version, but licensing is uniform: the repository root, the shared embed runtime and every work are released under the MIT License (root `LICENSE` plus an identical `LICENSE` in each project directory). Third-party assets, data and libraries are not covered by it — see each project's `ASSET-LICENSING.md` / `THIRD_PARTY_NOTICES.md`.
 
 ## Embed standard
 
@@ -65,10 +66,12 @@ The root workflow `.github/workflows/deploy-project-sites.yml` assembles the pub
 - builds `projects/3-sy/` (`npm ci && npm run build`) and publishes `dist/` at `/3-sy/`;
 - mounts `projects/pixel-orbit/` at the site root (preserves existing URLs);
 - publishes `projects/_embed/` at `/_embed/`;
-- publishes every other project at `/<slug>/`: `/pixel-daylight-switch/`, `/contributors-globe/`, `/bookmark-hall/`, `/liquid-toggle/`, `/red/`, `/chrome-cube/`, `/marimba/`, `/siri-glass/`, `/thorn-switch/`, `/pixel-music-box/`, `/pixel-water-tracker/`, `/flower-numbers/`, `/roman-columns/`, `/jungle-rally/`, `/pixel-radio/`;
+- publishes every other project at `/<slug>/`: `/pixel-daylight-switch/`, `/contributors-globe/`, `/bookmark-hall/`, `/liquid-toggle/`, `/red/`, `/chrome-cube/`, `/marimba/`, `/siri-glass/`, `/thorn-switch/`, `/pixel-music-box/`, `/pixel-water-tracker/`, `/flower-numbers/`, `/roman-columns/`, `/jungle-rally/`, `/pixel-radio/`, `/valley-year/`;
 - validates the embed entry points and verifies the assembled `_site/` before deploying to GitHub Pages.
 
-The remaining workflows in `.github/workflows/` are the quality gates and release jobs for individual projects: `independent-projects-quality.yml`, `liquid-toggle-quality.yml`, `pixel-daylight-quality.yml`, `pixel-daylight-mobile-build.yml`, `pixel-daylight-npm-publish.yml` and `pixel-orbit-quality.yml`. GitHub only reads workflows from the repository-root `.github/workflows/`; there are no per-project workflow copies.
+The remaining workflows in `.github/workflows/` are the quality gates and release jobs for individual projects: `independent-projects-quality.yml`, `liquid-toggle-quality.yml`, `pixel-daylight-quality.yml`, `pixel-daylight-mobile-build.yml`, `pixel-daylight-npm-publish.yml` and `pixel-orbit-quality.yml`.
+
+`works-quality-gate.yml` runs `scripts/quality-gate.mjs` on every push and pull request and enforces the shared contract for all works: entry page, `embed.js`, README, changelog and licence present; no third-party CDN in any HTML; the pause shim loaded first in `<head>` with nothing else blocking the parser there; and the entry page inside its size budget. Run it locally with `node scripts/quality-gate.mjs`. GitHub only reads workflows from the repository-root `.github/workflows/`; there are no per-project workflow copies.
 
 Do not point website iframes at `/projects/...`; that prefix is source-only and is not part of the deployed URL.
 

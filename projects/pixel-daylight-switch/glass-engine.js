@@ -1,6 +1,6 @@
 /*!
  * Pixel Daylight Switch — standalone refractive glass engine
- * Unlicense. The optical lens equations are adapted from the original app.js shader.
+ * MIT. The optical lens equations are adapted from the original app.js shader.
  */
 (function (root, factory) {
   'use strict';

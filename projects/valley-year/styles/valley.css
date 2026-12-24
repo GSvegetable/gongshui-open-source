@@ -1,0 +1,67 @@
+:root {
+  color-scheme: dark;
+  --ink: #10141b;
+  --paper: #f2ecdf;
+  --line: rgba(242, 236, 223, 0.26);
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; background: #0a0e14; }
+body {
+  display: flex; align-items: center; justify-content: center;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  font: 600 11px/1 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+  color: var(--paper);
+  -webkit-tap-highlight-color: transparent;
+}
+canvas {
+  display: block;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+canvas.dragging { cursor: grabbing; }
+
+/* 界面：方角、发丝线、只有一种强调色，浮在画面左下角，不遮挡山谷 */
+.hud {
+  position: fixed;
+  left: calc(10px + env(safe-area-inset-left, 0px));
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+  pointer-events: none;
+}
+.hud > * { pointer-events: auto; }
+.readout {
+  margin: 0;
+  padding: 5px 8px;
+  background: rgba(16, 20, 27, 0.78);
+  border: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.buttons { display: flex; gap: 4px; }
+.buttons button {
+  min-width: 44px; min-height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--paper);
+  background: rgba(16, 20, 27, 0.78);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color 0.1s cubic-bezier(.22, .8, .2, 1), border-color 0.1s cubic-bezier(.22, .8, .2, 1);
+}
+.buttons button:hover { background: rgba(28, 34, 44, 0.92); border-color: rgba(242, 236, 223, 0.5); }
+.buttons button:active { background: rgba(242, 236, 223, 0.92); color: var(--ink); }
+.buttons button:focus-visible { outline: 2px solid #f4bd3c; outline-offset: 1px; }
+
+/* 宿主把按钮搬进详情面板时，画面上的这一排收起；按 H 也可以自己收起 */
+html.gongshui-panel-controls .hud,
+html.hud-hidden .hud { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .buttons button { transition: none; }
+}

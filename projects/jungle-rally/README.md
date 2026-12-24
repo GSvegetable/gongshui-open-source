@@ -1,5 +1,7 @@
 # 雨林拉力 · 车内视角 · Jungle Rally
 
+> **Live demo:** <https://gsvegetable.github.io/gongshui-open-source/jungle-rally/> · **Source:** <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/jungle-rally> · **Version:** `3.0.0` · **License:** [MIT](LICENSE)
+
 雨天森林拉力赛，坐在车里往外看。挡风玻璃上挂着雨滴，雨刷来回扫，方向盘和仪表在手里，湿滑的弯道从挡风玻璃前面滑过去。
 
 ## 画面里有什么

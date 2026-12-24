@@ -2,7 +2,7 @@
 
 [![Quality checks](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml/badge.svg)](https://github.com/GSvegetable/gongshui-open-source/actions/workflows/pixel-daylight-quality.yml)
 [![npm version](https://img.shields.io/npm/v/pixel-daylight-switch-gsvegetable)](https://www.npmjs.com/package/pixel-daylight-switch-gsvegetable)
-[![License: Unlicense](https://img.shields.io/badge/license-Unlicense-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **言語:** [English](README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
@@ -294,4 +294,4 @@ pixel-daylight-switch/
 
 ## ライセンス
 
-[Unlicense](LICENSE) に基づき公開されています。個人・商用を問わず、帰属表示なしで自由にコピー、変更、公開、配布、利用できます。無保証で提供されます。
+本プロジェクトは [MIT](LICENSE) です。npm の 3.1.1 以前のバージョンは Unlicense で公開されており、以降のリポジトリとリリースは MIT です。無保証で提供されます。

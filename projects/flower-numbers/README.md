@@ -1,5 +1,7 @@
 # 花朵数字 · Flower Numbers
 
+> **Live demo:** <https://gsvegetable.github.io/gongshui-open-source/flower-numbers/versions/2.0/> · **Source:** <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/flower-numbers> · **Version:** `2.0.0` · **License:** [MIT](LICENSE)
+
 草地上用花朵拼出数字。点一下换下一个数字，手指划过花会散开，还能切换成花朵时钟。
 
 - **数字是采样出来的**：把 0–9 的笔画拆成折线，再按长度均匀采样成一组点，每朵花占一个点，落到该点的花就组成了那个数字。

@@ -13,6 +13,7 @@ on:
       - "projects/roman-columns/**"
       - "projects/jungle-rally/**"
       - "projects/pixel-radio/**"
+      - "projects/valley-year/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -27,6 +28,7 @@ on:
       - "projects/roman-columns/**"
       - "projects/jungle-rally/**"
       - "projects/pixel-radio/**"
+      - "projects/valley-year/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -60,6 +62,13 @@ jobs:
           node --check projects/roman-columns/embed.js
           node --check projects/jungle-rally/embed.js
           node --check projects/pixel-radio/embed.js
+          node --check projects/valley-year/embed.js
+          node --check projects/valley-year/scripts/core.js
+          node --check projects/valley-year/scripts/world.js
+          node --check projects/valley-year/scripts/sky.js
+          node --check projects/valley-year/scripts/life.js
+          node --check projects/valley-year/scripts/audio.js
+          node --check projects/valley-year/scripts/main.js
           node --check projects/_embed/work-commands.js
       - name: Check standalone project entry points
         run: |
@@ -121,3 +130,11 @@ jobs:
           grep -q 'work-commands.js' projects/pixel-radio/index.html
           grep -q 'pixel-radio' projects/pixel-radio/embed.js
           node projects/pixel-radio/tests/smoke.mjs
+          test -s projects/valley-year/index.html
+          test -s projects/valley-year/README.md
+          test -s projects/valley-year/CHANGELOG.md
+          test -s projects/valley-year/styles/valley.css
+          grep -q 'pause-shim.js' projects/valley-year/index.html
+          grep -q 'work-commands.js' projects/valley-year/index.html
+          grep -q 'valley-year' projects/valley-year/embed.js
+          node projects/valley-year/tests/smoke.mjs

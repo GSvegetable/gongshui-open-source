@@ -89,7 +89,7 @@ No external images, fonts, libraries, APIs, or build step are required.
 
 ## License
 
-This project retains the author's copyright. No separate reuse license is granted by this directory; check with the author before redistributing or incorporating the source into another product.
+Released under the [MIT License](LICENSE).
 
 
 ## Math 2.0 diagnostics

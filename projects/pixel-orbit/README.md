@@ -241,4 +241,4 @@ For implementation notes, component lifecycle expectations and known testing bou
 
 ## License
 
-No license has been specified. Copyright remains with the author; do not redistribute or reuse the artwork or source outside the permissions granted by the author.
+Released under the [MIT License](LICENSE).

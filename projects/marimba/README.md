@@ -1,5 +1,7 @@
 # Marimba
 
+> **Live demo:** <https://gsvegetable.github.io/gongshui-open-source/marimba/> · **Source:** <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/marimba> · **Version:** `1.0.0` · **License:** [MIT](LICENSE)
+
 An interactive sound-and-visual instrument. Touch or slide across the keys to create notes and animated silk-like wave trails. Audio is generated in the browser with the Web Audio API; microphone access is user-initiated through the MIC control.
 
 ## Run
