@@ -25,6 +25,12 @@
   </div>
 </div>
 
+<script>
+  (() => {
+    const q = new URLSearchParams(location.search).get('lang');
+    if (q) document.documentElement.lang = q;
+  })();
+</script>
 <script src="scripts/core.js"></script>
 <script src="scripts/world.js"></script>
 <script src="scripts/sky.js"></script>
