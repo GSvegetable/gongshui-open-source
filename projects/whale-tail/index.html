@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<script src="../_embed/work-commands.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鲸尾 · Whale Tail</title>
+<meta name="description" content="DeepSeek 官方鲸鱼标志的尾巴，单独做成一件作品：一条从深海垂下的蓝色尾鳍，缓慢摆动，可以拖动或用方向键给它一个冲量。">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html,body{width:100%;height:100%;margin:0;overflow:hidden;background:#05070f}
+body{display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+</style>
+</head>
+<body>
+<canvas id="tail" aria-label="鲸尾：一条从上方垂入深海的蓝色鲸尾，缓慢左右摆动。横向拖动或点击可给它一个冲量，左右方向键同样有效。"></canvas>
+<p class="sr">DeepSeek 标志的尾部被单独取出，作为一件致敬性质的非官方作品。</p>
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     鲸尾 · Whale Tail
+     官方 24×24 鲸鱼 path → 离屏渲染 → 裁剪出尾鳍 → 接上程序化尾柄。
+     全部程序绘制，不加载任何外部资源。
+     ========================================================= */
+
+  const BRAND = '#4D6BFE';
+
+  /* 官方 24×24 viewBox 内的鲸鱼矢量路径（原样使用） */
+  const WHALE_PATH = "M23.748 4.651c-.254-.124-.364.113-.512.233-.051.04-.094.09-.137.137-.372.397-.806.657-1.373.626-.829-.046-1.537.214-2.163.848-.133-.782-.575-1.248-1.247-1.548-.352-.155-.708-.311-.955-.65-.172-.24-.219-.509-.305-.774-.055-.16-.11-.323-.293-.35-.2-.031-.278.136-.356.276-.313.572-.434 1.202-.422 1.84.027 1.436.633 2.58 1.838 3.393.137.094.172.187.129.323-.082.28-.18.553-.266.833-.055.179-.137.218-.328.14a5.5 5.5 0 0 1-1.737-1.179c-.857-.828-1.631-1.743-2.597-2.46a12 12 0 0 0-.689-.47c-.985-.957.13-1.743.387-1.836.27-.098.094-.433-.778-.428-.872.003-1.67.295-2.687.685a3 3 0 0 1-.465.136 9.6 9.6 0 0 0-2.883-.101c-1.885.21-3.39 1.1-4.497 2.622C.082 8.776-.231 10.854.152 13.02c.403 2.284 1.568 4.175 3.36 5.653 1.857 1.533 3.997 2.284 6.438 2.14 1.482-.085 3.132-.284 4.994-1.86.47.234.962.328 1.78.398.629.058 1.235-.031 1.705-.129.735-.155.684-.836.418-.961-2.155-1.004-1.682-.595-2.112-.926 1.095-1.295 2.768-3.598 3.284-6.733.05-.346.115-.834.108-1.114-.004-.171.035-.238.23-.257a4.2 4.2 0 0 0 1.545-.475c1.397-.763 1.96-2.016 2.093-3.517.02-.23-.004-.467-.247-.588M11.58 18.168c-2.088-1.642-3.101-2.183-3.52-2.16-.39.024-.32.472-.234.763.09.288.207.487.371.74.114.167.192.416-.113.603-.673.416-1.842-.14-1.897-.168-1.361-.801-2.5-1.86-3.301-3.306-.775-1.393-1.225-2.888-1.299-4.482-.02-.385.094-.522.477-.592a4.7 4.7 0 0 1 1.53-.038c2.131.311 3.946 1.264 5.467 2.774.868.86 1.525 1.887 2.202 2.89.72 1.066 1.494 2.082 2.48 2.915.348.291.626.513.892.677-.802.09-2.14.109-3.055-.615zm1.001-6.44a.306.306 0 0 1 .415-.287.3.3 0 0 1 .113.074.3.3 0 0 1 .086.214c0 .17-.136.307-.308.307a.303.303 0 0 1-.306-.307m3.11 1.596c-.2.081-.4.151-.591.16a1.25 1.25 0 0 1-.798-.254c-.274-.23-.47-.358-.551-.758a1.7 1.7 0 0 1 .015-.588c.07-.327-.007-.537-.238-.727-.188-.156-.426-.199-.689-.199a.6.6 0 0 1-.254-.078.253.253 0 0 1-.114-.358 1 1 0 0 1 .192-.21c.356-.202.767-.136 1.146.016.352.144.618.408 1.001.782.392.451.462.576.685.915.176.264.336.536.446.848.066.194-.02.353-.25.45";
+
+  /* ---- 官方图形里实测出来的关键点（viewBox 坐标） ---- */
+  const TIP_A = { x: 16.763, y: 3.173 };   // 左叶尖
+  const TIP_B = { x: 23.995, y: 5.239 };   // 右叶尖
+  const BASE_MID = { x: 18.58, y: 10.75 }; // 尾柄中线与叶尖连线的中点附近
+
+  const spanMid = { x: (TIP_A.x + TIP_B.x) / 2, y: (TIP_A.y + TIP_B.y) / 2 };
+  const axisLen = Math.hypot(spanMid.x - BASE_MID.x, spanMid.y - BASE_MID.y);
+  const AXIS = { x: (spanMid.x - BASE_MID.x) / axisLen, y: (spanMid.y - BASE_MID.y) / axisLen };
+  const PERP = { x: -AXIS.y, y: AXIS.x };
+  /* 把尾轴转到画面正下方：尾鳍垂在下方，尾柄从画面上方垂入 */
+  const DELTA = Math.PI / 2 - Math.atan2(AXIS.y, AXIS.x);
+
+  /* 尾轴坐标系（parent space）：x 向右、y 向下指向鳍尖 */
+  function toParent(p) {
+    const dx = p.x - BASE_MID.x, dy = p.y - BASE_MID.y;
+    return { x: -(dx * PERP.x + dy * PERP.y), y: dx * AXIS.x + dy * AXIS.y };
+  }
+
+  /* ---- 画布 ---- */
+  const cv = document.getElementById('tail');
+  const ctx = cv.getContext('2d');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  let W = 0, H = 0, dpr = 1;
+  let unit = null;        // 尾鳍 + 尾柄合成的离屏图
+  let backdrop = null;    // 预渲染的深海背景
+  let blob = null;        // 水波光斑
+  let grain = null;       // 细颗粒
+
+  /* =========================================================
+     一、官方鲸鱼离屏渲染
+     ========================================================= */
+  const OFF = 2048, S = OFF / 24;
+  const whaleCanvas = document.createElement('canvas');
+  whaleCanvas.width = whaleCanvas.height = OFF;
+  {
+    const c = whaleCanvas.getContext('2d');
+    c.setTransform(S, 0, 0, S, 0, 0);
+    c.fillStyle = BRAND;
+    c.fill(new Path2D(WHALE_PATH));
+  }
+
+  /* =========================================================
+     二、裁剪出尾鳍
+     沿官方 path 末端的一段（鲸身右侧 → 右叶尖）逆向重放，
+     把尾鳍与鲸身分开，再沿垂直尾轴的直线切一刀。
+     ========================================================= */
+  /* 官方 path 的两段曲线，原样取出：
+     前半段 = 右叶尖 → 缺口 → 左叶尖 → 尾鳍根，
+     后半段 = 鲸身右缘 → 右叶尖。
+     两者加上一条横切线，就是尾鳍的完整边界。 */
+  const FLUKE_ARC = WHALE_PATH.slice(0, WHALE_PATH.indexOf('a5.5 5.5'));
+  const SEPARATOR = WHALE_PATH.slice(
+    WHALE_PATH.indexOf('.05-.346.115-.834.108-1.114'),
+    WHALE_PATH.indexOf('M11.58 18.168'));
+  const FIN_OUTLINE = FLUKE_ARC + 'L20.019 10.602c' + SEPARATOR + 'Z';
+
+  function finClipPath() {
+    return new Path2D(FIN_OUTLINE);
+  }
+
+  /* =========================================================
+     三、程序化尾柄
+     ========================================================= */
+  const STALK_TOP_HALF = 0.78;   // 尾柄在画面上沿的半宽
+
+  /* 鳍根在 parent 空间里用一条水平线切齐：
+     官方 path 的 tab apex 是一个尖角，直接当切口会在尾柄侧面留下两根毛刺。
+     切平之后，尾鳍根部成为一条平边，正好与尾柄的底边重合。
+     切口两端的 x 不能靠估算——官方轮廓在这一段弯得很厉害，
+     所以直接把官方 path 采样一遍，取它与切线的真实交点。 */
+  const YCUT = 0.58;
+
+  function samplePath(d, n) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('width', '0');
+    svg.setAttribute('height', '0');
+    svg.style.cssText = 'position:absolute;left:-9999px;top:0';
+    const el = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    el.setAttribute('d', d);
+    svg.appendChild(el);
+    document.body.appendChild(svg);
+    const len = el.getTotalLength();
+    const pts = [];
+    for (let i = 0; i <= n; i++) {
+      const p = el.getPointAtLength(len * i / n);
+      pts.push(toParent({ x: p.x, y: p.y }));
+    }
+    svg.remove();
+    return pts;
+  }
+
+  function crossingsAtY(pts, y) {
+    const xs = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length];
+      if (a.y === b.y) continue;
+      if ((a.y - y) * (b.y - y) <= 0) {
+        const t = (y - a.y) / (b.y - a.y);
+        xs.push(a.x + (b.x - a.x) * t);
+      }
+    }
+    return xs;
+  }
+
+  const CUT_XS = crossingsAtY(samplePath(FIN_OUTLINE, 1200), YCUT).sort((a, b) => a - b);
+  const CUT_L = CUT_XS[0];
+  const CUT_R = CUT_XS[CUT_XS.length - 1];
+
+  /* 尾柄：底边 = 鳍根的平边，两侧平滑地收进画面上沿 */
+  function drawStalk(c, top) {
+    c.beginPath();
+    c.moveTo(CUT_L, YCUT);
+    c.lineTo(CUT_R, YCUT);
+    c.bezierCurveTo(CUT_R - 0.02, YCUT - 0.95, STALK_TOP_HALF, top + 2.3, STALK_TOP_HALF, top);
+    c.lineTo(-STALK_TOP_HALF, top);
+    c.bezierCurveTo(-STALK_TOP_HALF, top + 2.3, CUT_L + 0.02, YCUT - 0.95, CUT_L, YCUT);
+    c.closePath();
+    c.fill();
+  }
+
+  /* =========================================================
+     四、合成：尾柄 + 官方尾鳍 + 明暗 + 边缘高光
+     ========================================================= */
+  function buildUnit(scale, topParentY) {
+    const pad = 4.4;
+    const bottomParentY = 7.7;
+    const uw = Math.ceil(pad * 2 * scale);
+    const uh = Math.ceil((bottomParentY - topParentY) * scale);
+    const ox = pad * scale;
+    const oy = -topParentY * scale;
+    const cutY = oy + YCUT * scale;
+
+    /* --- 官方尾鳍：离屏渲染 → 裁剪出尾鳍 → 水平切掉鳍根尖角 --- */
+    const finC = document.createElement('canvas');
+    finC.width = uw; finC.height = uh;
+    const fc = finC.getContext('2d');
+    fc.save();
+    fc.beginPath();
+    fc.rect(0, cutY, uw, uh - cutY);      // 只保留鳍根以下的部分
+    fc.clip();
+    fc.save();
+    fc.translate(ox, oy);
+    fc.rotate(DELTA);
+    fc.scale(scale, scale);
+    fc.translate(-BASE_MID.x, -BASE_MID.y);
+    fc.clip(finClipPath());
+    fc.drawImage(whaleCanvas, 0, 0, 24, 24);
+    fc.restore();
+    fc.restore();
+
+    /* --- 形状遮罩：尾鳍 + 尾柄。相加求并集，两块交界不会留下暗缝 --- */
+    const mask = document.createElement('canvas');
+    mask.width = uw; mask.height = uh;
+    const mc = mask.getContext('2d');
+    mc.globalCompositeOperation = 'lighter';
+    mc.drawImage(finC, 0, 0);
+    mc.fillStyle = '#ffffff';
+    mc.save();
+    mc.translate(ox, oy);
+    mc.scale(scale, scale);
+    drawStalk(mc, topParentY);
+    mc.restore();
+
+    /* --- 统一明暗：上暗下亮（底部那层微弱的水面反光） --- */
+    const u = document.createElement('canvas');
+    u.width = uw; u.height = uh;
+    const c = u.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, uh);
+    g.addColorStop(0, '#3149c8');
+    g.addColorStop(0.55, '#4D6BFE');
+    g.addColorStop(1, '#8ea6ff');
+    c.fillStyle = g;
+    c.fillRect(0, 0, uw, uh);
+    c.globalCompositeOperation = 'destination-in';
+    c.drawImage(mask, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+
+    /* 轮廓高光（fresnel）：下缘更亮 */
+    const rim = document.createElement('canvas');
+    rim.width = uw; rim.height = uh;
+    const rc = rim.getContext('2d');
+    for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]]) rc.drawImage(mask, dx, dy);
+    rc.globalCompositeOperation = 'destination-out';
+    rc.drawImage(mask, 0, 0);
+    const tint = document.createElement('canvas');
+    tint.width = uw; tint.height = uh;
+    const tc = tint.getContext('2d');
+    tc.drawImage(rim, 0, 0);
+    tc.globalCompositeOperation = 'source-in';
+    const rg = tc.createLinearGradient(0, 0, 0, uh);
+    rg.addColorStop(0, 'rgba(255,255,255,0.05)');
+    rg.addColorStop(0.6, 'rgba(214,228,255,0.13)');
+    rg.addColorStop(1, 'rgba(255,255,255,0.30)');
+    tc.fillStyle = rg;
+    tc.fillRect(0, 0, uw, uh);
+    c.drawImage(tint, 0, 0);
+
+    return { canvas: u, ox, oy, topParentY, scale, uw, uh };
+  }
+
+  /* =========================================================
+     五、背景
+     ========================================================= */
+  function buildBackdrop() {
+    const b = document.createElement('canvas');
+    b.width = W; b.height = H;
+    const c = b.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#05070f');
+    g.addColorStop(0.55, '#081227');
+    g.addColorStop(0.84, '#0a1a34');
+    g.addColorStop(1, '#0d2242');
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+    /* 底部极暗的水平光带（水面反光） */
+    const band = c.createRadialGradient(W * 0.5, H * 1.06, H * 0.04, W * 0.5, H * 1.06, H * 0.72);
+    band.addColorStop(0, 'rgba(120,160,215,0.10)');
+    band.addColorStop(0.5, 'rgba(90,125,185,0.035)');
+    band.addColorStop(1, 'rgba(90,125,185,0)');
+    c.fillStyle = band;
+    c.fillRect(0, 0, W, H);
+    /* 四周压暗 */
+    const vig = c.createRadialGradient(W * 0.5, H * 0.46, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.45)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, W, H);
+    backdrop = b;
+  }
+
+  function buildBlob() {
+    const s = 256;
+    const b = document.createElement('canvas');
+    b.width = b.height = s;
+    const c = b.getContext('2d');
+    const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    g.addColorStop(0, 'rgba(168,204,255,0.075)');
+    g.addColorStop(0.45, 'rgba(140,180,240,0.028)');
+    g.addColorStop(1, 'rgba(120,160,220,0)');
+    c.fillStyle = g;
+    c.fillRect(0, 0, s, s);
+    blob = b;
+  }
+
+  function buildGrain() {
+    const s = 128;
+    const b = document.createElement('canvas');
+    b.width = b.height = s;
+    const c = b.getContext('2d');
+    const img = c.createImageData(s, s);
+    for (let i = 0; i < img.data.length; i += 4) {
+      const lit = Math.random();
+      img.data[i] = 206; img.data[i + 1] = 220; img.data[i + 2] = 255;
+      img.data[i + 3] = lit > 0.88 ? 22 : 0;
+    }
+    c.putImageData(img, 0, 0);
+    grain = b;
+  }
+
+  /* =========================================================
+     六、布局
+     ========================================================= */
+  const SPAN = 7.52;   // 尾鳍左右叶尖之间的距离（viewBox 单位）
+  function layout() {
+    const scale = Math.min(W * 0.46 / SPAN, H * 0.086);
+    const jointX = Math.round(W * 0.5);
+    const jointY = Math.round(H * 0.9 - 6.8 * scale);
+    const topParentY = -jointY / scale - 0.7;
+    unit = buildUnit(scale, topParentY);
+    unit.jointX = jointX;
+    unit.jointY = jointY;
+    unit.baseX = jointX - unit.ox;
+    unit.baseY = jointY + unit.topParentY * scale;
+  }
+
+  function resize() {
+    const rect = cv.getBoundingClientRect();
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = Math.max(320, Math.round(rect.width * dpr));
+    H = Math.max(240, Math.round(rect.height * dpr));
+    cv.width = W; cv.height = H;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    buildBackdrop();
+    layout();
+  }
+
+  /* =========================================================
+     七、摆动：正弦行波 + 冲量弹簧
+     ========================================================= */
+  const SWAY_PERIOD = 5.4;
+  const WAVE_K = 1.15;          // 相位滞后（尾尖比根部慢多少）
+  const ROOT_SHARE = 0.17;      // 根部摆幅占尾尖的比例
+  const SWAY_AMP = 0.78;        // 尾尖最大摆幅（viewBox 单位，约为鳍跨度的 10%）
+
+  /* 冲量与抖动都是欠阻尼弹簧。用解析解积分而不是显式欧拉：
+     掉帧时 dt 会被放大，显式积分会把抖动放大成撕裂。 */
+  const KICK = { omega: 9.2, zeta: 0.16, x: 0, v: 0 };
+  const JITTER = { omega: 24, zeta: 0.32, x: 0, v: 0 };
+
+  let phase = 0;                // 主相位
+  let motionScale = 1;          // 减少动效时整体收窄摆幅
+
+  function springStep(s, dt) {
+    const wd = s.omega * Math.sqrt(1 - s.zeta * s.zeta);
+    const e = Math.exp(-s.zeta * s.omega * dt);
+    const c = Math.cos(wd * dt), sn = Math.sin(wd * dt);
+    const x = s.x, v = s.v;
+    s.x = e * (x * c + ((v + s.zeta * s.omega * x) / wd) * sn);
+    s.v = e * (v * c - ((s.omega * s.omega * x + 2 * s.zeta * s.omega * v) / wd) * sn);
+  }
+
+  function impulse(strength) {
+    if (reduceMotion.matches) strength *= 0.3;
+    KICK.v += strength;
+    JITTER.v += strength * 0.55;
+  }
+
+  const DROPS = [];
+  function spawnDrops(x, y, n) {
+    for (let i = 0; i < n; i++) {
+      const a = -Math.PI / 2 + (Math.random() - 0.5) * 2.4;
+      const sp = 70 + Math.random() * 150;
+      DROPS.push({
+        x: x + (Math.random() - 0.5) * 26,
+        y: y + (Math.random() - 0.5) * 14,
+        vx: Math.cos(a) * sp * 0.5,
+        vy: Math.sin(a) * sp,
+        r: 0.8 + Math.random() * 1.9,
+        life: 1
+      });
+    }
+  }
+
+  /* 两片叶尖在 parent 空间里的位置 */
+  const TIP_A_P = toParent(TIP_A);
+  const TIP_B_P = toParent(TIP_B);
+
+  function tipPositions() {
+    const y = 6.8;
+    const u = Math.min(1, Math.max(0, (y - unit.topParentY) / (6.8 - unit.topParentY)));
+    const amp = unit.scale * SWAY_AMP * motionScale * (ROOT_SHARE + (1 - ROOT_SHARE) * Math.pow(u, 1.7));
+    const dx = amp * Math.sin(phase + KICK.x - WAVE_K * u);
+    const at = q => ({ x: unit.jointX + q.x * unit.scale + dx, y: unit.jointY + q.y * unit.scale });
+    return [at(TIP_A_P), at(TIP_B_P)];
+  }
+
+  function drawTail(t, dt) {
+    const s = unit.scale;
+    const topY = unit.topParentY;
+    const tipY = 6.8;
+    const amp = unit.scale * SWAY_AMP * motionScale;
+    const strips = 190;
+    const rowH = Math.max(2, Math.ceil(unit.uh / strips));
+    for (let row = 0; row < unit.uh; row += rowH) {
+      const h = Math.min(rowH, unit.uh - row);
+      const py = topY + (row + h * 0.5) / s;
+      const u = Math.min(1, Math.max(0, (py - topY) / (tipY - topY)));
+      const a = amp * (ROOT_SHARE + (1 - ROOT_SHARE) * Math.pow(u, 1.7));
+      const dx = a * Math.sin(phase + KICK.x + JITTER.x * (0.6 + 0.4 * Math.sin(u * 5.5)) - WAVE_K * u);
+      ctx.drawImage(unit.canvas, 0, row, unit.uw, h, unit.baseX + dx, unit.baseY + row, unit.uw, h);
+    }
+  }
+
+  function drawDrops(dt) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = DROPS.length - 1; i >= 0; i--) {
+      const d = DROPS[i];
+      d.vy += 420 * dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      d.life -= dt * 0.85;
+      if (d.life <= 0) { DROPS.splice(i, 1); continue; }
+      ctx.globalAlpha = Math.max(0, d.life) * 0.7;
+      ctx.fillStyle = '#dce9ff';
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  /* =========================================================
+     八、背景绘制
+     ========================================================= */
+  function drawBackdrop(t) {
+    ctx.drawImage(backdrop, 0, 0);
+    /* 水波光斑：极低对比度，缓慢流动 */
+    const slow = reduceMotion.matches ? 0.25 : 1;
+    for (let i = 0; i < 6; i++) {
+      const a = i * 1.31 + t * 0.06 * slow;
+      const cx = W * (0.5 + 0.44 * Math.sin(a * 1.7 + 0.4));
+      const cy = H * (0.5 + 0.42 * Math.cos(a * 1.15 + 1.2));
+      const r = H * (0.17 + 0.09 * Math.sin(a * 2.3));
+      ctx.globalAlpha = 0.75;
+      ctx.drawImage(blob, cx - r, cy - r, r * 2, r * 2);
+    }
+    ctx.globalAlpha = 1;
+    /* 极细的悬浮颗粒，给水面一点质感 */
+    const pat = ctx.createPattern(grain, 'repeat');
+    if (pat) {
+      ctx.globalAlpha = 0.55;
+      ctx.fillStyle = pat;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  /* =========================================================
+     九、主循环
+     ========================================================= */
+  let last = performance.now();
+  let started = false;
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const t = now / 1000;
+    const calm = reduceMotion.matches;
+    motionScale = calm ? 0.25 : 1;
+
+    phase += dt * (Math.PI * 2 / SWAY_PERIOD) * (calm ? 0.5 : 1);
+    /* 冲量弹簧 */
+    springStep(KICK, dt);
+    springStep(JITTER, dt);
+
+    drawBackdrop(t);
+    drawTail(t, dt);
+    drawDrops(dt);
+
+    if (!started) {
+      started = true;
+      document.documentElement.dataset.whaleTail = 'ready';
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* =========================================================
+     十、交互
+     ========================================================= */
+  let dragging = false, lastX = 0, moved = 0;
+
+  function point(ev) {
+    const r = cv.getBoundingClientRect();
+    return { x: (ev.clientX - r.left) * dpr, y: (ev.clientY - r.top) * dpr };
+  }
+
+  cv.addEventListener('pointerdown', ev => {
+    cv.setPointerCapture && cv.setPointerCapture(ev.pointerId);
+    dragging = true;
+    const p = point(ev);
+    lastX = p.x; moved = 0;
+  });
+
+  cv.addEventListener('pointermove', ev => {
+    if (!dragging) return;
+    const p = point(ev);
+    const dx = p.x - lastX;
+    lastX = p.x;
+    moved += Math.abs(dx);
+    impulse(dx * 0.03);
+  });
+
+  function endDrag(ev) {
+    if (!dragging) return;
+    dragging = false;
+    if (moved < 6 && !reduceMotion.matches) {
+      impulse(4.0);
+      JITTER.v += 2.4;
+      for (const tip of tipPositions()) spawnDrops(tip.x, tip.y, 9);
+    }
+  }
+  cv.addEventListener('pointerup', endDrag);
+  cv.addEventListener('pointercancel', endDrag);
+
+  window.addEventListener('keydown', ev => {
+    if (ev.key === 'ArrowLeft') { impulse(-5); ev.preventDefault(); }
+    else if (ev.key === 'ArrowRight') { impulse(5); ev.preventDefault(); }
+  });
+
+  /* 宿主按钮协议：允许站点把"推一下"交给作品 */
+  window.addEventListener('gongshui:work:command', ev => {
+    const id = ev.detail && ev.detail.id;
+    if (id === 'kick' || id === 'impulse') impulse(5);
+  });
+
+  /* =========================================================
+     启动
+     ========================================================= */
+  buildBlob();
+  buildGrain();
+  resize();
+  window.addEventListener('resize', () => { resize(); });
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

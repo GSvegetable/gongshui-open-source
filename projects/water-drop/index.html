@@ -1,0 +1,901 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<script src="../_embed/work-commands.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>一滴水 · Water Drop</title>
+<meta name="description" content="一滴水。黑底细白线网格之前，一滴用光线步进与 SDF 做成的水：折射真的把格子图弯折、色散在边缘镶出彩边、菲涅尔勾出亮边，地板上的焦散随晃动流动。">
+<style>
+:root{color-scheme:dark}
+html,body{height:100%;margin:0;padding:0;background:#000;overflow:hidden}
+body{display:block}
+canvas{display:block;width:100%;height:100%;touch-action:none;background:#000;-webkit-tap-highlight-color:transparent}
+canvas:focus-visible{outline:none}
+@media (prefers-reduced-motion:reduce){canvas{cursor:default}}
+</style>
+</head>
+<body>
+<canvas id="drop" aria-label="一滴水：移动鼠标或手指让水滴轻微晃动，点击激起一圈涟漪，方向键同样有效。"></canvas>
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     一滴水 · Water Drop
+     WebGL2，三段渲染：
+
+       ① 焦散 pass —— 光子从水滴受光面进入，经过两次斯涅尔折射后落到地面，
+          加法混合累积成一张“地面空间”的焦散图。焦散是折射做没做真的最直接的证据。
+       ② 背景 pass —— 黑底 + 白色线框网格（地面 + 背墙），细线用 fwidth 做
+          屏幕空间抗锯齿，远处随像素密度衰减，叠加焦散。
+       ③ 水滴 pass —— 对水滴 SDF 做光线步进拿到法线与视线，用 Snell 定律算出
+          折射方向，再沿折射光线去采样背景贴图；R/G/B 三个 IOR 分别折射得到色散。
+
+     没有外部资源：网格、噪声、环境光全部是程序算出来的。
+     ========================================================= */
+
+  const cv = document.getElementById('drop');
+
+  const gl = cv.getContext('webgl2', {
+    alpha: false, antialias: false, depth: false, stencil: false,
+    preserveDrawingBuffer: false, powerPreference: 'high-performance'
+  });
+
+  if (!gl) {
+    const ctx = cv.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, cv.width || 320, cv.height || 180);
+      ctx.fillStyle = '#555';
+      ctx.font = '12px ui-monospace,Menlo,Consolas,monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('WEBGL2 REQUIRED', (cv.width || 320) / 2, (cv.height || 180) / 2);
+    }
+    return;
+  }
+
+  /* ---------------- 能力探测与优雅降级 ---------------- */
+
+  const hasFloat = !!gl.getExtension('EXT_color_buffer_float');
+  const hasHalf = !!gl.getExtension('EXT_color_buffer_half_float');
+  const hasFloatBlend = !!gl.getExtension('EXT_float_blend');
+  const floatFormat = hasFloat ? gl.RGBA16F : (hasHalf ? gl.RGBA16F : gl.RGBA8);
+  const canBlendFloat = hasFloat || hasHalf ? hasFloatBlend : true;
+
+  const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+  const rendererName = String(dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  const isSoftware = /swiftshader|llvmpipe|software|basic render/i.test(rendererName);
+
+  /* ---------------- 画质档 ---------------- */
+
+  const TIERS = [
+    { name: 'low',    maxEdge: 640,  steps: 44, photonSide: 96,  causticSize: 256, perturb: 0 },
+    { name: 'medium', maxEdge: 832,  steps: 60, photonSide: 160, causticSize: 384, perturb: 1 },
+    { name: 'high',   maxEdge: 1280, steps: 88, photonSide: 224, causticSize: 512, perturb: 1 }
+  ];
+  const DEBUG_CAUSTIC = new URLSearchParams(location.search).has('debug-caustic') ? 1 : 0;
+  const forcedTier = (() => {
+    const q = new URLSearchParams(location.search).get('quality');
+    const i = ['low', 'medium', 'high'].indexOf(q);
+    return i < 0 ? null : i;
+  })();
+  let tierIndex = forcedTier !== null ? forcedTier : (isSoftware ? 0 : 1);
+  const tier = () => TIERS[tierIndex];
+
+  const REDUCED = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* ---------------- 场景常量（JS 侧与 GLSL 侧保持一致） ---------------- */
+
+  const SCENE = {
+    wallZ: -2.20,
+    cell: 0.125,
+    dropY: 0.82,
+    dropR: 0.46,
+    camPos: [0, 1.42, 3.05],
+    camTarget: [0, 0.92, 0],
+    fov: 30 * Math.PI / 180,
+    key: [-0.52, 0.66, 0.54],
+    fill: [0.62, 0.06, -0.55],
+    causticCenter: [0.55, 0.45],
+    causticSize: 2.20
+  };
+
+  /* =========================================================
+     GLSL
+     ========================================================= */
+
+  const GLSL_COMMON = `
+#define PI 3.141592653589793
+/* 色散：R/G/B 三个折射率，围绕水的 1.333 略微分开 */
+const float IOR_R = 1.3316;
+const float IOR_G = 1.3330;
+const float IOR_B = 1.3348;
+const float WALL_Z = -2.20;
+const float CELL = 0.125;
+
+uniform vec2  uRes;
+uniform float uAspect;
+uniform vec3  uCamPos;
+uniform vec3  uCamRight;
+uniform vec3  uCamUp;
+uniform vec3  uCamFwd;
+uniform float uTanHalf;
+uniform float uTime;
+uniform vec3  uDropPos;
+uniform vec2  uLean;
+uniform float uBreath;
+uniform float uPulseAmp;
+uniform float uPulseT;
+uniform vec3  uKeyDir;
+uniform vec3  uFillDir;
+uniform float uPerturb;
+uniform int   uSteps;
+
+float hash13(vec3 p){
+  p = fract(p * 0.1031);
+  p += dot(p, p.zyx + 31.32);
+  return fract((p.x + p.y) * p.z);
+}
+
+float vnoise(vec3 x){
+  vec3 i = floor(x);
+  vec3 f = fract(x);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(
+    mix(mix(hash13(i + vec3(0.0, 0.0, 0.0)), hash13(i + vec3(1.0, 0.0, 0.0)), f.x),
+        mix(hash13(i + vec3(0.0, 1.0, 0.0)), hash13(i + vec3(1.0, 1.0, 0.0)), f.x), f.y),
+    mix(mix(hash13(i + vec3(0.0, 0.0, 1.0)), hash13(i + vec3(1.0, 0.0, 1.0)), f.x),
+        mix(hash13(i + vec3(0.0, 1.0, 1.0)), hash13(i + vec3(1.0, 1.0, 1.0)), f.x), f.y), f.z);
+}
+
+float smin(float a, float b, float k){
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+/* 圆锥（iq），上尖下圆的水滴用它做上半段 */
+float sdRoundCone(vec3 p, float r1, float r2, float h){
+  vec2 q = vec2(length(p.xz), p.y);
+  float b = (r1 - r2) / h;
+  float a = sqrt(max(0.0, 1.0 - b * b));
+  float k = dot(q, vec2(-b, a));
+  if (k < 0.0) return length(q) - r1;
+  if (k > a * h) return length(q - vec2(0.0, h)) - r2;
+  return dot(q, vec2(a, b)) - r1;
+}
+
+/* 水滴 SDF：球体 + 圆锥，用 smin 融合成上尖下圆的水滴轮廓 */
+float mapDrop(vec3 p){
+  vec3 q = p - uDropPos;
+  q.x -= uLean.x * (q.y + 0.35);
+  q.z -= uLean.y * (q.y + 0.35);
+  float br = 1.0 + uBreath * 0.020;
+  vec3 c = vec3(0.0, -0.12, 0.0);
+  float sph = length(q - c) - 0.42 * br;
+  float cone = sdRoundCone(q - c, 0.395 * br, 0.016, 0.76 / br);
+  float d = smin(sph, cone, 0.21) - 0.020;
+  /* 点击时沿表面走一圈的涟漪 */
+  float rr = length(q.xz);
+  d += sin(rr * 14.0 - uPulseT * 9.0) * uPulseAmp * 0.016 * exp(-rr * 1.6);
+  return d;
+}
+
+vec3 calcNormal(vec3 p){
+  const vec2 k = vec2(1.0, -1.0);
+  const float h = 0.0038;
+  return normalize(k.xyy * mapDrop(p + k.xyy * h) + k.yyx * mapDrop(p + k.yyx * h) +
+                   k.yxy * mapDrop(p + k.yxy * h) + k.xxx * mapDrop(p + k.xxx * h));
+}
+
+/* 表面张力：低频噪声扰动法线，让它像液面而不是几何球 */
+vec3 perturbNormal(vec3 p, vec3 n){
+  if (uPerturb < 0.5) return n;
+  vec3 off = vec3(0.0, uTime * 0.22, 0.0);
+  float e = 0.014;
+  float c = vnoise(p * 3.1 + off);
+  vec3 g = vec3(vnoise((p + vec3(e, 0.0, 0.0)) * 3.1 + off) - c,
+                vnoise((p + vec3(0.0, e, 0.0)) * 3.1 + off) - c,
+                vnoise((p + vec3(0.0, 0.0, e)) * 3.1 + off) - c);
+  g -= n * dot(g, n);
+  return normalize(n - g * 6.5);
+}
+
+vec3 rayDir(vec2 fc){
+  vec2 ndc = (fc / uRes) * 2.0 - 1.0;
+  return normalize(uCamFwd + uCamRight * (ndc.x * uAspect * uTanHalf) + uCamUp * (ndc.y * uTanHalf));
+}
+
+/* 场景就是一张坐标纸：z = WALL_Z 的竖直平面 */
+bool sceneHit(vec3 ro, vec3 rd, out vec3 p){
+  float tw = (WALL_Z - ro.z) / rd.z;
+  if (rd.z < -1e-4 && tw > 0.0) { p = ro + rd * tw; return true; }
+  p = ro;
+  return false;
+}
+`;
+
+  /* ---------- ① 焦散 pass：光子从水滴进入，两次折射后落到地面 ---------- */
+
+  const CAUSTIC_VS = `#version 300 es
+precision highp float;
+${GLSL_COMMON}
+uniform float uPhotonSide;
+uniform float uPhotonWeight;
+uniform vec2  uCausticCenter;
+uniform float uCausticSize;
+out float vWeight;
+
+void main(){
+  float i = float(gl_VertexID);
+  float side = uPhotonSide;
+  float gx = mod(i, side);
+  float gy = floor(i / side);
+  vec2 j = (vec2(gx, gy) / side) * 2.0 - 1.0;
+  /* 固定抖动（不随时间变化，避免焦散闪烁） */
+  vec3 h = vec3(i * 0.7548776662, i * 0.5698402909, i * 0.3141592653);
+  j += (fract(h.xy * 13.37) - 0.5) * (2.0 / side) * 1.35;
+  vWeight = 0.0;
+  gl_PointSize = 0.0;
+  gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+  if (dot(j, j) > 1.0) return;
+
+  vec3 inDir = -normalize(uKeyDir);
+  vec3 e1 = normalize(cross(inDir, vec3(0.0, 1.0, 0.0)));
+  vec3 e2 = cross(inDir, e1);
+  /* 主光其实是一盏有面积的小灯：方向抖动让焦散成为柔和的一片 */
+  vec3 jit = (fract(h.xyz * 7.31) - 0.5) * 0.006;
+  inDir = normalize(inDir + e1 * jit.x + e2 * jit.y);
+  /* 在垂直于光线的圆盘上均匀采样，等价于平行光的均匀通量 */
+  vec3 start = uDropPos + e1 * j.x * 0.70 + e2 * j.y * 0.70;
+
+  float t = 0.0;
+  vec3 p0 = start;
+  bool hit = false;
+  for (int k = 0; k < 40; k++){
+    vec3 p = start + inDir * t;
+    float d = mapDrop(p);
+    if (d < 0.0010) { hit = true; p0 = p; break; }
+    t += max(d * 0.85, 0.002);
+    if (t > 1.8) break;
+  }
+  if (!hit) return;
+
+  vec3 n0 = calcNormal(p0);
+  vec3 r1 = refract(inDir, n0, 1.0 / IOR_G);       /* 空气 -> 水 */
+  if (dot(r1, r1) < 1e-6) return;
+
+  /* 水内部行进到出口面 */
+  float ti = 0.0015;
+  vec3 p1 = p0;
+  bool inside = false;
+  for (int k = 0; k < 40; k++){
+    vec3 p = p0 + r1 * ti;
+    float d = mapDrop(p);
+    if (d > -0.0010) { inside = true; p1 = p; break; }
+    ti += max(-d * 0.88, 0.0015);
+    if (ti > 2.0) break;
+  }
+  if (!inside) return;
+
+  vec3 n1 = calcNormal(p1);
+  vec3 outDir = refract(r1, -n1, IOR_G);          /* 水 -> 空气 */
+  if (dot(outDir, outDir) < 1e-6) outDir = reflect(r1, -n1);
+  if (outDir.z > -1e-4) return;                    /* 没往背墙方向走的丢弃 */
+
+  float tw = (WALL_Z - p1.z) / outDir.z;
+  if (tw <= 0.0) return;
+  vec3 hp = p1 + outDir * tw;
+
+  vec2 uv = (hp.xy - uCausticCenter) / uCausticSize + 0.5;
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return;
+  gl_Position = vec4(uv * 2.0 - 1.0, 0.0, 1.0);
+  gl_PointSize = 4.0;
+  vWeight = uPhotonWeight;
+}
+`;
+
+  const CAUSTIC_FS = `#version 300 es
+precision highp float;
+in float vWeight;
+out vec4 fragColor;
+void main(){
+  vec2 c = gl_PointCoord * 2.0 - 1.0;
+  float w = exp(-dot(c, c) * 3.0);
+  fragColor = vec4(vec3(vWeight * w), 1.0);
+}
+`;
+
+  /* ---------- ② 背景 pass：黑底 + 白色线框网格 ---------- */
+
+  const BG_VS = `#version 300 es
+precision highp float;
+out vec2 vUv;
+void main(){
+  vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2);
+  vUv = p;
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}
+`;
+
+  const BG_FS = `#version 300 es
+precision highp float;
+${GLSL_COMMON}
+uniform sampler2D uCaustic;
+uniform vec2  uCausticCenter;
+uniform float uCausticSize;
+uniform float uCausticGain;
+uniform float uDebugCaustic;
+out vec4 fragColor;
+
+const vec3 LINE = vec3(0.74, 0.77, 0.82);
+
+/* 细线用 fwidth 做屏幕空间抗锯齿，线密过像素时自然淡出。
+   每一族线各自用自己的轴向导数，避免 min() 把两个方向的导数混在一起。 */
+float gridMask(vec2 p, float cell, float w){
+  vec2 c = p / cell;
+  vec2 d = abs(fract(c + 0.5) - 0.5) * cell;
+  vec2 fw = fwidth(c) * cell;
+  float ax = 1.0 - smoothstep(w - fw.x * 0.5, w + fw.x * 0.5, d.x);
+  float ay = 1.0 - smoothstep(w - fw.y * 0.5, w + fw.y * 0.5, d.y);
+  float fade = 1.0 - smoothstep(0.26, 0.78, max(fw.x, fw.y) / cell);
+  return max(ax, ay) * fade;
+}
+
+float causticAt(vec2 xy){
+  vec2 uv = (xy - uCausticCenter) / uCausticSize + 0.5;
+  if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0) return 0.0;
+  vec2 t = 1.0 / vec2(textureSize(uCaustic, 0));
+  float c = texture(uCaustic, uv).r * 0.4;
+  c += texture(uCaustic, uv + vec2(t.x, 0.0)).r * 0.15;
+  c += texture(uCaustic, uv - vec2(t.x, 0.0)).r * 0.15;
+  c += texture(uCaustic, uv + vec2(0.0, t.y)).r * 0.15;
+  c += texture(uCaustic, uv - vec2(0.0, t.y)).r * 0.15;
+  return c;
+}
+
+void main(){
+  vec3 ro = uCamPos;
+  vec3 rd = rayDir(gl_FragCoord.xy);
+  float tw = (WALL_Z - ro.z) / rd.z;
+  vec3 col = vec3(0.0);
+  if (rd.z < -1e-4 && tw > 0.0) {
+    vec3 p = ro + rd * tw;
+    float minor = gridMask(p.xy, CELL, 0.0019);
+    float major = gridMask(p.xy, CELL * 5.0, 0.0036);
+    float lines = max(minor * 0.34, major * 0.80);
+    vec3 dp = p - vec3(-0.05, 1.00, WALL_Z);
+    float pool = exp(-dot(dp, dp) * 0.150);
+    float atten = exp(-tw * 0.055);
+    float caus = causticAt(p.xy);
+    if (uDebugCaustic > 0.5) {
+      fragColor = vec4(sqrt(clamp(vec3(caus * 4.0), 0.0, 4.0)), 1.0);
+      return;
+    }
+    col = LINE * lines * (pool * atten + caus * uCausticGain);
+    col += LINE * caus * 0.20;
+  }
+  fragColor = vec4(sqrt(clamp(col, 0.0, 4.0)), 1.0);
+}
+`;
+
+  /* ---------- ③ 水滴 pass：光线步进 + 折射采样背景 ---------- */
+
+  const DROP_FS = `#version 300 es
+precision highp float;
+${GLSL_COMMON}
+uniform sampler2D uBg;
+out vec4 fragColor;
+
+/* 水里的四个小气泡：位置在滴的局部坐标里，w 是半径 */
+const vec4 BUB0 = vec4(-0.135, -0.055, 0.150, 0.017);
+const vec4 BUB1 = vec4( 0.090, -0.150, -0.120, 0.012);
+const vec4 BUB2 = vec4( 0.020,  0.235, 0.075, 0.010);
+const vec4 BUB3 = vec4(-0.055, -0.235, -0.055, 0.014);
+
+vec2 projectUV(vec3 p){
+  vec3 rel = p - uCamPos;
+  float d = dot(rel, uCamFwd);
+  vec2 ndc = vec2(dot(rel, uCamRight) / (d * uTanHalf * uAspect),
+                  dot(rel, uCamUp) / (d * uTanHalf));
+  return ndc * 0.5 + 0.5;
+}
+
+/* 背景贴图存的是 sqrt(线性)，这里还原 */
+/* 折射会把远处压得很密，这时一次取样不足以代表一个像素覆盖的范围。
+   用 uv 导数估出足迹，按足迹做五点模糊，细线才不会碎成噪点。 */
+vec3 bgAt(vec3 p){
+  vec2 uv = projectUV(p);
+  if (uv.x < -0.05 || uv.x > 1.05 || uv.y < -0.05 || uv.y > 1.05) return vec3(0.0);
+  uv = clamp(uv, vec2(0.0006), vec2(0.9994));
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  float r = clamp(0.5 * max(length(dx), length(dy)), 0.0005, 0.03);
+  vec3 s = texture(uBg, uv).rgb * 0.36;
+  s += texture(uBg, uv + vec2(r, 0.0)).rgb * 0.16;
+  s += texture(uBg, uv - vec2(r, 0.0)).rgb * 0.16;
+  s += texture(uBg, uv + vec2(0.0, r)).rgb * 0.16;
+  s += texture(uBg, uv - vec2(0.0, r)).rgb * 0.16;
+  return s * s;
+}
+
+vec3 sceneColor(vec3 ro, vec3 rd){
+  vec3 p;
+  if (!sceneHit(ro, rd, p)) return vec3(0.0);
+  return bgAt(p);
+}
+
+/* 水滴内部行进到出口面 */
+bool traceInside(vec3 p0, vec3 dir, out vec3 pExit, out vec3 nExit){
+  int steps = uSteps / 2 + 10;
+  float t = 0.0015;
+  bool ok = false;
+  for (int i = 0; i < 48; i++){
+    if (i >= steps) break;
+    vec3 p = p0 + dir * t;
+    float d = mapDrop(p);
+    if (d > -0.0010) { ok = true; break; }
+    t += max(-d * 0.88, 0.0015);
+    if (t > 2.2) break;
+  }
+  pExit = p0 + dir * t;
+  nExit = calcNormal(pExit);
+  return ok;
+}
+
+/* 单个通道的完整路径：进入 -> 内部 -> 出口，出口全反射时内部再弹一次。
+   R/G/B 各自走一遍，色散才是真的由两条界面上的折射率差产生。 */
+vec3 channelColor(vec3 P, vec3 r1, float ior, out vec3 pExitOut){
+  vec3 pExit, nExit;
+  if (!traceInside(P + r1 * 0.002, r1, pExit, nExit)) return vec3(0.0);
+  pExitOut = pExit;
+  vec3 outDir = refract(r1, -nExit, ior);
+  if (dot(outDir, outDir) > 1e-6) return sceneColor(pExit + outDir * 0.003, outDir);
+  vec3 r2 = reflect(r1, -nExit);
+  vec3 p2, n2;
+  if (traceInside(pExit + r2 * 0.002, r2, p2, n2)) {
+    vec3 o2 = refract(r2, -n2, ior);
+    if (dot(o2, o2) > 1e-6) return sceneColor(p2 + o2 * 0.003, o2);
+    vec3 r3 = reflect(r2, -n2);
+    vec3 p3, n3;
+    if (traceInside(p2 + r3 * 0.002, r3, p3, n3)) {
+      vec3 o3 = refract(r3, -n3, ior);
+      if (dot(o3, o3) > 1e-6) return sceneColor(p3 + o3 * 0.003, o3);
+    }
+  }
+  return vec3(0.0);
+}
+
+/* 气泡在内部光路上留下的一点亮斑 */
+float bubbleGlint(vec3 p0, vec3 p1){
+  vec3 seg = p1 - p0;
+  float len2 = max(dot(seg, seg), 1e-6);
+  float g = 0.0;
+  vec4 b[4];
+  b[0] = BUB0; b[1] = BUB1; b[2] = BUB2; b[3] = BUB3;
+  for (int i = 0; i < 4; i++){
+    vec3 c = uDropPos + b[i].xyz;
+    float t = clamp(dot(c - p0, seg) / len2, 0.0, 1.0);
+    float d = length(p0 + seg * t - c);
+    g += 1.0 - smoothstep(b[i].w * 0.30, b[i].w, d);
+  }
+  return g * 0.075;
+}
+
+void main(){
+  vec2 fc = gl_FragCoord.xy;
+  vec3 rd = rayDir(fc);
+  vec3 ro = uCamPos;
+
+  vec3 s0 = texture(uBg, fc / uRes).rgb;
+  vec3 col = s0 * s0;
+
+  /* 包围球先剔除 */
+  vec3 oc = ro - (uDropPos + vec3(0.0, 0.05, 0.0));
+  float bb = dot(oc, rd);
+  float cc = dot(oc, oc) - 0.80 * 0.80;
+  float disc = bb * bb - cc;
+  if (disc <= 0.0) {
+    fragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+    return;
+  }
+
+  float t = max(-bb - sqrt(disc), 0.0);
+  bool hit = false;
+  vec3 P = ro;
+  for (int i = 0; i < 96; i++){
+    if (i >= uSteps) break;
+    vec3 p = ro + rd * t;
+    float d = mapDrop(p);
+    if (d < 0.0010 * (1.0 + t * 0.4)) { hit = true; P = p; break; }
+    t += d * 0.85;
+    if (t > 4.2) break;
+  }
+
+  if (hit) {
+    vec3 N = calcNormal(P);
+    N = perturbNormal(P, N);
+    vec3 V = -rd;
+    float ndv = clamp(dot(N, V), 0.0, 1.0);
+
+    /* Schlick 菲涅尔 */
+    float F = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
+
+    /* 反射：把网格也映在水滴上 */
+    vec3 R = reflect(rd, N);
+    vec3 refl = sceneColor(P + R * 0.004, R);
+
+    /* 极弱的环境底光：让水面有一点点存在感 */
+    col += vec3(0.030, 0.034, 0.042) * (0.35 + 0.65 * clamp(dot(N, vec3(0.0, 1.0, 0.6)), 0.0, 1.0));
+    /* 环境高光：主光是一盏小面积灯，补光很弱 */
+    float aKey = acos(clamp(dot(R, uKeyDir), -1.0, 1.0));
+    float spec = (1.0 - smoothstep(0.022, 0.078, aKey)) * 2.30;
+    float aFill = acos(clamp(dot(R, uFillDir), -1.0, 1.0));
+    spec += (1.0 - smoothstep(0.14, 0.40, aFill)) * 0.16;
+
+    /* 折射：三个 IOR 各自完整地穿过水滴，拿到各自看到的那一小块背景 */
+    vec3 r1r = refract(rd, N, 1.0 / IOR_R);
+    vec3 r1g = refract(rd, N, 1.0 / IOR_G);
+    vec3 r1b = refract(rd, N, 1.0 / IOR_B);
+    vec3 pR, pG, pB;
+    vec3 cR = channelColor(P, r1r, IOR_R, pR);
+    vec3 cG = channelColor(P, r1g, IOR_G, pG);
+    vec3 cB = channelColor(P, r1b, IOR_B, pB);
+    vec3 trans = vec3(cR.r, cG.g, cB.b);
+    float glint = bubbleGlint(P, pG);
+
+    col = mix(trans, refl, F);
+    col += vec3(0.96, 0.98, 1.0) * spec;
+    /* 边缘亮边：掠射角下的全反射与菲涅尔 */
+    float rim = pow(1.0 - ndv, 3.2);
+    col += vec3(0.88, 0.92, 1.0) * rim * (0.30 + 1.35 * max(dot(N, uKeyDir), 0.0));
+    col += vec3(1.0) * glint;
+  }
+
+  col = col / (1.0 + col);
+  fragColor = vec4(pow(clamp(col, 0.0, 1.0), vec3(1.0 / 2.2)), 1.0);
+}
+`;
+
+  /* =========================================================
+     GL 辅助
+     ========================================================= */
+
+  function compile(type, src, name){
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src);
+    gl.compileShader(sh);
+    if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+      const log = gl.getShaderInfoLog(sh);
+      gl.deleteShader(sh);
+      throw new Error(name + ' shader: ' + log);
+    }
+    return sh;
+  }
+
+  function program(vsSrc, fsSrc, name){
+    const vs = compile(gl.VERTEX_SHADER, vsSrc, name + ' vs');
+    const fs = compile(gl.FRAGMENT_SHADER, fsSrc, name + ' fs');
+    const p = gl.createProgram();
+    gl.attachShader(p, vs);
+    gl.attachShader(p, fs);
+    gl.linkProgram(p);
+    gl.deleteShader(vs);
+    gl.deleteShader(fs);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+      throw new Error(name + ' link: ' + gl.getProgramInfoLog(p));
+    }
+    return { p: p, u: new Map() };
+  }
+
+  function loc(pr, name){
+    if (!pr.u.has(name)) pr.u.set(name, gl.getUniformLocation(pr.p, name));
+    return pr.u.get(name);
+  }
+  const u1f = (pr, n, v) => gl.uniform1f(loc(pr, n), v);
+  const u1i = (pr, n, v) => gl.uniform1i(loc(pr, n), v);
+  const u2f = (pr, n, a, b) => gl.uniform2f(loc(pr, n), a, b);
+  const u3f = (pr, n, a, b, c) => gl.uniform3f(loc(pr, n), a, b, c);
+
+  let prCaustic, prBg, prDrop;
+  try {
+    prCaustic = program(CAUSTIC_VS, CAUSTIC_FS, 'caustic');
+    prBg = program(BG_VS, BG_FS, 'bg');
+    prDrop = program(BG_VS, DROP_FS, 'drop');
+  } catch (err) {
+    console.error(err);
+    const ctx = cv.getContext('2d');
+    if (ctx) {
+      ctx.fillStyle = '#000';
+      ctx.fillRect(0, 0, cv.width || 320, cv.height || 180);
+      ctx.fillStyle = '#666';
+      ctx.font = '11px ui-monospace,Menlo,Consolas,monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('SHADER ERROR', (cv.width || 320) / 2, (cv.height || 180) / 2);
+    }
+    return;
+  }
+
+  /* ---------- 渲染目标 ---------- */
+
+  let bgTex = null, bgFbo = null;
+  let caustTex = null, caustFbo = null;
+  let caustSize = 0;
+
+  function makeTarget(w, h, internal, format, type){
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texImage2D(gl.TEXTURE_2D, 0, internal, Math.max(w, 1), Math.max(h, 1), 0, format, type, null);
+    const fbo = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+    const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    if (!ok) throw new Error('framebuffer incomplete');
+    return { tex: tex, fbo: fbo };
+  }
+
+  function rebuildCaustic(){
+    const size = tier().causticSize;
+    if (size === caustSize && caustTex) return;
+    if (caustTex) { gl.deleteTexture(caustTex); gl.deleteFramebuffer(caustFbo); }
+    const t = makeTarget(size, size, floatFormat, gl.RGBA,
+      floatFormat === gl.RGBA8 ? gl.UNSIGNED_BYTE : gl.HALF_FLOAT);
+    caustTex = t.tex; caustFbo = t.fbo; caustSize = size;
+  }
+
+  function rebuildBg(w, h){
+    if (bgTex) { gl.deleteTexture(bgTex); gl.deleteFramebuffer(bgFbo); }
+    const t = makeTarget(w, h, floatFormat, gl.RGBA,
+      floatFormat === gl.RGBA8 ? gl.UNSIGNED_BYTE : gl.HALF_FLOAT);
+    bgTex = t.tex; bgFbo = t.fbo;
+  }
+
+  /* ---------- 相机 ---------- */
+
+  const cam = { pos: SCENE.camPos.slice(), fwd: [0, 0, -1], right: [1, 0, 0], up: [0, 1, 0], tanHalf: Math.tan(SCENE.fov / 2) };
+  (function setupCamera(){
+    const t = SCENE.camTarget, p = SCENE.camPos;
+    let fx = t[0] - p[0], fy = t[1] - p[1], fz = t[2] - p[2];
+    const fl = Math.hypot(fx, fy, fz); fx /= fl; fy /= fl; fz /= fl;
+    let rx = fz * 0 - fy * 0, ry = 0, rz = 0;
+    /* right = normalize(cross(fwd, worldUp)) */
+    rx = fy * 0 - fz * 1; ry = fz * 0 - fx * 0; rz = fx * 1 - fy * 0;
+    const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+    /* up = cross(right, fwd) */
+    const ux = ry * fz - rz * fy, uy = rz * fx - rx * fz, uz = rx * fy - ry * fx;
+    cam.fwd = [fx, fy, fz]; cam.right = [rx, ry, rz]; cam.up = [ux, uy, uz];
+  })();
+
+  const norm3 = v => {
+    const l = Math.hypot(v[0], v[1], v[2]) || 1;
+    return [v[0] / l, v[1] / l, v[2] / l];
+  };
+
+  /* ---------- 交互状态 ---------- */
+
+  const pointer = { x: 0, y: 0, tx: 0, ty: 0, inside: false };
+  let pulseAmp = 0, pulseT = 0;
+  let simTime = 0;
+
+  function onMove(e){
+    const r = cv.getBoundingClientRect();
+    const nx = ((e.clientX - r.left) / Math.max(r.width, 1)) * 2 - 1;
+    const ny = ((e.clientY - r.top) / Math.max(r.height, 1)) * 2 - 1;
+    pointer.tx = Math.max(-1, Math.min(1, nx));
+    pointer.ty = Math.max(-1, Math.min(1, ny));
+    pointer.inside = true;
+  }
+  function onLeave(){ pointer.inside = false; pointer.tx = 0; pointer.ty = 0; }
+  function onDown(e){ onMove(e); triggerPulse(); }
+
+  function triggerPulse(){
+    if (REDUCED) return;
+    pulseAmp = 1;
+    pulseT = 0;
+  }
+
+  cv.addEventListener('pointermove', onMove, { passive: true });
+  cv.addEventListener('pointerdown', onDown, { passive: true });
+  cv.addEventListener('pointerleave', onLeave, { passive: true });
+  cv.addEventListener('pointercancel', onLeave, { passive: true });
+
+  const held = { left: 0, right: 0, up: 0, down: 0 };
+  window.addEventListener('keydown', e => {
+    if (e.key === 'ArrowLeft') { held.left = 1; pointer.tx = -0.85; pointer.inside = true; e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { held.right = 1; pointer.tx = 0.85; pointer.inside = true; e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { held.up = 1; pointer.ty = -0.85; pointer.inside = true; e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { held.down = 1; pointer.ty = 0.85; pointer.inside = true; e.preventDefault(); }
+    else if (e.key === ' ' || e.key === 'Enter') { triggerPulse(); e.preventDefault(); }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.key === 'ArrowLeft') held.left = 0;
+    else if (e.key === 'ArrowRight') held.right = 0;
+    else if (e.key === 'ArrowUp') held.up = 0;
+    else if (e.key === 'ArrowDown') held.down = 0;
+  });
+
+  /* 宿主按钮协议：外部也能驱动这滴水的动作 */
+  window.addEventListener('gongshui:work:command', e => {
+    const d = e.detail || {};
+    const v = String(d.value || d.id || '');
+    if (v === 'pulse' || v === 'ripple' || v === 'click') triggerPulse();
+    else if (v === 'left' || v === '-1') { pointer.tx = -0.85; pointer.inside = true; }
+    else if (v === 'right' || v === '1') { pointer.tx = 0.85; pointer.inside = true; }
+    else if (v === 'up' || v === '-y') { pointer.ty = -0.85; pointer.inside = true; }
+    else if (v === 'down' || v === 'y') { pointer.ty = 0.85; pointer.inside = true; }
+  });
+
+  /* ---------- 尺寸 ---------- */
+
+  function resize(){
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const cssW = cv.clientWidth || window.innerWidth || 640;
+    const cssH = cv.clientHeight || window.innerHeight || 360;
+    let w = Math.round(cssW * dpr), h = Math.round(cssH * dpr);
+    const cap = tier().maxEdge;
+    const m = Math.max(w, h);
+    if (m > cap) { const s = cap / m; w = Math.max(2, Math.round(w * s)); h = Math.max(2, Math.round(h * s)); }
+    if (w === cv.width && h === cv.height) return;
+    cv.width = w; cv.height = h;
+    rebuildBg(w, h);
+  }
+
+  /* ---------- 渲染 ---------- */
+
+  const quadVao = gl.createVertexArray();
+
+  function setCommon(pr){
+    u2f(pr, 'uRes', cv.width, cv.height);
+    u1f(pr, 'uAspect', cv.width / Math.max(cv.height, 1));
+    u3f(pr, 'uCamPos', cam.pos[0], cam.pos[1], cam.pos[2]);
+    u3f(pr, 'uCamRight', cam.right[0], cam.right[1], cam.right[2]);
+    u3f(pr, 'uCamUp', cam.up[0], cam.up[1], cam.up[2]);
+    u3f(pr, 'uCamFwd', cam.fwd[0], cam.fwd[1], cam.fwd[2]);
+    u1f(pr, 'uTanHalf', cam.tanHalf);
+    u1f(pr, 'uTime', simTime);
+    u1f(pr, 'uBreath', REDUCED ? 0 : Math.sin(simTime * 0.62));
+    u1f(pr, 'uPulseAmp', pulseAmp);
+    u1f(pr, 'uPulseT', pulseT);
+    u1f(pr, 'uPerturb', tier().perturb);
+    u1i(pr, 'uSteps', tier().steps);
+  }
+
+  function render(){
+    const t = tier();
+    rebuildCaustic();
+
+    /* 交互平滑 */
+    const k = REDUCED ? 0.06 : 0.075;
+    pointer.x += (pointer.tx - pointer.x) * k;
+    pointer.y += (pointer.ty - pointer.y) * k;
+
+    const swayX = REDUCED ? 0 : Math.sin(simTime * 0.41) * 0.055;
+    const swayZ = REDUCED ? 0 : Math.cos(simTime * 0.33) * 0.045;
+    const leanX = (swayX + pointer.x * 0.075) * (REDUCED ? 0.35 : 1.0);
+    const leanY = (swayZ + pointer.y * 0.055) * (REDUCED ? 0.35 : 1.0);
+    const dropPos = [0, SCENE.dropY + (REDUCED ? 0 : Math.sin(simTime * 0.23) * 0.035), 0];
+
+    const key = norm3([
+      SCENE.key[0] + pointer.x * 0.10,
+      SCENE.key[1],
+      SCENE.key[2] + pointer.y * 0.06
+    ]);
+    const fill = norm3(SCENE.fill);
+
+    /* ① 焦散：光子加法混合进地面空间的焦散图 */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, caustFbo);
+    gl.viewport(0, 0, caustSize, caustSize);
+    gl.clearColor(0, 0, 0, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    if (!canBlendFloat) gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.useProgram(prCaustic.p);
+    setCommon(prCaustic);
+    u3f(prCaustic, 'uDropPos', dropPos[0], dropPos[1], dropPos[2]);
+    u2f(prCaustic, 'uLean', leanX, leanY);
+    u3f(prCaustic, 'uKeyDir', key[0], key[1], key[2]);
+    u3f(prCaustic, 'uFillDir', fill[0], fill[1], fill[2]);
+    u1f(prCaustic, 'uPhotonSide', t.photonSide);
+    u1f(prCaustic, 'uPhotonWeight', 1.0 / (t.photonSide * t.photonSide) * 26.0);
+    u2f(prCaustic, 'uCausticCenter', SCENE.causticCenter[0], SCENE.causticCenter[1]);
+    u1f(prCaustic, 'uCausticSize', SCENE.causticSize);
+    gl.bindVertexArray(quadVao);
+    gl.drawArrays(gl.POINTS, 0, t.photonSide * t.photonSide);
+    gl.disable(gl.BLEND);
+
+    /* ② 背景：黑底 + 白色线框网格 + 焦散 */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, bgFbo);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.useProgram(prBg.p);
+    setCommon(prBg);
+    u3f(prBg, 'uDropPos', dropPos[0], dropPos[1], dropPos[2]);
+    u2f(prBg, 'uLean', leanX, leanY);
+    u3f(prBg, 'uKeyDir', key[0], key[1], key[2]);
+    u3f(prBg, 'uFillDir', fill[0], fill[1], fill[2]);
+    u2f(prBg, 'uCausticCenter', SCENE.causticCenter[0], SCENE.causticCenter[1]);
+    u1f(prBg, 'uCausticSize', SCENE.causticSize);
+    u1f(prBg, 'uCausticGain', 5.5);
+    u1f(prBg, 'uDebugCaustic', DEBUG_CAUSTIC);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, caustTex);
+    u1i(prBg, 'uCaustic', 0);
+    gl.bindVertexArray(quadVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    /* ③ 水滴：光线步进 + 折射采样背景 */
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.useProgram(prDrop.p);
+    setCommon(prDrop);
+    u3f(prDrop, 'uDropPos', dropPos[0], dropPos[1], dropPos[2]);
+    u2f(prDrop, 'uLean', leanX, leanY);
+    u3f(prDrop, 'uKeyDir', key[0], key[1], key[2]);
+    u3f(prDrop, 'uFillDir', fill[0], fill[1], fill[2]);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, bgTex);
+    u1i(prDrop, 'uBg', 0);
+    gl.bindVertexArray(quadVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+
+  /* ---------- 主循环 ---------- */
+
+  let last = 0, acc = 0, frames = 0, fps = 0, msAvg = 16, lastTierChange = 0, frameCount = 0;
+  let frameGap = 16, lastNow = 0;
+  const stats = { fps: 0, ms: 0, gap: 0, frames: 0, tier: tier().name, renderer: rendererName, software: isSoftware };
+  window.__dropStats = stats;
+
+  function loop(now){
+    requestAnimationFrame(loop);
+    const dt = last ? Math.min((now - last) / 1000, 0.05) : 0.016;
+    last = now;
+
+    if (!REDUCED) {
+      simTime += dt;
+      if (pulseAmp > 0) {
+        pulseT += dt;
+        pulseAmp = Math.max(0, pulseAmp - dt * 0.75);
+      }
+    } else if (pulseAmp > 0) {
+      pulseAmp = Math.max(0, pulseAmp - dt * 1.4);
+      pulseT += dt;
+    }
+
+    resize();
+
+    frameCount++;
+    const t0 = performance.now();
+    render();
+    const t1 = performance.now();
+    const ms = t1 - t0;
+    msAvg = msAvg * 0.88 + ms * 0.12;
+    frameGap = frameGap * 0.85 + Math.min(now - lastNow, 200) * 0.15;
+    lastNow = now;
+    acc += dt; frames++;
+    if (acc >= 0.5) { fps = frames / acc; acc = 0; frames = 0; stats.fps = Math.round(fps * 10) / 10; }
+    stats.ms = Math.round(msAvg * 100) / 100;
+    stats.gap = Math.round(frameGap * 100) / 100;
+    stats.tier = tier().name;
+    stats.frames = frameCount;
+
+    /* 自动降级 / 升档 */
+    if (forcedTier === null) {
+      if (frameGap > 42 && tierIndex > 0 && now - lastTierChange > 1600) {
+        tierIndex--; lastTierChange = now; rebuildCaustic(); resize();
+      } else if (frameGap < 19 && tierIndex < TIERS.length - 1 && now - lastTierChange > 5000) {
+        tierIndex++; lastTierChange = now; rebuildCaustic(); resize();
+      }
+    }
+  }
+
+  resize();
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>

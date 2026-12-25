@@ -22,6 +22,10 @@ on:
       - "projects/jungle-rally/**"
       - "projects/pixel-radio/**"
       - "projects/valley-year/**"
+      - "projects/magnetic-switch/**"
+      - "projects/whale-tail/**"
+      - "projects/water-drop/**"
+      - "projects/stone-steps/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -85,6 +89,14 @@ jobs:
           node projects/pixel-radio/tests/smoke.mjs
           node --check projects/valley-year/embed.js
           node projects/valley-year/tests/smoke.mjs
+          node --check projects/magnetic-switch/embed.js
+          node projects/magnetic-switch/tests/smoke.mjs
+          node --check projects/whale-tail/embed.js
+          node projects/whale-tail/tests/smoke.mjs
+          node --check projects/water-drop/embed.js
+          node projects/water-drop/tests/smoke.mjs
+          node --check projects/stone-steps/embed.js
+          node projects/stone-steps/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -103,7 +115,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -124,6 +136,10 @@ jobs:
           cp -a projects/jungle-rally/. _site/jungle-rally/
           cp -a projects/pixel-radio/. _site/pixel-radio/
           cp -a projects/valley-year/. _site/valley-year/
+          cp -a projects/magnetic-switch/. _site/magnetic-switch/
+          cp -a projects/whale-tail/. _site/whale-tail/
+          cp -a projects/water-drop/. _site/water-drop/
+          cp -a projects/stone-steps/. _site/stone-steps/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -165,6 +181,16 @@ jobs:
           test -s _site/valley-year/index.html
           test -s _site/valley-year/styles/valley.css
           test -s _site/valley-year/scripts/main.js
+          test -s _site/magnetic-switch/embed.js
+          test -s _site/magnetic-switch/index.html
+          test -s _site/whale-tail/embed.js
+          test -s _site/whale-tail/index.html
+          test -s _site/water-drop/embed.js
+          test -s _site/water-drop/index.html
+          test -s _site/stone-steps/embed.js
+          test -s _site/stone-steps/index.html
+          test -s _site/magnetic-switch/versions/3.0/index.html
+          test -s _site/stone-steps/versions/2.0/index.html
           test -s _site/_embed/work-commands.js
           test -s _site/siri-glass/versions/2.3.0/index.html
           test -s _site/siri-glass/versions/2.3.0/scripts/glass.js

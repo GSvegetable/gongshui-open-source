@@ -38,6 +38,10 @@ GitHub Pages site. Every work below is one click from this page.
 | 16 | **Pixel Radio** — five stations, synthesised live | [Open](https://gsvegetable.github.io/gongshui-open-source/pixel-radio/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-radio) | `1.0.0` |
 | 17 | **3_sy Dual-Track Card Space** — a dual-track scrolling card space | [Open](https://gsvegetable.github.io/gongshui-open-source/3-sy/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/3-sy) | `0.19.0` |
 | 18 | **A Year in the Valley** — a pixel valley that lives through a year | [Open](https://gsvegetable.github.io/gongshui-open-source/valley-year/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/valley-year) | `1.0.0` |
+| 19 | **Magnetic Switch** — blocks of iron that pull each other together | [Open](https://gsvegetable.github.io/gongshui-open-source/magnetic-switch/versions/3.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/magnetic-switch) | `3.0.0` · 2.0 |
+| 20 | **Whale Tail** — only the fluke of the DeepSeek whale | [Open](https://gsvegetable.github.io/gongshui-open-source/whale-tail/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/whale-tail) | `1.0.0` |
+| 21 | **Water Drop** — one drop that really bends the grid behind it | [Open](https://gsvegetable.github.io/gongshui-open-source/water-drop/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/water-drop) | `1.0.0` |
+| 22 | **Stone Steps & White Flowers** — stone steps, moss and wild flowers | [Open](https://gsvegetable.github.io/gongshui-open-source/stone-steps/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/stone-steps) | `1.0.0` · 1.0 / 2.0 |
 
 ## Gallery
 

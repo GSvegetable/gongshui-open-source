@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>磁吸 3.0 · 果冻方块</title>
+<meta name="description" content="磁吸开关的果冻版：磁荷模型与 2.0 完全相同，换成会形变的软体。磁力把果冻方块拉到一起、压出凹坑，再慢慢鼓回原形。Jelly cubes pulled together by magnetic charge, deformed by a modal soft-body model.">
+<script src="../../../_embed/pause-shim.js"></script>
+<script src="../../../_embed/work-commands.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(120% 80% at 50% 32%,#2a2d33,#0d0e11 78%) #0d0e11}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+p{position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));margin:0;text-align:center;font:13px/1.5 system-ui,sans-serif;color:#a5a8af;pointer-events:none}
+html.embed-mode p{display:none}
+</style></head><body><canvas id="c"></canvas><p id="tip">拖起、轻点，或倾斜摇晃手机</p>
+<script>const EMBED = new URLSearchParams(location.search).get('embed') === 'embed1'; if (EMBED) document.documentElement.classList.add('embed-mode');</script>
+<script>
+onerror = m => { tip.textContent = '出错了：' + m; };
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]), rand=n=>(Math.random()-.5)*2*n;
+
+// ---------- 渲染 ----------
+const gl = c.getContext('webgl', {antialias:true});
+if (!gl) throw new Error('此浏览器不支持 WebGL');
+const vs = `attribute vec3 p,n;uniform mat3 R;uniform vec3 T;uniform mediump vec4 cam;uniform mediump float shadow;uniform float asp;
+uniform mat3 uDef;uniform mat3 uInvT;uniform vec3 uDent;uniform vec3 uDentC;uniform float uDentR;
+varying vec3 N,P,L;varying vec3 LN;
+void main(){
+vec3 q = uDef*p;
+float d2 = dot(p-uDentC,p-uDentC);
+q += uDent*exp(-d2/max(uDentR*uDentR,1e-4));
+vec3 w=R*q+T;N=normalize(R*(uInvT*n));P=w;L=q;LN=n;
+float y=w.y*cam.y-w.z*cam.x,z=w.y*cam.x+w.z*cam.y-cam.z;
+gl_Position=vec4(w.x*cam.w/asp,y*cam.w,-1.0202*z-2.0202,-z);
+}`;
+const fs = `precision mediump float;uniform mediump vec4 cam;uniform mediump float shadow;uniform mediump float uMagnet;
+varying vec3 N,P,L;varying vec3 LN;
+float hash3(vec3 p){p=fract(p*0.3183099+vec3(0.11,0.17,0.13));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+vec3 env(vec3 d){
+float up=d.y*0.5+0.5;
+vec3 s=mix(vec3(0.030,0.034,0.042),vec3(0.22,0.26,0.32),up);
+s+=vec3(1.0,0.95,0.86)*pow(max(dot(d,normalize(vec3(-0.42,0.86,0.52))),0.0),44.0)*3.0;
+s+=vec3(0.50,0.72,1.0)*pow(max(dot(d,normalize(vec3(0.62,0.06,-0.76))),0.0),18.0)*0.9;
+return s;}
+void main(){
+if(shadow>0.){float d=length(max(abs(L.xz)-.45,0.))/.55;gl_FragColor=vec4(0.,0.,0.,shadow*(1.-smoothstep(0.,1.,d)));return;}
+vec3 nn=normalize(N);
+vec3 v=normalize(vec3(0.,cam.x*cam.z,cam.y*cam.z)-P);
+if(uMagnet>0.5){
+vec3 ln=normalize(LN);
+vec3 base;
+if(ln.x>0.5) base=vec3(0.86,0.20,0.15);
+else if(ln.x<-0.5) base=vec3(0.16,0.36,0.82);
+else base=vec3(0.26,0.27,0.30);
+float d1=max(dot(nn,normalize(vec3(-0.42,0.86,0.52))),0.0);
+float d2=max(dot(nn,normalize(vec3(0.62,0.06,-0.76))),0.0);
+vec3 col=base*(0.34+0.86*d1)+vec3(0.45,0.55,0.80)*d2*0.26+base*0.22;
+vec3 h=normalize(normalize(vec3(-0.42,0.86,0.52))+v);
+col+=vec3(1.0)*pow(max(dot(nn,h),0.0),36.0)*0.80;
+gl_FragColor=vec4(col,1.0);return;}
+float ndv=clamp(dot(nn,v),0.0,1.0);
+float fres=0.04+0.96*pow(1.0-ndv,5.0);
+vec3 l1=normalize(vec3(-0.42,0.86,0.52));
+vec3 l2=normalize(vec3(0.62,0.06,-0.76));
+float diff=max(dot(nn,l1),0.0);
+float wrap=max((dot(nn,l1)+0.60)/1.60,0.0);
+float wrap2=max((dot(nn,l2)+0.60)/1.60,0.0);
+float up=clamp(L.y*1.7+0.45,0.0,1.0);
+vec3 jelly=mix(vec3(0.95,0.30,0.05),vec3(1.00,0.66,0.20),up);
+float g=hash3(floor(L*16.0));
+jelly=mix(jelly,jelly*1.30,g*0.55);
+vec3 body=jelly*(0.30+0.88*diff);
+body+=vec3(1.00,0.58,0.26)*wrap*0.38;
+body+=vec3(0.34,0.54,0.95)*wrap2*0.20;
+vec3 rd=refract(-v,nn,1.0/1.333);
+vec3 trans=env(vec3(rd.x,abs(rd.y)*0.45+0.30,rd.z));
+body=mix(body,body*0.45+trans*1.20,0.30);
+vec3 rr=reflect(-v,nn);
+vec3 refl=env(rr);
+vec3 col=mix(body,refl,fres*0.80);
+col+=vec3(1.0,0.82,0.58)*pow(1.0-ndv,6.0)*0.55;
+vec3 h=normalize(l1+v);
+col+=vec3(1.0,0.98,0.94)*pow(max(dot(nn,h),0.0),60.0)*1.10;
+float a=mix(0.40,0.90,fres);
+gl_FragColor=vec4(col,a);
+}`;
+const prog = gl.createProgram();
+for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  gl.attachShader(prog, s);
+}
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const U = Object.fromEntries(['R','T','cam','asp','shadow','uDef','uInvT','uDent','uDentC','uDentR','uMagnet'].map(k => [k, gl.getUniformLocation(prog, k)]));
+
+// 圆角立方体网格（外层果冻）+ 内层磁铁盒
+const G = [-.5,-.493,-.480,-.462,-.440,-.424,-.410,.410,.424,.440,.462,.480,.493,.5];
+const GS = G.length - 1;
+const data = [];
+for (let axis = 0; axis < 3; axis++) for (const side of [-.5, .5])
+  for (let i = 0; i < GS; i++) for (let j = 0; j < GS; j++)
+    for (const [a, b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
+      const q = [0,0,0];
+      q[axis] = side; q[(axis+1)%3] = G[i+a]; q[(axis+2)%3] = G[j+b];
+      const inner = q.map(x => Math.max(-.41, Math.min(.41, x)));
+      let n = sub(q, inner); n = mul(n, 1/len(n));
+      data.push(...add(inner, mul(n, .09)), ...n);
+    }
+const cubeCount = data.length / 6;
+// 内层磁铁：长方体，两端 N/S 红蓝
+const MS = .34, md = [];
+for (let axis = 0; axis < 3; axis++) for (const side of [-1, 1]) {
+  const u = (axis+1)%3, v = (axis+2)%3;
+  const corners = [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
+  for (const [c1, c2] of corners) {
+    const q = [0,0,0];
+    q[axis] = side*MS; q[u] = c1*MS; q[v] = c2*MS;
+    const n = [0,0,0]; n[axis] = side;
+    md.push(...q, ...n);
+  }
+}
+const magnetCount = md.length / 6;
+// 阴影方块
+const sd = [];
+for (const [x, z] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) sd.push(x,0,z,0,1,0);
+
+const cubeBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+const magnetBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, magnetBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(md), gl.STATIC_DRAW);
+const shadowBuf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sd), gl.STATIC_DRAW);
+const locP = gl.getAttribLocation(prog, 'p'), locN = gl.getAttribLocation(prog, 'n');
+function useBuffer(buf){
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.enableVertexAttribArray(locP); gl.vertexAttribPointer(locP, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(locN); gl.vertexAttribPointer(locN, 3, gl.FLOAT, false, 24, 12);
+}
+// ---------- 刚体 ----------
+function orient(b) {
+  const [w,x,y,z] = b.q;
+  b.ax = [[1-2*(y*y+z*z), 2*(x*y+w*z), 2*(x*z-w*y)],
+          [2*(x*y-w*z), 1-2*(x*x+z*z), 2*(y*z+w*x)],
+          [2*(x*z+w*y), 2*(y*z-w*x), 1-2*(x*x+y*y)]];
+}
+const toWorld = (b, l) => [0,1,2].map(i => b.ax[0][i]*l[0] + b.ax[1][i]*l[1] + b.ax[2][i]*l[2]);
+const toLocal = (b, v) => b.ax.map(a => dot(a, v));
+const portrait = innerWidth < innerHeight;
+const bodies = [0,0,1,2,0,3].map((turn, i) => {
+  const b = {
+    p: [portrait ? (i%2 ? 1.2 : -1.2) : (i%3-1)*2.5, .5, portrait ? (Math.floor(i/2)-1)*2.5 : (i<3 ? -1.2 : 1.2)],
+    v: [0,0,0], w: [0,0,0], q: [Math.cos(turn*Math.PI/4), 0, Math.sin(turn*Math.PI/4), 0],
+    f: [0,0,0], t: [0,0,0], pole: new Float32Array(54),
+    acc: [0,0,0], vPrev: [0,0,0], val: [0,0,0], svel: [0,0,0],
+    target: [0,0,0], squash: [0,0,0], dentC: [0,0,0], dentV: [0,0,0], dentLife: 0
+  };
+  orient(b);
+  return b;
+});
+
+// 磁铁：N、S 两面各 9 个磁荷，两两计算
+const charges = [];
+for (const s of [1,-1]) for (const u of [-1,0,1]) for (const v of [-1,0,1]) charges.push([s*.41, u/3, v/3, s]);
+function magnets() {
+  for (const b of bodies) charges.forEach((q, k) => b.pole.set(toWorld(b, q), k*3));
+  for (let i = 0; i < 6; i++) for (let j = i+1; j < 6; j++) {
+    const A = bodies[i], B = bodies[j], cx = B.p[0]-A.p[0], cy = B.p[1]-A.p[1], cz = B.p[2]-A.p[2];
+    const P = A.pole, Q = B.pole;
+    for (let a = 0; a < 18; a++) {
+      const px = P[a*3], py = P[a*3+1], pz = P[a*3+2];
+      for (let b = 0; b < 18; b++) {
+        const sx = Q[b*3], sy = Q[b*3+1], sz = Q[b*3+2];
+        const dx = cx+sx-px, dy = cy+sy-py, dz = cz+sz-pz, r2 = dx*dx+dy*dy+dz*dz+.0144;
+        const k = -.7*charges[a][3]*charges[b][3]/(r2*Math.sqrt(r2)), x = dx*k, y = dy*k, z = dz*k;
+        A.f[0]+=x; A.f[1]+=y; A.f[2]+=z; B.f[0]-=x; B.f[1]-=y; B.f[2]-=z;
+        A.t[0]+=py*z-pz*y; A.t[1]+=pz*x-px*z; A.t[2]+=px*y-py*x;
+        B.t[0]-=sy*z-sz*y; B.t[1]-=sz*x-sx*z; B.t[2]-=sx*y-sy*x;
+      }
+    }
+  }
+}
+
+// ---------- 碰撞冲量 ----------
+function impulse(b, r, j) {
+  if (!b) return;
+  b.v = add(b.v, j);
+  b.w = add(b.w, mul(cross(r, j), 6));
+}
+const velAt = (b, r) => b ? add(b.v, cross(b.w, r)) : [0,0,0];
+const inv = (b, r, n) => b ? 1 + 6*dot(cross(r,n), cross(r,n)) : 0;
+function contact(A, B, pt, n, depth, rest, mu) {
+  const ra = sub(pt, A.p), rb = B ? sub(pt, B.p) : ra;
+  let rel = sub(velAt(A, ra), velAt(B, rb));
+  const vn = dot(rel, n);
+  if (vn < 0) {
+    if (vn < -2) clank(-vn);
+    const j = -(1 + (vn < -1.5 ? rest : 0)) * vn / (inv(A,ra,n) + inv(B,rb,n));
+    impulse(A, ra, mul(n, j)); impulse(B, rb, mul(n, -j));
+    deformContact(A, B, pt, n, j);
+    rel = sub(velAt(A, ra), velAt(B, rb));
+    const slide = sub(rel, mul(n, dot(rel, n))), s = len(slide);
+    if (s > 1e-6) {
+      const t = mul(slide, 1/s), jt = Math.min(s / (inv(A,ra,t) + inv(B,rb,t)), mu*j);
+      impulse(A, ra, mul(t, -jt)); impulse(B, rb, mul(t, jt));
+    }
+  }
+  const push = mul(n, Math.max(depth - .002, 0) * (B ? .08 : .15));
+  A.p = add(A.p, push);
+  if (B) B.p = sub(B.p, push);
+}
+const corners = [], samples = [];
+for (const x of [-.5,0,.5]) for (const y of [-.5,0,.5]) for (const z of [-.5,0,.5]) {
+  if (x && y && z) corners.push([x,y,z]);
+  if (x || y || z) samples.push([x,y,z]);
+}
+let wx = 2.3, z0 = -4, z1 = 4;
+function collide() {
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+    const A = bodies[i], B = bodies[j];
+    if (i === j || len(sub(A.p, B.p)) > 1.74) continue;
+    for (const s of samples) {
+      const pt = add(A.p, toWorld(A, s)), l = toLocal(B, sub(pt, B.p));
+      const d = l.map(x => .5 - Math.abs(x));
+      const k = d.indexOf(Math.min(...d));
+      if (d[k] > 0) contact(A, B, pt, mul(B.ax[k], Math.sign(l[k])), d[k], .45, .25);
+    }
+  }
+  const planes = [[[0,1,0],0],[[0,-1,0],-7],[[1,0,0],-wx],[[-1,0,0],-wx],[[0,0,1],z0],[[0,0,-1],-z1]];
+  for (const b of bodies) for (const s of corners) for (const [n, o] of planes) {
+    const pt = add(b.p, toWorld(b, s)), depth = o - dot(pt, n);
+    if (depth > 0) contact(b, null, pt, n, depth, .3, .65);
+  }
+}
+
+// ---------- 步进 ----------
+let gravity = [0,-25,0];
+const active = new Map(), DT = 1/480, LIFT = 1.8;
+function step() {
+  for (const b of bodies) { b.f = [...gravity]; b.t = [0,0,0]; b.acc = mul(sub(b.v, b.vPrev), 1/DT); }
+  magnets();
+  for (const h of active.values()) {
+    if (!h.held && (h.moved || performance.now() - h.time > 220)) h.held = true;
+    if (!h.held) continue;
+    const b = h.body, r = toWorld(b, h.local);
+    let F = sub(mul(sub(h.to, add(b.p, r)), 300), mul(velAt(b, r), 25));
+    if (len(F) > 600) F = mul(F, 600/len(F));
+    b.f = add(b.f, F); b.t = add(b.t, cross(r, F));
+    b.w = mul(b.w, 1 - 5*DT);
+  }
+  for (const b of bodies) {
+    b.v = mul(add(b.v, mul(b.f, DT)), 1 - .05*DT);
+    b.w = mul(add(b.w, mul(b.t, 6*DT)), 1 - .15*DT);
+    const speed = len(b.v); if (speed > 30) b.v = mul(b.v, 30/speed);
+  }
+  collide();
+  for (const b of bodies) {
+    b.p = add(b.p, mul(b.v, DT));
+    const [w,x,y,z] = b.q, [a,e,f] = mul(b.w, DT/2);
+    const q = [w-a*x-e*y-f*z, x+a*w+e*z-f*y, y+e*w+f*x-a*z, z+f*w+a*y-e*x];
+    const n = Math.hypot(...q);
+    b.q = q.map(v => v/n);
+    b.vPrev = b.v.slice();
+    orient(b);
+  }
+  updateDeform(DT);
+}
+
+// ---------- 相机与输入 ----------
+const ca = 1/Math.hypot(1,.45), sa = .45*ca, focal = 1/Math.tan(Math.PI/12);
+let dist = 18, asp = 1;
+function ray(nx, ny) {
+  const vx = nx*asp/focal, vy = ny/focal;
+  return {o: [0, ca*dist, sa*dist], d: [vx, sa*vy - ca, -ca*vy - sa]};
+}
+const at = (r, h) => add(r.o, mul(r.d, (h - r.o[1]) / r.d[1]));
+function resize() {
+  c.width = innerWidth * Math.min(devicePixelRatio, 2);
+  c.height = innerHeight * Math.min(devicePixelRatio, 2);
+  gl.viewport(0, 0, c.width, c.height);
+  asp = innerWidth / innerHeight;
+  dist = Math.max((asp<1 ? 2.25 : 4) * focal / asp, (asp<1 ? 4.2 : 2.8) * focal);
+  wx = Math.abs(at(ray(.97,-.9), 1)[0]);
+  z0 = at(ray(0,.92), 1)[2];
+  z1 = at(ray(0,-.86), 1)[2];
+}
+addEventListener('resize', resize);
+resize();
+
+let audio, lastSound = 0;
+function clank(power) {
+  const now = performance.now();
+  if (!audio || now - lastSound < 50) return;
+  lastSound = now;
+  navigator.vibrate && navigator.vibrate(Math.min(25, Math.round(power*3)));
+  const t = audio.currentTime;
+  for (const [f, dur] of [[180,.08],[2150,.16],[3420,.12]]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(Math.min(power/12, 1) * (f<500 ? .25 : .08) + .001, t);
+    g.gain.exponentialRampToValueAtTime(.001, t+dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t+dur);
+  }
+}
+
+const ndc = e => [e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2];
+function pick(r) {
+  let best = null, near = 1e9;
+  for (const b of bodies) {
+    const o = toLocal(b, sub(r.o, b.p)), d = toLocal(b, r.d);
+    let lo = 0, hi = 1e9;
+    for (let i = 0; i < 3; i++) {
+      const m = (-.55 - o[i]) / d[i], n = (.55 - o[i]) / d[i];
+      lo = Math.max(lo, Math.min(m,n)); hi = Math.min(hi, Math.max(m,n));
+    }
+    if (lo <= hi && lo < near) { near = lo; best = b; }
+  }
+  return best && {body: best, point: add(r.o, mul(r.d, near))};
+}
+c.oncontextmenu = e => e.preventDefault();
+c.onpointerdown = e => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { audio = audio || new AC(); audio.resume(); }
+  const r = ray(...ndc(e)), found = pick(r);
+  if (!found) return;
+  try { c.setPointerCapture(e.pointerId); } catch (_) {}
+  const from = at(r, LIFT);
+  active.set(e.pointerId, {body: found.body, local: toLocal(found.body, sub(found.point, found.body.p)),
+    point: found.point, from, to: [found.point[0], LIFT, found.point[2]],
+    sx: e.clientX, sy: e.clientY, time: performance.now(), moved: false});
+};
+c.onpointermove = e => {
+  const h = active.get(e.pointerId);
+  if (!h) return;
+  if (Math.hypot(e.clientX-h.sx, e.clientY-h.sy) > 8) h.moved = true;
+  const now = at(ray(...ndc(e)), LIFT);
+  h.to = [h.point[0]+now[0]-h.from[0], LIFT, h.point[2]+now[2]-h.from[2]];
+};
+c.onpointerup = c.onpointercancel = e => {
+  const h = active.get(e.pointerId);
+  if (!h) return;
+  active.delete(e.pointerId);
+  if (e.type === 'pointerup' && !h.held && !h.moved) {
+    h.body.v = add(h.body.v, [rand(2), 11, rand(2)]);
+    h.body.w = [rand(10), rand(4), rand(10)];
+  }
+};
+
+// ---------- 陀螺仪 ----------
+const needAsk = window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function';
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let g0 = null, sensed = false;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  const t = ((screen.orientation && screen.orientation.angle) || 0) * Math.PI/180;
+  const x = a.x*Math.cos(t) - a.y*Math.sin(t), y = a.x*Math.sin(t) + a.y*Math.cos(t);
+  let g = mul([-x, -a.z, y], (isIOS ? -1 : 1) * 25/9.81);
+  if (!g0) { if (len(g) < 10) return; g0 = mul(g, 1/len(g)); }
+  if (!sensed) tip.textContent = '拖起、轻点，或倾斜摇晃手机';
+  sensed = true;
+  // 把第一次读到的握持姿势当作水平
+  const down = [0,-1,0], k = cross(g0, down), cs = dot(g0, down);
+  if (cs > -.99) g = add(add(mul(g, cs), cross(k, g)), mul(k, dot(k, g)/(1+cs)));
+  gravity = len(g) > 90 ? mul(g, 90/len(g)) : g;
+}
+const listen = () => addEventListener('devicemotion', onMotion);
+listen();
+addEventListener('pointerup', () => {
+  if (sensed) return;
+  if (needAsk) DeviceMotionEvent.requestPermission().then(s => s === 'granted' && listen()).catch(() => {});
+  setTimeout(() => { if (!sensed) tip.textContent = '这里读不到陀螺仪，请用 Chrome 打开 https 网址'; }, 1500);
+});
+
+// ---------- 形变：模态软体 ----------
+// 果冻的"软"来自三件事：
+//   1. 比力（去掉重力后剩下的接触力与磁力）沿局部轴把方块拉长/压扁
+//   2. 碰撞冲量在接触点压出凹坑（dent）
+//   3. 每个轴是一个弹簧-阻尼子系统，形变会过冲、来回晃
+// 弹簧刚度 260、阻尼 11 -> 固有频率约 16 rad/s，阻尼比约 0.34，
+// 落地后大约晃两下才停，这就是果冻的手感。
+function deformContact(A, B, pt, n, j) {
+  const amt = Math.min(Math.abs(j) * 0.010, 0.42);
+  const la = toLocal(A, n);
+  let axA = 0; for (let i = 1; i < 3; i++) if (Math.abs(la[i]) > Math.abs(la[axA])) axA = i;
+  A.squash[axA] -= amt * Math.abs(la[axA]);
+  A.dentC = toLocal(A, sub(pt, A.p));
+  A.dentV = mul(la, amt * 0.55);
+  A.dentLife = 1;
+  if (B) {
+    const lb = toLocal(B, n);
+    let axB = 0; for (let i = 1; i < 3; i++) if (Math.abs(lb[i]) > Math.abs(lb[axB])) axB = i;
+    B.squash[axB] -= amt * Math.abs(lb[axB]);
+    B.dentC = toLocal(B, sub(pt, B.p));
+    B.dentV = mul(lb, -amt * 0.55);
+    B.dentLife = 1;
+  }
+}
+function updateDeform(dt) {
+  for (const b of bodies) {
+    const loc = toLocal(b, sub(b.acc, gravity));
+    for (let i = 0; i < 3; i++) {
+      b.squash[i] *= (1 - 1.1 * dt);
+      b.target[i] = -0.0045 * loc[i] + b.squash[i];
+      b.svel[i] += (-170 * (b.val[i] - b.target[i]) - 7 * b.svel[i]) * dt;
+      b.val[i] += b.svel[i] * dt;
+    }
+    b.dentLife = Math.max(0, b.dentLife - dt * 1.6);
+  }
+}
+function inv3(m) {
+  const a=m[0][0],b=m[0][1],c=m[0][2],d=m[1][0],e=m[1][1],f=m[1][2],g=m[2][0],h=m[2][1],i=m[2][2];
+  const A=(e*i-f*h), B=(f*g-d*i), C=(d*h-e*g);
+  const det=a*A+b*B+c*C, id=1/det;
+  return [[A*id,(c*h-b*i)*id,(b*f-c*e)*id],[B*id,(a*i-c*g)*id,(c*d-a*f)*id],[C*id,(b*g-a*h)*id,(a*e-b*d)*id]];
+}
+function toCol(rows) {
+  const out = new Array(9);
+  for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out[c*3+r] = rows[r][c];
+  return out;
+}
+function bodyMatrices(b) {
+  const v0=b.val[0], v1=b.val[1], v2=b.val[2];
+  const r0=[1+v0, 0.14*v0, 0], r1=[0,1+v1,0], r2=[0,0,1+v2];
+  const prod=(1+v0)*(1+v1)*(1+v2);
+  if (prod < 1) { const add=(1-prod)/2; r1[1]+=add; r2[2]+=add; }
+  const inv = inv3([r0,r1,r2]);
+  const it = [[inv[0][0],inv[0][1],inv[0][2]],[inv[1][0],inv[1][1],inv[1][2]],[inv[2][0],inv[2][1],inv[2][2]]];
+  return { cm: toCol([r0,r1,r2]), it: toCol(it) };
+}
+
+// ---------- 宿主按钮 ----------
+const HOME = bodies.map(b => ({ p: b.p.slice(), q: b.q.slice() }));
+window.addEventListener('gongshui:work:command', event => {
+  const id = event.detail && event.detail.id;
+  if (id === 'reset') {
+    bodies.forEach((b, i) => {
+      b.p = HOME[i].p.slice(); b.q = HOME[i].q.slice(); b.v = [0,0,0]; b.w = [0,0,0];
+      b.val=[0,0,0]; b.svel=[0,0,0]; b.squash=[0,0,0]; b.dentLife=0; b.vPrev=[0,0,0];
+      orient(b);
+    });
+  } else if (id === 'gather' || id === 'scatter') {
+    const sign = id === 'gather' ? 1 : -1;
+    const mid = [0, 2.2, 0];
+    for (const b of bodies) {
+      const d = sub(mid, b.p);
+      const dist = Math.max(len(d), .001);
+      const push = mul(d, sign * 5 / dist);
+      b.v = add(b.v, push);
+    }
+  }
+});
+
+// ---------- 画面 ----------
+gl.enable(gl.DEPTH_TEST);
+gl.depthFunc(gl.LEQUAL);
+function draw() {
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniform4f(U.cam, ca, sa, dist, focal);
+  gl.uniform1f(U.asp, asp);
+  const ID = [1,0,0, 0,1,0, 0,0,1];
+
+  // 接触阴影：地面上的椭圆投影
+  gl.disable(gl.CULL_FACE);
+  gl.disable(gl.DEPTH_TEST);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  gl.uniform1f(U.uMagnet, 0);
+  gl.uniformMatrix3fv(U.uDef, false, ID);
+  gl.uniformMatrix3fv(U.uInvT, false, ID);
+  gl.uniform3f(U.uDent, 0,0,0);
+  gl.uniform3f(U.uDentC, 0,0,0);
+  gl.uniform1f(U.uDentR, 1);
+  useBuffer(shadowBuf);
+  for (const b of bodies) {
+    const h = Math.max(b.p[1]-.5, 0);
+    const sc = .78 + h*.34;
+    gl.uniformMatrix3fv(U.R, false, [sc,1,sc, 0,0,0, 0,0,0]);
+    gl.uniform3f(U.T, b.p[0], 0, b.p[2]);
+    gl.uniform1f(U.shadow, .62/(1+h*.7));
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+  gl.uniform1f(U.shadow, 0);
+
+  // 内层磁铁：不透明，先画
+  gl.enable(gl.CULL_FACE);
+  gl.cullFace(gl.BACK);
+  gl.uniform1f(U.uMagnet, 1);
+  useBuffer(magnetBuf);
+  for (const b of bodies) {
+    const m = bodyMatrices(b);
+    gl.uniformMatrix3fv(U.uDef, false, m.cm);
+    gl.uniformMatrix3fv(U.uInvT, false, m.it);
+    gl.uniform3f(U.uDent, 0,0,0);
+    gl.uniform3f(U.uDentC, 0,0,0);
+    gl.uniform1f(U.uDentR, 1);
+    gl.uniformMatrix3fv(U.R, false, b.ax.flat());
+    gl.uniform3f(U.T, b.p[0], b.p[1], b.p[2]);
+    gl.drawArrays(gl.TRIANGLES, 0, magnetCount);
+  }
+
+  // 外层果冻：半透明，由远及近
+  gl.uniform1f(U.uMagnet, 0);
+  gl.disable(gl.CULL_FACE);
+  gl.enable(gl.BLEND);
+  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.depthMask(false);
+  useBuffer(cubeBuf);
+  const order = bodies.map((b,i)=>({b,i,d:len(sub(b.p,[0,ca*dist,sa*dist]))})).sort((x,y)=>y.d-x.d);
+  for (const o of order) {
+    const b = o.b;
+    const m = bodyMatrices(b);
+    gl.uniformMatrix3fv(U.uDef, false, m.cm);
+    gl.uniformMatrix3fv(U.uInvT, false, m.it);
+    const dl = b.dentLife;
+    gl.uniform3f(U.uDent, b.dentV[0]*dl, b.dentV[1]*dl, b.dentV[2]*dl);
+    gl.uniform3f(U.uDentC, b.dentC[0], b.dentC[1], b.dentC[2]);
+    gl.uniform1f(U.uDentR, .30);
+    gl.uniformMatrix3fv(U.R, false, b.ax.flat());
+    gl.uniform3f(U.T, b.p[0], b.p[1], b.p[2]);
+    gl.drawArrays(gl.TRIANGLES, 0, cubeCount);
+  }
+  gl.depthMask(true);
+  gl.disable(gl.BLEND);
+}
+
+
+let last = performance.now(), acc = 0;
+requestAnimationFrame(function frame(now) {
+  acc += Math.max(0, Math.min((now-last)/1000, 1/30));
+  last = now;
+  while (acc >= DT) { step(); acc -= DT; }
+  draw();
+  requestAnimationFrame(frame);
+});
+</script></body></html>

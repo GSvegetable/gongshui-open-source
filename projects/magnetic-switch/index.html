@@ -1,0 +1,360 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>磁吸 2.0 · Magnetic Switch</title>
+<meta name="description" content="六块带 N / S 磁极的金属立方体，两两按磁荷模型吸斥相撞；可以拖起、轻点抛起，倾斜手机还能换重力方向。磁力、碰撞与冲量全部实时解算。">
+<script src="../_embed/pause-shim.js"></script>
+<script src="../_embed/work-commands.js"></script>
+<style>
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:radial-gradient(120% 80% at 50% 35%,#50535a,#1b1c1f 78%) #1b1c1f}
+canvas{position:fixed;left:0;top:0;width:100%;height:100%;touch-action:none;user-select:none;-webkit-user-select:none}
+p{position:fixed;left:16px;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));margin:0;text-align:center;font:13px/1.5 system-ui,sans-serif;color:#a5a8af;pointer-events:none}
+html.embed-mode p{display:none}
+</style></head><body><canvas id="c"></canvas><p id="tip">拖起、轻点，或倾斜摇晃手机</p>
+<script>
+onerror = m => { tip.textContent = '出错了：' + m; };
+const EMBED = new URLSearchParams(location.search).get('embed') === '1';
+if (EMBED) document.documentElement.classList.add('embed-mode');
+const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]], sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+const len=a=>Math.hypot(a[0],a[1],a[2]), rand=n=>(Math.random()-.5)*2*n;
+
+// ---------- 渲染 ----------
+const gl = c.getContext('webgl', {antialias:true});
+if (!gl) throw new Error('此浏览器不支持 WebGL');
+const vs = `attribute vec3 p,n;uniform mat3 R;uniform vec3 T;uniform mediump vec4 cam;uniform mediump float shadow;uniform float asp;
+varying vec3 N,P,L;void main(){vec3 w=R*p+T;N=R*n;P=w;L=p;float y=w.y*cam.y-w.z*cam.x,z=w.y*cam.x+w.z*cam.y-cam.z;
+gl_Position=vec4(w.x*cam.w/asp,y*cam.w,-1.0202*z-2.0202,-z);}`;
+const fs = `precision mediump float;uniform mediump vec4 cam;uniform mediump float shadow;varying vec3 N,P,L;
+float band(float u,float c,float w){return smoothstep(w,w*.4,abs(u-c));}
+void main(){
+if(shadow>0.){float d=length(max(abs(L.xz)-.45,0.))/.55;gl_FragColor=vec4(0.,0.,0.,shadow*(1.-smoothstep(0.,1.,d)));return;}
+vec3 n=normalize(N),v=normalize(vec3(0.,cam.x*cam.z,cam.y*cam.z)-P),d=reflect(-v,n);
+float y=d.y,u=d.z+d.x*.6;
+float k=y>0.?mix(.2,.62,smoothstep(.2,1.,y)):mix(.1,.42,smoothstep(-1.,-.2,y));
+k+=.75*exp(-y*y*90.);
+float top=smoothstep(.2,.6,y);
+k=mix(k,1.,top*band(u,-.56,.13));k=mix(k,.08,top*band(u,-.38,.07));k=mix(k,.95,top*band(u,-.27,.05));
+k=mix(k,.32,top*band(u,.12,.16));k=mix(k,.9,band(d.x,-.8,.2));k=mix(k,.75,band(d.x,.85,.12));
+k+=pow(1.-max(dot(n,v),0.),4.)*.25;
+gl_FragColor=vec4(k*vec3(.97,.985,1.02),1.);}`;
+const prog = gl.createProgram();
+for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src); gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  gl.attachShader(prog, s);
+}
+gl.linkProgram(prog);
+if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+gl.useProgram(prog);
+const U = Object.fromEntries(['R','T','cam','asp','shadow'].map(k => [k, gl.getUniformLocation(prog, k)]));
+
+// 圆角立方体网格
+const data = [], G = [-.5,-.485,-.455,-.41,.41,.455,.485,.5];
+for (let axis = 0; axis < 3; axis++) for (const side of [-.5, .5])
+  for (let i = 0; i < 7; i++) for (let j = 0; j < 7; j++)
+    for (const [a, b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
+      const q = [0,0,0];
+      q[axis] = side; q[(axis+1)%3] = G[i+a]; q[(axis+2)%3] = G[j+b];
+      const inner = q.map(x => Math.max(-.41, Math.min(.41, x)));
+      let n = sub(q, inner); n = mul(n, 1/len(n));
+      data.push(...add(inner, mul(n, .09)), ...n);
+    }
+const cubeCount = data.length / 6;
+for (const [x, z] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) data.push(x,0,z,0,1,0);
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+['p','n'].forEach((name, i) => {
+  const l = gl.getAttribLocation(prog, name);
+  gl.enableVertexAttribArray(l);
+  gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 24, i * 12);
+});
+
+// ---------- 刚体 ----------
+function orient(b) {
+  const [w,x,y,z] = b.q;
+  b.ax = [[1-2*(y*y+z*z), 2*(x*y+w*z), 2*(x*z-w*y)],
+          [2*(x*y-w*z), 1-2*(x*x+z*z), 2*(y*z+w*x)],
+          [2*(x*z+w*y), 2*(y*z-w*x), 1-2*(x*x+y*y)]];
+}
+const toWorld = (b, l) => [0,1,2].map(i => b.ax[0][i]*l[0] + b.ax[1][i]*l[1] + b.ax[2][i]*l[2]);
+const toLocal = (b, v) => b.ax.map(a => dot(a, v));
+const portrait = innerWidth < innerHeight;
+const bodies = [0,0,1,2,0,3].map((turn, i) => {
+  const b = {
+    p: [portrait ? (i%2 ? 1.2 : -1.2) : (i%3-1)*2.5, .5, portrait ? (Math.floor(i/2)-1)*2.5 : (i<3 ? -1.2 : 1.2)],
+    v: [0,0,0], w: [0,0,0], q: [Math.cos(turn*Math.PI/4), 0, Math.sin(turn*Math.PI/4), 0],
+    f: [0,0,0], t: [0,0,0], pole: new Float32Array(54)
+  };
+  orient(b);
+  return b;
+});
+
+// 磁铁：N、S 两面各 9 个磁荷，两两计算
+const charges = [];
+for (const s of [1,-1]) for (const u of [-1,0,1]) for (const v of [-1,0,1]) charges.push([s*.41, u/3, v/3, s]);
+function magnets() {
+  for (const b of bodies) charges.forEach((q, k) => b.pole.set(toWorld(b, q), k*3));
+  for (let i = 0; i < 6; i++) for (let j = i+1; j < 6; j++) {
+    const A = bodies[i], B = bodies[j], cx = B.p[0]-A.p[0], cy = B.p[1]-A.p[1], cz = B.p[2]-A.p[2];
+    const P = A.pole, Q = B.pole;
+    for (let a = 0; a < 18; a++) {
+      const px = P[a*3], py = P[a*3+1], pz = P[a*3+2];
+      for (let b = 0; b < 18; b++) {
+        const sx = Q[b*3], sy = Q[b*3+1], sz = Q[b*3+2];
+        const dx = cx+sx-px, dy = cy+sy-py, dz = cz+sz-pz, r2 = dx*dx+dy*dy+dz*dz+.0144;
+        const k = -.7*charges[a][3]*charges[b][3]/(r2*Math.sqrt(r2)), x = dx*k, y = dy*k, z = dz*k;
+        A.f[0]+=x; A.f[1]+=y; A.f[2]+=z; B.f[0]-=x; B.f[1]-=y; B.f[2]-=z;
+        A.t[0]+=py*z-pz*y; A.t[1]+=pz*x-px*z; A.t[2]+=px*y-py*x;
+        B.t[0]-=sy*z-sz*y; B.t[1]-=sz*x-sx*z; B.t[2]-=sx*y-sy*x;
+      }
+    }
+  }
+}
+
+// ---------- 碰撞冲量 ----------
+function impulse(b, r, j) {
+  if (!b) return;
+  b.v = add(b.v, j);
+  b.w = add(b.w, mul(cross(r, j), 6));
+}
+const velAt = (b, r) => b ? add(b.v, cross(b.w, r)) : [0,0,0];
+const inv = (b, r, n) => b ? 1 + 6*dot(cross(r,n), cross(r,n)) : 0;
+function contact(A, B, pt, n, depth, rest, mu) {
+  const ra = sub(pt, A.p), rb = B ? sub(pt, B.p) : ra;
+  let rel = sub(velAt(A, ra), velAt(B, rb));
+  const vn = dot(rel, n);
+  if (vn < 0) {
+    if (vn < -2) clank(-vn);
+    const j = -(1 + (vn < -1.5 ? rest : 0)) * vn / (inv(A,ra,n) + inv(B,rb,n));
+    impulse(A, ra, mul(n, j)); impulse(B, rb, mul(n, -j));
+    rel = sub(velAt(A, ra), velAt(B, rb));
+    const slide = sub(rel, mul(n, dot(rel, n))), s = len(slide);
+    if (s > 1e-6) {
+      const t = mul(slide, 1/s), jt = Math.min(s / (inv(A,ra,t) + inv(B,rb,t)), mu*j);
+      impulse(A, ra, mul(t, -jt)); impulse(B, rb, mul(t, jt));
+    }
+  }
+  const push = mul(n, Math.max(depth - .002, 0) * (B ? .08 : .15));
+  A.p = add(A.p, push);
+  if (B) B.p = sub(B.p, push);
+}
+const corners = [], samples = [];
+for (const x of [-.5,0,.5]) for (const y of [-.5,0,.5]) for (const z of [-.5,0,.5]) {
+  if (x && y && z) corners.push([x,y,z]);
+  if (x || y || z) samples.push([x,y,z]);
+}
+let wx = 2.3, z0 = -4, z1 = 4;
+function collide() {
+  for (let i = 0; i < 6; i++) for (let j = 0; j < 6; j++) {
+    const A = bodies[i], B = bodies[j];
+    if (i === j || len(sub(A.p, B.p)) > 1.74) continue;
+    for (const s of samples) {
+      const pt = add(A.p, toWorld(A, s)), l = toLocal(B, sub(pt, B.p));
+      const d = l.map(x => .5 - Math.abs(x));
+      const k = d.indexOf(Math.min(...d));
+      if (d[k] > 0) contact(A, B, pt, mul(B.ax[k], Math.sign(l[k])), d[k], .45, .25);
+    }
+  }
+  const planes = [[[0,1,0],0],[[0,-1,0],-7],[[1,0,0],-wx],[[-1,0,0],-wx],[[0,0,1],z0],[[0,0,-1],-z1]];
+  for (const b of bodies) for (const s of corners) for (const [n, o] of planes) {
+    const pt = add(b.p, toWorld(b, s)), depth = o - dot(pt, n);
+    if (depth > 0) contact(b, null, pt, n, depth, .3, .65);
+  }
+}
+
+// ---------- 步进 ----------
+let gravity = [0,-25,0];
+const active = new Map(), DT = 1/480, LIFT = 1.8;
+function step() {
+  for (const b of bodies) { b.f = [...gravity]; b.t = [0,0,0]; }
+  magnets();
+  for (const h of active.values()) {
+    if (!h.held && (h.moved || performance.now() - h.time > 220)) h.held = true;
+    if (!h.held) continue;
+    const b = h.body, r = toWorld(b, h.local);
+    let F = sub(mul(sub(h.to, add(b.p, r)), 300), mul(velAt(b, r), 25));
+    if (len(F) > 600) F = mul(F, 600/len(F));
+    b.f = add(b.f, F); b.t = add(b.t, cross(r, F));
+    b.w = mul(b.w, 1 - 5*DT);
+  }
+  for (const b of bodies) {
+    b.v = mul(add(b.v, mul(b.f, DT)), 1 - .05*DT);
+    b.w = mul(add(b.w, mul(b.t, 6*DT)), 1 - .15*DT);
+    const speed = len(b.v); if (speed > 30) b.v = mul(b.v, 30/speed);
+  }
+  collide();
+  for (const b of bodies) {
+    b.p = add(b.p, mul(b.v, DT));
+    const [w,x,y,z] = b.q, [a,e,f] = mul(b.w, DT/2);
+    const q = [w-a*x-e*y-f*z, x+a*w+e*z-f*y, y+e*w+f*x-a*z, z+f*w+a*y-e*x];
+    const n = Math.hypot(...q);
+    b.q = q.map(v => v/n);
+    orient(b);
+  }
+}
+
+// ---------- 相机与输入 ----------
+const ca = 1/Math.hypot(1,.45), sa = .45*ca, focal = 1/Math.tan(Math.PI/12);
+let dist = 18, asp = 1;
+function ray(nx, ny) {
+  const vx = nx*asp/focal, vy = ny/focal;
+  return {o: [0, ca*dist, sa*dist], d: [vx, sa*vy - ca, -ca*vy - sa]};
+}
+const at = (r, h) => add(r.o, mul(r.d, (h - r.o[1]) / r.d[1]));
+function resize() {
+  c.width = innerWidth * Math.min(devicePixelRatio, 2);
+  c.height = innerHeight * Math.min(devicePixelRatio, 2);
+  gl.viewport(0, 0, c.width, c.height);
+  asp = innerWidth / innerHeight;
+  dist = Math.max((asp<1 ? 2.25 : 4) * focal / asp, (asp<1 ? 4.2 : 2.8) * focal);
+  wx = Math.abs(at(ray(.97,-.9), 1)[0]);
+  z0 = at(ray(0,.92), 1)[2];
+  z1 = at(ray(0,-.86), 1)[2];
+}
+addEventListener('resize', resize);
+resize();
+
+let audio, lastSound = 0;
+function clank(power) {
+  const now = performance.now();
+  if (!audio || now - lastSound < 50) return;
+  lastSound = now;
+  navigator.vibrate && navigator.vibrate(Math.min(25, Math.round(power*3)));
+  const t = audio.currentTime;
+  for (const [f, dur] of [[180,.08],[2150,.16],[3420,.12]]) {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.frequency.value = f;
+    g.gain.setValueAtTime(Math.min(power/12, 1) * (f<500 ? .25 : .08) + .001, t);
+    g.gain.exponentialRampToValueAtTime(.001, t+dur);
+    o.connect(g); g.connect(audio.destination);
+    o.start(t); o.stop(t+dur);
+  }
+}
+
+const ndc = e => [e.clientX/innerWidth*2 - 1, 1 - e.clientY/innerHeight*2];
+function pick(r) {
+  let best = null, near = 1e9;
+  for (const b of bodies) {
+    const o = toLocal(b, sub(r.o, b.p)), d = toLocal(b, r.d);
+    let lo = 0, hi = 1e9;
+    for (let i = 0; i < 3; i++) {
+      const m = (-.55 - o[i]) / d[i], n = (.55 - o[i]) / d[i];
+      lo = Math.max(lo, Math.min(m,n)); hi = Math.min(hi, Math.max(m,n));
+    }
+    if (lo <= hi && lo < near) { near = lo; best = b; }
+  }
+  return best && {body: best, point: add(r.o, mul(r.d, near))};
+}
+c.oncontextmenu = e => e.preventDefault();
+c.onpointerdown = e => {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (AC) { audio = audio || new AC(); audio.resume(); }
+  const r = ray(...ndc(e)), found = pick(r);
+  if (!found) return;
+  try { c.setPointerCapture(e.pointerId); } catch (_) {}
+  const from = at(r, LIFT);
+  active.set(e.pointerId, {body: found.body, local: toLocal(found.body, sub(found.point, found.body.p)),
+    point: found.point, from, to: [found.point[0], LIFT, found.point[2]],
+    sx: e.clientX, sy: e.clientY, time: performance.now(), moved: false});
+};
+c.onpointermove = e => {
+  const h = active.get(e.pointerId);
+  if (!h) return;
+  if (Math.hypot(e.clientX-h.sx, e.clientY-h.sy) > 8) h.moved = true;
+  const now = at(ray(...ndc(e)), LIFT);
+  h.to = [h.point[0]+now[0]-h.from[0], LIFT, h.point[2]+now[2]-h.from[2]];
+};
+c.onpointerup = c.onpointercancel = e => {
+  const h = active.get(e.pointerId);
+  if (!h) return;
+  active.delete(e.pointerId);
+  if (e.type === 'pointerup' && !h.held && !h.moved) {
+    h.body.v = add(h.body.v, [rand(2), 11, rand(2)]);
+    h.body.w = [rand(10), rand(4), rand(10)];
+  }
+};
+
+// ---------- 陀螺仪 ----------
+const needAsk = window.DeviceMotionEvent && typeof DeviceMotionEvent.requestPermission === 'function';
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let g0 = null, sensed = false;
+function onMotion(e) {
+  const a = e.accelerationIncludingGravity;
+  if (!a || a.x == null) return;
+  const t = ((screen.orientation && screen.orientation.angle) || 0) * Math.PI/180;
+  const x = a.x*Math.cos(t) - a.y*Math.sin(t), y = a.x*Math.sin(t) + a.y*Math.cos(t);
+  let g = mul([-x, -a.z, y], (isIOS ? -1 : 1) * 25/9.81);
+  if (!g0) { if (len(g) < 10) return; g0 = mul(g, 1/len(g)); }
+  if (!sensed) tip.textContent = '拖起、轻点，或倾斜摇晃手机';
+  sensed = true;
+  // 把第一次读到的握持姿势当作水平
+  const down = [0,-1,0], k = cross(g0, down), cs = dot(g0, down);
+  if (cs > -.99) g = add(add(mul(g, cs), cross(k, g)), mul(k, dot(k, g)/(1+cs)));
+  gravity = len(g) > 90 ? mul(g, 90/len(g)) : g;
+}
+const listen = () => addEventListener('devicemotion', onMotion);
+listen();
+addEventListener('pointerup', () => {
+  if (sensed) return;
+  if (needAsk) DeviceMotionEvent.requestPermission().then(s => s === 'granted' && listen()).catch(() => {});
+  setTimeout(() => { if (!sensed) tip.textContent = '这里读不到陀螺仪，请用 Chrome 打开 https 网址'; }, 1500);
+});
+
+// ---------- 宿主按钮 ----------
+// 站点把作品的按钮搬进详情面板后，用 gongshui:work:command 把动作发回来。
+const HOME = bodies.map(b => ({ p: b.p.slice(), q: b.q.slice(), v: [0,0,0], w: [0,0,0] }));
+window.addEventListener('gongshui:work:command', event => {
+  const id = event.detail && event.detail.id;
+  if (id === 'reset') {
+    bodies.forEach((b, i) => {
+      b.p = HOME[i].p.slice(); b.q = HOME[i].q.slice(); b.v = [0,0,0]; b.w = [0,0,0];
+      orient(b);
+    });
+  } else if (id === 'gather' || id === 'scatter') {
+    const sign = id === 'gather' ? 1 : -1;
+    const mid = [0, 2.2, 0];
+    for (const b of bodies) {
+      const d = sub(mid, b.p);
+      const dist = Math.max(len(d), .001);
+      const push = mul(d, sign * 5 / dist);
+      b.v = add(b.v, push);
+    }
+  }
+});
+
+// ---------- 画面 ----------
+gl.enable(gl.DEPTH_TEST);
+gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+function draw() {
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.uniform4f(U.cam, ca, sa, dist, focal);
+  gl.uniform1f(U.asp, asp);
+  gl.enable(gl.BLEND); gl.depthMask(false);
+  for (const b of bodies) {
+    const h = Math.max(b.p[1]-.5, 0), s = .9 + h*.12;
+    gl.uniformMatrix3fv(U.R, false, [s,0,0, 0,1,0, 0,0,s]);
+    gl.uniform3f(U.T, b.p[0]+.12+h*.3, 0, b.p[2]+.12+h*.25);
+    gl.uniform1f(U.shadow, .6/(1+h*.6));
+    gl.drawArrays(gl.TRIANGLES, cubeCount, 6);
+  }
+  gl.disable(gl.BLEND); gl.depthMask(true);
+  gl.uniform1f(U.shadow, 0);
+  for (const b of bodies) {
+    gl.uniformMatrix3fv(U.R, false, b.ax.flat());
+    gl.uniform3fv(U.T, b.p);
+    gl.drawArrays(gl.TRIANGLES, 0, cubeCount);
+  }
+}
+let last = performance.now(), acc = 0;
+requestAnimationFrame(function frame(now) {
+  acc += Math.max(0, Math.min((now-last)/1000, 1/30));
+  last = now;
+  while (acc >= DT) { step(); acc -= DT; }
+  draw();
+  requestAnimationFrame(frame);
+});
+</script></body></html>

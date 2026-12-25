@@ -37,6 +37,10 @@
 | 16 | **像素收音机 Pixel Radio** — 五个电台，声音全部实时合成 | [打开](https://gsvegetable.github.io/gongshui-open-source/pixel-radio/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-radio) | `1.0.0` |
 | 17 | **3_sy 双轨卡片空间** — 双轨滚动的卡片空间 | [打开](https://gsvegetable.github.io/gongshui-open-source/3-sy/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/3-sy) | `0.19.0` |
 | 18 | **山谷一年 A Year in the Valley** — 一座会过完一整年的像素河谷 | [打开](https://gsvegetable.github.io/gongshui-open-source/valley-year/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/valley-year) | `1.0.0` |
+| 19 | **磁吸 Magnetic Switch** — 靠磁力互相吸引的金属方块 | [打开](https://gsvegetable.github.io/gongshui-open-source/magnetic-switch/versions/3.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/magnetic-switch) | `3.0.0` · 2.0 |
+| 20 | **鲸尾 Whale Tail** — 大肥鱼只留下的尾鳍 | [打开](https://gsvegetable.github.io/gongshui-open-source/whale-tail/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/whale-tail) | `1.0.0` |
+| 21 | **一滴水 Water Drop** — 真的会弯折身后网格的一滴水 | [打开](https://gsvegetable.github.io/gongshui-open-source/water-drop/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/water-drop) | `1.0.0` |
+| 22 | **石阶与白花 Stone Steps & White Flowers** — 石阶、苔痕与野花 | [打开](https://gsvegetable.github.io/gongshui-open-source/stone-steps/versions/2.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/stone-steps) | `1.0.0` · 1.0 / 2.0 |
 
 ## 画廊
 
