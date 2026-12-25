@@ -2,6 +2,8 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
+<script src="../../../_embed/pause-shim.js"></script>
+<script src="../../../_embed/work-commands.js"></script>
 <meta name="description" content="瓶中花的 3.0 原版：木桌上的玻璃瓶、瓶中的水与一枝白色银莲花，全部由片段着色器逐像素光线步进渲染，并用累积采样慢慢收敛成照片般的画面。">
 <meta property="og:title" content="瓶中花 3.0 · Flower in a Bottle">
 
@@ -10,8 +12,6 @@
 <style>html,body{margin:0;height:100%;overflow:hidden;background:#2a140c}canvas{width:100%;height:100%;display:block;touch-action:none}</style>
 </head>
 <body>
-<script src="../../../_embed/pause-shim.js"></script>
-<script src="../../../_embed/work-commands.js"></script>
 <canvas id="c"></canvas>
 <script id="fs" type="x-shader/x-fragment">#version 300 es
 precision highp float;
