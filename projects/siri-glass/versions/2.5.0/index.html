@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="../../../_embed/pause-shim.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="description" content="Siri Glass 2.5.0 — 按苹果灵动岛的真实设计语言重做展开态：黑色胶囊、超椭圆圆角、错峰内容入场与弹簧形变。">
+<title>Siri Glass 2.5.0</title>
+<link rel="stylesheet" href="styles/island.css?v=2.5.0">
+</head>
+<body data-state="closed">
+
+<canvas id="bg" aria-hidden="true"></canvas>
+
+<button id="island-hit" type="button" aria-label="展开 Siri 灵动岛" aria-expanded="false">
+  <span class="island-content" id="island-content" aria-hidden="true">
+    <canvas class="island-orb" id="orb" width="128" height="128"></canvas>
+    <span class="island-copy">
+      <span class="island-title" id="island-title">正在聆听…</span>
+      <span class="island-sub">Siri</span>
+    </span>
+    <canvas class="island-wave" id="wave" width="176" height="72"></canvas>
+  </span>
+  <span class="island-sheen" aria-hidden="true"></span>
+</button>
+
+<p id="hint">轻点灵动岛</p>
+
+<script src="scripts/glass.js?v=2.5.0"></script>
+<script src="scripts/voice.js?v=2.5.0"></script>
+<script src="scripts/app.js?v=2.5.0"></script>
+</body>
+</html>

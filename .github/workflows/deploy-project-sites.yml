@@ -26,6 +26,8 @@ on:
       - "projects/whale-tail/**"
       - "projects/water-drop/**"
       - "projects/stone-steps/**"
+      - "projects/flower-bottle/**"
+      - "projects/dream-crossroad/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -97,6 +99,10 @@ jobs:
           node projects/water-drop/tests/smoke.mjs
           node --check projects/stone-steps/embed.js
           node projects/stone-steps/tests/smoke.mjs
+          node --check projects/flower-bottle/embed.js
+          node projects/flower-bottle/tests/smoke.mjs
+          node --check projects/dream-crossroad/embed.js
+          node projects/dream-crossroad/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -115,7 +121,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps _site/flower-bottle _site/dream-crossroad
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -140,6 +146,8 @@ jobs:
           cp -a projects/whale-tail/. _site/whale-tail/
           cp -a projects/water-drop/. _site/water-drop/
           cp -a projects/stone-steps/. _site/stone-steps/
+          cp -a projects/flower-bottle/. _site/flower-bottle/
+          cp -a projects/dream-crossroad/. _site/dream-crossroad/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -192,6 +200,15 @@ jobs:
           test -s _site/magnetic-switch/versions/3.0/index.html
           test -s _site/stone-steps/versions/2.0/index.html
           test -s _site/_embed/work-commands.js
+          test -s _site/flower-bottle/embed.js
+          test -s _site/flower-bottle/index.html
+          test -s _site/flower-bottle/versions/3.0/index.html
+          test -s _site/dream-crossroad/embed.js
+          test -s _site/dream-crossroad/index.html
+          test -s _site/dream-crossroad/index.wasm
+          test -s _site/dream-crossroad/index.pck
+          test -s _site/siri-glass/versions/2.5.0/index.html
+          test -s _site/siri-glass/versions/2.5.0/scripts/app.js
           test -s _site/siri-glass/versions/2.3.0/index.html
           test -s _site/siri-glass/versions/2.3.0/scripts/glass.js
           test -s _site/contributors-globe/index.html

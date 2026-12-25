@@ -14,6 +14,8 @@ on:
       - "projects/jungle-rally/**"
       - "projects/pixel-radio/**"
       - "projects/valley-year/**"
+      - "projects/flower-bottle/**"
+      - "projects/dream-crossroad/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -29,6 +31,8 @@ on:
       - "projects/jungle-rally/**"
       - "projects/pixel-radio/**"
       - "projects/valley-year/**"
+      - "projects/flower-bottle/**"
+      - "projects/dream-crossroad/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -56,6 +60,10 @@ jobs:
           node --check projects/siri-glass/versions/2.3.0/scripts/glass.js
           node --check projects/siri-glass/versions/2.3.0/scripts/voice.js
           node --check projects/siri-glass/versions/2.3.0/scripts/app.js
+          node --check projects/siri-glass/versions/2.5.0/embed.js
+          node --check projects/siri-glass/versions/2.5.0/scripts/glass.js
+          node --check projects/siri-glass/versions/2.5.0/scripts/voice.js
+          node --check projects/siri-glass/versions/2.5.0/scripts/app.js
           node --check projects/pixel-music-box/embed.js
           node --check projects/pixel-water-tracker/embed.js
           node --check projects/flower-numbers/embed.js
@@ -70,6 +78,8 @@ jobs:
           node --check projects/valley-year/scripts/audio.js
           node --check projects/valley-year/scripts/main.js
           node --check projects/_embed/work-commands.js
+          node --check projects/flower-bottle/embed.js
+          node --check projects/dream-crossroad/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -138,3 +148,19 @@ jobs:
           grep -q 'work-commands.js' projects/valley-year/index.html
           grep -q 'valley-year' projects/valley-year/embed.js
           node projects/valley-year/tests/smoke.mjs
+          test -s projects/flower-bottle/index.html
+          test -s projects/flower-bottle/versions/3.0/index.html
+          test -s projects/flower-bottle/README.md
+          test -s projects/flower-bottle/CHANGELOG.md
+          grep -q 'pause-shim.js' projects/flower-bottle/index.html
+          grep -q 'work-commands.js' projects/flower-bottle/index.html
+          grep -q 'flower-bottle' projects/flower-bottle/embed.js
+          node projects/flower-bottle/tests/smoke.mjs
+          test -s projects/dream-crossroad/index.html
+          test -s projects/dream-crossroad/index.wasm
+          test -s projects/dream-crossroad/index.pck
+          test -s projects/dream-crossroad/README.md
+          test -s projects/dream-crossroad/CHANGELOG.md
+          grep -q 'pause-shim.js' projects/dream-crossroad/index.html
+          grep -q 'dream-crossroad' projects/dream-crossroad/embed.js
+          node projects/dream-crossroad/tests/smoke.mjs

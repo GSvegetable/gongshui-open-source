@@ -426,10 +426,12 @@ html.gongshui-panel-controls .hud button{display:none}
     hud.hint.textContent = soundOn() ? T.live : T.locked;
   };
   const setPlaying = next => {
-    playing = next;
-    stepStart = 0;
+    if (playing === next) { refreshHud(); return; }
+    /* 暂停只冻结走带：step / 光标 / 拨动时刻全部保留，再次播放从暂停的那一步接着走 */
     if (next) { cursor.visible = false; holding = false; }
-    else { step = 0; slide = CELL; pluckAt.fill(-1e9); }
+    else { slide = 0; cursor.visible = false; }
+    stepStart = 0;
+    playing = next;
     refreshHud();
   };
   const cellAt = event => {

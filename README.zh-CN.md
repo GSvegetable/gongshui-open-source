@@ -41,6 +41,8 @@
 | 20 | **鲸尾 Whale Tail** — 大肥鱼只留下的尾鳍 | [打开](https://gsvegetable.github.io/gongshui-open-source/whale-tail/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/whale-tail) | `1.0.0` |
 | 21 | **一滴水 Water Drop** — 真的会弯折身后网格的一滴水 | [打开](https://gsvegetable.github.io/gongshui-open-source/water-drop/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/water-drop) | `1.0.0` |
 | 22 | **石阶与白花 Stone Steps & White Flowers** — 石阶、苔痕与野花 | [打开](https://gsvegetable.github.io/gongshui-open-source/stone-steps/versions/2.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/stone-steps) | `1.0.0` · 1.0 / 2.0 |
+| 23 | **瓶中花 Flower in a Bottle** — 木桌上的玻璃瓶、水与一枝白色银莲花 | [打开](https://gsvegetable.github.io/gongshui-open-source/flower-bottle/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/flower-bottle) | `1.0.0` · 3.0 / 4.0 |
+| 24 | **白教堂区酒馆 Tavern 1888** — 1888 年伦敦东区工人阶层酒馆内景 | [打开](https://gsvegetable.github.io/gongshui-open-source/dream-crossroad/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/dream-crossroad) | `1.0.0` |
 
 ## 画廊
 

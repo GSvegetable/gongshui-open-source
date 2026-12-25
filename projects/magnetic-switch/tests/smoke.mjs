@@ -43,7 +43,10 @@ assert.ok(jelly.includes('inv3'), 'the jelly edition needs a matrix inverse for 
 assert.ok(jelly.includes('uDef'), 'the jelly edition must deform the mesh in the vertex shader');
 assert.ok(jelly.includes('uInvT'), 'the jelly edition must correct normals under deformation');
 assert.ok(jelly.includes('updateDeform'), 'the jelly edition must run a deformation solver');
-assert.ok(/260/.test(jelly) && /11/.test(jelly), 'the jelly edition needs a spring-damper model');
+assert.ok(jelly.includes('-95 * (b.val[i] - b.target[i]) - 2.7 * b.svel[i]'), 'the jelly edition needs the primary spring-damper model');
+assert.ok(jelly.includes('-130 * (b.jig[i] - jt) - 4.2 * b.jigV[i]'), 'the jelly edition needs the second-order wobble');
+assert.ok(jelly.includes('uMode') && jelly.includes('uScene'), 'the jelly edition must refract the magnet scene through the body');
+assert.ok(jelly.includes('uAbsorb'), 'the jelly edition must absorb light with Beer-Lambert');
 assert.ok(jelly.includes('gongshui:work:command'), 'the 3.0 edition must accept host commands');
 const jellyExternal = [...jelly.matchAll(/(?:src|href)="(https?:[^"]+)"/gi)].map(m => m[1]);
 assert.deepEqual(jellyExternal, [], 'the 3.0 edition must not pull anything from a CDN');

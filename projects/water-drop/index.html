@@ -113,6 +113,7 @@ const float IOR_R = 1.3316;
 const float IOR_G = 1.3330;
 const float IOR_B = 1.3348;
 const float WALL_Z = -2.20;
+const float FAR_Z = -9.00;
 const float CELL = 0.125;
 
 uniform vec2  uRes;
@@ -352,7 +353,10 @@ float causticAt(vec2 xy){
   c += texture(uCaustic, uv - vec2(t.x, 0.0)).r * 0.15;
   c += texture(uCaustic, uv + vec2(0.0, t.y)).r * 0.15;
   c += texture(uCaustic, uv - vec2(0.0, t.y)).r * 0.15;
-  return c;
+  /* 焦散图边缘渐隐：图幅跟着水滴走，四边不会露出矩形硬边 */
+  float ef = smoothstep(0.0, 0.12, uv.x) * (1.0 - smoothstep(0.88, 1.0, uv.x))
+           * smoothstep(0.0, 0.12, uv.y) * (1.0 - smoothstep(0.88, 1.0, uv.y));
+  return c * ef;
 }
 
 void main(){
@@ -365,7 +369,8 @@ void main(){
     float minor = gridMask(p.xy, CELL, 0.0019);
     float major = gridMask(p.xy, CELL * 5.0, 0.0036);
     float lines = max(minor * 0.34, major * 0.80);
-    vec3 dp = p - vec3(-0.05, 1.00, WALL_Z);
+    /* 光池跟着水滴走：拖到画框任何位置，背后始终有一片被照亮的地方 */
+    vec3 dp = p - vec3(uDropPos.x - 0.05, uDropPos.y + 0.18, WALL_Z);
     float pool = exp(-dot(dp, dp) * 0.150);
     float atten = exp(-tw * 0.055);
     float caus = causticAt(p.xy);
@@ -375,6 +380,19 @@ void main(){
     }
     col = LINE * lines * (pool * atten + caus * uCausticGain);
     col += LINE * caus * 0.20;
+    /* 第二层网格在更远的平面上（z = FAR_Z），格子更大、更暗，透出纵深：
+       近墙 + 远墙两层都向无穷延伸，画面里没有可感知的背景边界 */
+    float t2 = (FAR_Z - ro.z) / rd.z;
+    if (t2 > 0.0) {
+      vec3 p2 = ro + rd * t2;
+      float m2 = gridMask(p2.xy, CELL * 3.0, 0.0024);
+      float M2 = gridMask(p2.xy, CELL * 15.0, 0.0042);
+      float l2 = max(m2 * 0.30, M2 * 0.74);
+      vec3 d2 = p2 - vec3(uDropPos.x - 0.05, uDropPos.y + 0.18, FAR_Z);
+      float pool2 = exp(-dot(d2, d2) * 0.055);
+      float att2 = exp(-t2 * 0.070);
+      col += LINE * l2 * (pool2 * 0.40 + caus * 0.85) * att2;
+    }
   }
   fragColor = vec4(sqrt(clamp(col, 0.0, 4.0)), 1.0);
 }
@@ -682,16 +700,64 @@ void main(){
   let pulseAmp = 0, pulseT = 0;
   let simTime = 0;
 
-  function onMove(e){
+  /* ---------- 水滴位置：可拖动到画框内任意位置，贴近边缘时移动更快 ---------- */
+
+  /* 屏幕 NDC（y 向上）-> 水滴深度平面 z = 0 上的世界坐标 */
+  function worldFromNdc(nx, ny){
+    const aspect = cv.width / Math.max(cv.height, 1);
+    const sx = nx * cam.tanHalf * aspect, sy = ny * cam.tanHalf;
+    let rx = cam.fwd[0] + cam.right[0] * sx + cam.up[0] * sy;
+    let ry = cam.fwd[1] + cam.right[1] * sx + cam.up[1] * sy;
+    let rz = cam.fwd[2] + cam.right[2] * sx + cam.up[2] * sy;
+    const rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
+    const t = -cam.pos[2] / (rz || -1e-5);
+    return [cam.pos[0] + rx * t, cam.pos[1] + ry * t];
+  }
+  /* 世界坐标 -> 屏幕 NDC：用来量水滴离画框四边还有多远 */
+  function ndcFromWorld(x, y){
+    const dx = x - cam.pos[0], dy = y - cam.pos[1], dz = -cam.pos[2];
+    const d = dx * cam.fwd[0] + dy * cam.fwd[1] + dz * cam.fwd[2];
+    const aspect = cv.width / Math.max(cv.height, 1);
+    return [
+      (dx * cam.right[0] + dy * cam.right[1] + dz * cam.right[2]) / (d * cam.tanHalf * aspect),
+      (dx * cam.up[0] + dy * cam.up[1] + dz * cam.up[2]) / (d * cam.tanHalf)
+    ];
+  }
+  const drop = { x: 0, y: SCENE.dropY, tx: 0, ty: SCENE.dropY, dragging: false, boost: 1, speed: 0, ndc: [0, 0] };
+
+  function pointerNdc(e){
     const r = cv.getBoundingClientRect();
-    const nx = ((e.clientX - r.left) / Math.max(r.width, 1)) * 2 - 1;
-    const ny = ((e.clientY - r.top) / Math.max(r.height, 1)) * 2 - 1;
-    pointer.tx = Math.max(-1, Math.min(1, nx));
-    pointer.ty = Math.max(-1, Math.min(1, ny));
-    pointer.inside = true;
+    return [
+      Math.max(-1, Math.min(1, ((e.clientX - r.left) / Math.max(r.width, 1)) * 2 - 1)),
+      Math.max(-1, Math.min(1, 1 - ((e.clientY - r.top) / Math.max(r.height, 1)) * 2))
+    ];
+  }
+  function dragTo(nx, ny){
+    const p = worldFromNdc(Math.max(-1, Math.min(1, nx)), Math.max(-1, Math.min(1, ny)));
+    drop.tx = p[0]; drop.ty = p[1];
+  }
+  function clampDropTarget(){
+    const n = ndcFromWorld(drop.tx, drop.ty);
+    const cx = Math.max(-1, Math.min(1, n[0])), cy = Math.max(-1, Math.min(1, n[1]));
+    if (cx !== n[0] || cy !== n[1]) { const p = worldFromNdc(cx, cy); drop.tx = p[0]; drop.ty = p[1]; }
+  }
+  function onMove(e){
+    const [nx, ny] = pointerNdc(e);
+    pointer.tx = nx; pointer.ty = -ny; pointer.inside = true;
+    if (drop.dragging) dragTo(nx, ny);
   }
   function onLeave(){ pointer.inside = false; pointer.tx = 0; pointer.ty = 0; }
-  function onDown(e){ onMove(e); triggerPulse(); }
+  function onDown(e){
+    onMove(e);
+    drop.dragging = true;
+    try { cv.setPointerCapture(e.pointerId); } catch (_) {}
+    dragTo(pointer.tx, -pointer.ty);
+    triggerPulse();
+  }
+  function onUp(e){
+    drop.dragging = false;
+    try { if (cv.hasPointerCapture && cv.hasPointerCapture(e.pointerId)) cv.releasePointerCapture(e.pointerId); } catch (_) {}
+  }
 
   function triggerPulse(){
     if (REDUCED) return;
@@ -701,22 +767,18 @@ void main(){
 
   cv.addEventListener('pointermove', onMove, { passive: true });
   cv.addEventListener('pointerdown', onDown, { passive: true });
-  cv.addEventListener('pointerleave', onLeave, { passive: true });
-  cv.addEventListener('pointercancel', onLeave, { passive: true });
+  cv.addEventListener('pointerup', onUp, { passive: true });
+  cv.addEventListener('pointerleave', e => { if (!drop.dragging) onLeave(); }, { passive: true });
+  cv.addEventListener('pointercancel', e => { onUp(e); onLeave(); }, { passive: true });
 
-  const held = { left: 0, right: 0, up: 0, down: 0 };
+  const STEP = 0.16;
   window.addEventListener('keydown', e => {
-    if (e.key === 'ArrowLeft') { held.left = 1; pointer.tx = -0.85; pointer.inside = true; e.preventDefault(); }
-    else if (e.key === 'ArrowRight') { held.right = 1; pointer.tx = 0.85; pointer.inside = true; e.preventDefault(); }
-    else if (e.key === 'ArrowUp') { held.up = 1; pointer.ty = -0.85; pointer.inside = true; e.preventDefault(); }
-    else if (e.key === 'ArrowDown') { held.down = 1; pointer.ty = 0.85; pointer.inside = true; e.preventDefault(); }
+    if (e.key === 'ArrowLeft') { drop.tx -= STEP; clampDropTarget(); e.preventDefault(); }
+    else if (e.key === 'ArrowRight') { drop.tx += STEP; clampDropTarget(); e.preventDefault(); }
+    else if (e.key === 'ArrowUp') { drop.ty += STEP; clampDropTarget(); e.preventDefault(); }
+    else if (e.key === 'ArrowDown') { drop.ty -= STEP; clampDropTarget(); e.preventDefault(); }
     else if (e.key === ' ' || e.key === 'Enter') { triggerPulse(); e.preventDefault(); }
-  });
-  window.addEventListener('keyup', e => {
-    if (e.key === 'ArrowLeft') held.left = 0;
-    else if (e.key === 'ArrowRight') held.right = 0;
-    else if (e.key === 'ArrowUp') held.up = 0;
-    else if (e.key === 'ArrowDown') held.down = 0;
+    else if (e.key === 'r' || e.key === 'R') { drop.tx = 0; drop.ty = SCENE.dropY; e.preventDefault(); }
   });
 
   /* 宿主按钮协议：外部也能驱动这滴水的动作 */
@@ -724,10 +786,12 @@ void main(){
     const d = e.detail || {};
     const v = String(d.value || d.id || '');
     if (v === 'pulse' || v === 'ripple' || v === 'click') triggerPulse();
-    else if (v === 'left' || v === '-1') { pointer.tx = -0.85; pointer.inside = true; }
-    else if (v === 'right' || v === '1') { pointer.tx = 0.85; pointer.inside = true; }
-    else if (v === 'up' || v === '-y') { pointer.ty = -0.85; pointer.inside = true; }
-    else if (v === 'down' || v === 'y') { pointer.ty = 0.85; pointer.inside = true; }
+    else if (v === 'left' || v === '-1') { drop.tx -= STEP; clampDropTarget(); }
+    else if (v === 'right' || v === '1') { drop.tx += STEP; clampDropTarget(); }
+    else if (v === 'up' || v === '-y') { drop.ty += STEP; clampDropTarget(); }
+    else if (v === 'down' || v === 'y') { drop.ty -= STEP; clampDropTarget(); }
+    else if (v === 'reset' || v === 'center') { drop.tx = 0; drop.ty = SCENE.dropY; }
+    else if (v === 'place' && d.x != null && d.y != null) { dragTo(Number(d.x), Number(d.y)); }
   });
 
   /* ---------- 尺寸 ---------- */
@@ -765,7 +829,7 @@ void main(){
     u1i(pr, 'uSteps', tier().steps);
   }
 
-  function render(){
+  function render(dt){
     const t = tier();
     rebuildCaustic();
 
@@ -774,11 +838,26 @@ void main(){
     pointer.x += (pointer.tx - pointer.x) * k;
     pointer.y += (pointer.ty - pointer.y) * k;
 
+    /* 水滴跟随目标点：离画框边缘越近，跟随速度越快（1 倍 -> 6 倍） */
+    const edge = Math.max(Math.abs(drop.ndc[0]), Math.abs(drop.ndc[1]));
+    const eT = Math.max(0, Math.min(1, (edge - 0.55) / 0.45));
+    const boost = 1 + 5 * eT * eT * (3 - 2 * eT);
+    const ddt = dt > 0 ? dt : 0.016;
+    const follow = 1 - Math.exp(-ddt * (REDUCED ? 2.6 : 7.5) * boost);
+    const px0 = drop.x, py0 = drop.y;
+    drop.x += (drop.tx - drop.x) * follow;
+    drop.y += (drop.ty - drop.y) * follow;
+    drop.boost = boost;
+    drop.speed = ddt > 1e-4 ? Math.hypot(drop.x - px0, drop.y - py0) / ddt : 0;
+    drop.ndc = ndcFromWorld(drop.x, drop.y + 0.05);
+
     const swayX = REDUCED ? 0 : Math.sin(simTime * 0.41) * 0.055;
     const swayZ = REDUCED ? 0 : Math.cos(simTime * 0.33) * 0.045;
     const leanX = (swayX + pointer.x * 0.075) * (REDUCED ? 0.35 : 1.0);
     const leanY = (swayZ + pointer.y * 0.055) * (REDUCED ? 0.35 : 1.0);
-    const dropPos = [0, SCENE.dropY + (REDUCED ? 0 : Math.sin(simTime * 0.23) * 0.035), 0];
+    const dropPos = [drop.x, drop.y + (REDUCED ? 0 : Math.sin(simTime * 0.23) * 0.035), 0];
+    /* 焦散图跟随水滴：水滴拖到哪里，焦散就落在哪里 */
+    const causticCenter = [dropPos[0] + 0.55, dropPos[1] - 0.37];
 
     const key = norm3([
       SCENE.key[0] + pointer.x * 0.10,
@@ -803,7 +882,7 @@ void main(){
     u3f(prCaustic, 'uFillDir', fill[0], fill[1], fill[2]);
     u1f(prCaustic, 'uPhotonSide', t.photonSide);
     u1f(prCaustic, 'uPhotonWeight', 1.0 / (t.photonSide * t.photonSide) * 26.0);
-    u2f(prCaustic, 'uCausticCenter', SCENE.causticCenter[0], SCENE.causticCenter[1]);
+    u2f(prCaustic, 'uCausticCenter', causticCenter[0], causticCenter[1]);
     u1f(prCaustic, 'uCausticSize', SCENE.causticSize);
     gl.bindVertexArray(quadVao);
     gl.drawArrays(gl.POINTS, 0, t.photonSide * t.photonSide);
@@ -818,7 +897,7 @@ void main(){
     u2f(prBg, 'uLean', leanX, leanY);
     u3f(prBg, 'uKeyDir', key[0], key[1], key[2]);
     u3f(prBg, 'uFillDir', fill[0], fill[1], fill[2]);
-    u2f(prBg, 'uCausticCenter', SCENE.causticCenter[0], SCENE.causticCenter[1]);
+    u2f(prBg, 'uCausticCenter', causticCenter[0], causticCenter[1]);
     u1f(prBg, 'uCausticSize', SCENE.causticSize);
     u1f(prBg, 'uCausticGain', 5.5);
     u1f(prBg, 'uDebugCaustic', DEBUG_CAUSTIC);
@@ -870,7 +949,7 @@ void main(){
 
     frameCount++;
     const t0 = performance.now();
-    render();
+    render(dt);
     const t1 = performance.now();
     const ms = t1 - t0;
     msAvg = msAvg * 0.88 + ms * 0.12;
@@ -882,6 +961,13 @@ void main(){
     stats.gap = Math.round(frameGap * 100) / 100;
     stats.tier = tier().name;
     stats.frames = frameCount;
+    stats.dropX = Math.round(drop.x * 1000) / 1000;
+    stats.dropY = Math.round(drop.y * 1000) / 1000;
+    stats.dropSpeed = Math.round(drop.speed * 1000) / 1000;
+    stats.edgeBoost = Math.round(drop.boost * 100) / 100;
+    stats.dropNdcX = Math.round(drop.ndc[0] * 1000) / 1000;
+    stats.dropNdcY = Math.round(drop.ndc[1] * 1000) / 1000;
+    stats.dragging = drop.dragging;
 
     /* 自动降级 / 升档 */
     if (forcedTier === null) {

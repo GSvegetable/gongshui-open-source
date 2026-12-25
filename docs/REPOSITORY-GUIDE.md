@@ -17,7 +17,7 @@ This repository is the source of truth for the independently developed works dis
 | 6 | Liquid Mercury Toggle | `projects/liquid-toggle/` | `/liquid-toggle/` | Math Evolution 2.0.4 (default); archives 1.7.3, Math 3.1.0, Fourth 4.0.0 |
 | 7 | Chrome Cube | `projects/chrome-cube/` | `/chrome-cube/` | V4 current; V3 and V5 under `versions/` |
 | 8 | Marimba | `projects/marimba/` | `/marimba/` | original interactive version |
-| 9 | Siri Glass | `projects/siri-glass/` | `/siri-glass/` | 2.2.1; archives `versions/2.3.0/`, `versions/2.4.0/` |
+| 9 | Siri Glass | `projects/siri-glass/` | `/siri-glass/`; 2.5.0 at `/siri-glass/versions/2.5.0/` | 2.5.0 (Dynamic Island, default); archives 2.2.1 root, 2.3.0, 2.4.0 |
 | 10 | Thorn Rose | `projects/thorn-switch/` | `/thorn-switch/`; 2.0 at `/thorn-switch/versions/2.0/` | 1.0 (root) + 2.0 |
 | 11 | 3_sy Dual-Track Card Space | `projects/3-sy/` | `/3-sy/` | 0.19.0, build copy of [GSvegetable/3_sy](https://github.com/GSvegetable/3_sy) |
 | 12 | Pixel Music Box | `projects/pixel-music-box/` | `/pixel-music-box/` | 1.0.0 |
@@ -27,6 +27,12 @@ This repository is the source of truth for the independently developed works dis
 | 16 | Jungle Rally | `projects/jungle-rally/` | `/jungle-rally/`; race build at `/jungle-rally/versions/2.0/`; AAA build at `/jungle-rally/versions/3.0/` | 3.0.0 |
 | 17 | Pixel Radio | `projects/pixel-radio/` | `/pixel-radio/` | 1.0.0 |
 | 18 | A Year in the Valley | `projects/valley-year/` | `/valley-year/` | 1.0.0 |
+| 19 | Magnetic Switch | `projects/magnetic-switch/` | `/magnetic-switch/`; 3.0 at `/magnetic-switch/versions/3.0/` | 3.0.0 (jelly) + 2.0 metal |
+| 20 | Whale Tail | `projects/whale-tail/` | `/whale-tail/` | 1.0.0 |
+| 21 | Water Drop | `projects/water-drop/` | `/water-drop/` | 1.0.0 |
+| 22 | Stone Steps & White Flowers | `projects/stone-steps/` | `/stone-steps/`; 2.0 at `/stone-steps/versions/2.0/` | 1.0.0 / 2.0.0 |
+| 23 | Flower in a Bottle | `projects/flower-bottle/` | `/flower-bottle/`; 3.0 at `/flower-bottle/versions/3.0/` | 4.0.0 (bloom) + 3.0 original |
+| 24 | Tavern 1888 | `projects/dream-crossroad/` | `/dream-crossroad/` | 1.0.0 (Godot 4.8 Web export, source repo GSvegetable/dream-crossroad) |
 
 The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js`, `work-commands.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
 

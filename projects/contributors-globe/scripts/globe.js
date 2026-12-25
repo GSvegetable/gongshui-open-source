@@ -265,49 +265,18 @@
     if (window.parent !== window && hostOrigin) window.parent.postMessage({ type: 'gongshui:contributors-globe:open-work', workId }, hostOrigin);
   };
 
+  // 选中后只展示头像与名字：纯信息展示，没有任何点击目标或交互控件。
   const renderCard = c => {
     card.replaceChildren();
-    const close = el('button', 'gc-close', '×');
-    close.type = 'button'; close.setAttribute('aria-label', tr('globe.close', '关闭'));
-    close.addEventListener('click', deselect);
-    card.appendChild(close);
-
-    const head = el('div', 'gc-head');
     const av = el('span', 'gc-avatar' + (c.pin === 'flag' ? ' is-flag' : ''));
     av.appendChild(faceContent(c));
-    head.appendChild(av);
-    const who = el('div');
-    who.appendChild(el('h3', 'gc-name', c.name));
-    if (c.github) {
-      const a = el('a', 'gc-github', '@' + c.github + ' ↗');
-      a.href = 'https://github.com/' + c.github; a.target = '_blank'; a.rel = 'noopener noreferrer';
-      who.appendChild(a);
-    }
-    head.appendChild(who);
-    card.appendChild(head);
-
-    const where = el('p', 'gc-where');
-    where.appendChild(flagImg(c.country));
-    where.appendChild(el('span', null, whereText(c)));
-    card.appendChild(where);
-
-    if (c.note) card.appendChild(el('p', 'gc-note', c.note));
-
-    if (c.works.length) {
-      const list = el('div', 'gc-works');
-      c.works.forEach(id => {
-        const title = workTitle(id);
-        const b = el('button', 'gc-work' + (title ? '' : ' is-static'), title ? tr('globe.work', '看作品 · {title}', { title }) : id);
-        b.type = 'button';
-        if (title) b.addEventListener('click', () => goToWork(id));
-        list.appendChild(b);
-      });
-      card.appendChild(list);
-    }
+    card.appendChild(av);
+    card.appendChild(el('h3', 'gc-name', c.name));
   };
 
   /* ---------- 选中 / 取消 ---------- */
   function select(c, fly) {
+    if (selected === c) { deselect(); return; }
     selected = c;
     contributors.forEach(x => {
       x.btn && x.btn.classList.toggle('is-selected', x === c);
@@ -460,6 +429,17 @@
 
     stage = el('div', 'globe-stage');
     view.appendChild(stage);
+    /* 点空白处收起信息卡；拖拽旋转地球不算点击 */
+    let tapDown = null;
+    stage.addEventListener('pointerdown', e => { tapDown = { x: e.clientX, y: e.clientY }; }, true);
+    stage.addEventListener('pointerup', e => {
+      const d = tapDown; tapDown = null;
+      if (!d || !selected) return;
+      if (Math.hypot(e.clientX - d.x, e.clientY - d.y) >= 8) return;
+      const t = e.target;
+      if (t && t.closest && t.closest('button, a, input, .globe-card, .globe-dock, .globe-roster, .globe-search-col, .globe-tools')) return;
+      deselect();
+    }, true);
 
     statusBox = el('div', 'globe-status', tr('globe.loading', '正在展开地球…'));
     view.appendChild(statusBox);

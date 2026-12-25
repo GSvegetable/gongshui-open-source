@@ -1,0 +1,75 @@
+/* Siri Glass 2.5.0 · 灵动岛视觉层
+   打开态是苹果灵动岛的形态：纯黑胶囊 → 超椭圆卡片，宽度先于高度展开，
+   内容从中央错峰淡入；收起时内容先退场，形状再合拢。 */
+
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:#dcdce0;
+  font:13px/1.5 -apple-system,BlinkMacSystemFont,"SF Pro Text","PingFang SC","Helvetica Neue",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;overscroll-behavior:none}
+button{font:inherit;border:0;background:none;color:inherit;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block}
+
+#island-hit{
+  position:fixed;left:50%;top:11px;z-index:2;
+  transform:translate3d(-50%,0,0);
+  display:block;padding:0;overflow:hidden;
+  width:126px;height:37.33px;border-radius:18.665px;
+  background:#000;
+  box-shadow:
+    0 10px 26px rgba(8,12,34,.30),
+    0 2px 6px rgba(8,12,34,.26),
+    0 0 0 .5px rgba(0,0,0,.55);
+  will-change:width,height,border-radius;
+  touch-action:manipulation;
+}
+#island-hit:focus{outline:none}
+#island-hit:focus-visible{outline:2px solid rgba(90,120,220,.55);outline-offset:6px}
+
+/* 内容按「完全展开」后的尺寸排版，居中锚定；按钮本身裁切，于是像灵动岛一样
+   从中央向两侧漏出来 */
+.island-content{
+  position:absolute;left:50%;top:0;
+  display:flex;align-items:center;justify-content:flex-start;gap:14px;
+  padding:0 22px;
+  transform-origin:50% 50%;
+  transform:translate3d(-50%,0,0);
+  opacity:0;
+  pointer-events:none;user-select:none;
+  will-change:transform,opacity;
+}
+.island-orb{width:64px;height:64px;flex:0 0 auto;display:block}
+.island-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto;text-align:left}
+.island-title{
+  font-size:17px;font-weight:600;letter-spacing:.01em;line-height:1.2;
+  color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.island-sub{font-size:11px;font-weight:500;letter-spacing:.08em;color:rgba(255,255,255,.42);line-height:1.2}
+.island-wave{width:88px;height:44px;flex:0 0 auto;display:block}
+
+/* 顶边一道极细的高光：黑胶囊在亮背景上才不会显成贴纸 */
+.island-sheen{
+  position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  box-shadow:inset 0 .75px 0 rgba(255,255,255,.20), inset 0 0 0 .5px rgba(255,255,255,.05);
+}
+
+#hint{
+  position:fixed;left:50%;top:var(--hint-top, 66px);transform:translateX(-50%);
+  z-index:3;font-size:12px;letter-spacing:.08em;color:rgba(30,32,38,.42);
+  pointer-events:none;transition:opacity .45s ease;white-space:nowrap;
+}
+#hint.is-hidden{opacity:0}
+#hint.is-error{color:#b3261e;max-width:80vw;white-space:pre-wrap;text-align:center}
+
+@media (max-width:480px){
+  .island-content{gap:11px;padding:0 16px}
+  .island-orb{width:52px;height:52px}
+  .island-wave{width:68px;height:36px}
+  .island-title{font-size:15px}
+  .island-sub{font-size:10px}
+}
+
+@media (prefers-reduced-motion:reduce){
+  #hint{transition:none}
+}

@@ -42,6 +42,8 @@ GitHub Pages site. Every work below is one click from this page.
 | 20 | **Whale Tail** — only the fluke of the DeepSeek whale | [Open](https://gsvegetable.github.io/gongshui-open-source/whale-tail/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/whale-tail) | `1.0.0` |
 | 21 | **Water Drop** — one drop that really bends the grid behind it | [Open](https://gsvegetable.github.io/gongshui-open-source/water-drop/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/water-drop) | `1.0.0` |
 | 22 | **Stone Steps & White Flowers** — stone steps, moss and wild flowers | [Open](https://gsvegetable.github.io/gongshui-open-source/stone-steps/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/stone-steps) | `1.0.0` · 1.0 / 2.0 |
+| 23 | **Flower in a Bottle** — a glass bottle, water and an anemone, ray marched per pixel | [Open](https://gsvegetable.github.io/gongshui-open-source/flower-bottle/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/flower-bottle) | `1.0.0` · 3.0 / 4.0 |
+| 24 | **Tavern 1888** — a Whitechapel public bar, walked in first person | [Open](https://gsvegetable.github.io/gongshui-open-source/dream-crossroad/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/dream-crossroad) | `1.0.0` |
 
 ## Gallery
 

@@ -195,25 +195,42 @@ let safe=false,checked=false;
 function blank(){const g=ren.getContext(),w=g.drawingBufferWidth,p=new Uint8Array(w*4);g.readPixels(0,g.drawingBufferHeight*.4|0,w,1,g.RGBA,g.UNSIGNED_BYTE,p);let a=255,b=0;for(let i=1;i<p.length;i+=4){a=Math.min(a,p[i]);b=Math.max(b,p[i])}return b-a<14}
 function fallback(){safe=true;ren.toneMapping=T.ACESFilmicToneMapping;ren.toneMappingExposure=.9;ren.outputEncoding=T.sRGBEncoding;
 scene.traverse(o=>{const m=o.material;if(m){m.onBeforeCompile=()=>{};m.customProgramCacheKey=()=>'safe';m.needsUpdate=true}});report('已切换到兼容模式')}
-/* 按住滑动：花被轻轻压开，松手后缓缓回弹 */
-const el=ren.domElement;let finger=null,last=0;
+/* 轨道相机：拖动 360° 旋转、滚轮 / 双指缩放、双击复位；花枝仍随风摆动 */
+const el=ren.domElement;let last=0;
 el.style.touchAction='none';el.style.userSelect=el.style.webkitUserSelect='none';
-function touch(e){const r=el.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top,dx=finger?(x-finger.x)/r.width:0,dy=finger?(y-finger.y)/r.width:0;finger={x,y};
-const at=v=>{v.project(cam);return[(v.x+1)/2*r.width,(1-v.y)/2*r.height]};
-for(const s of sway){const[ax,ay]=at(s.g.position.clone()),[bx,by]=at(s.g.position.clone().add(s.tip)),ux=bx-ax,uy=by-ay,
-h=Math.max(0,Math.min(1,((x-ax)*ux+(y-ay)*uy)/(ux*ux+uy*uy||1))),d=Math.hypot(x-ax-ux*h,y-ay-uy*h)/(r.width*.055),w=Math.exp(-d*d)*(.3+.7*h)*s.soft;
-s.va-=dx*w*16;s.vb+=dy*w*11;s.ta=-Math.sign(bx-x)*w*.11;s.tb=w*.09}}
-const release=()=>{finger=null;sway.forEach(s=>s.ta=s.tb=0)};
-el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);finger=null;touch(e)};
-el.onpointermove=e=>{if(finger)touch(e)};
-el.onpointerup=el.onpointercancel=release;
-el.oncontextmenu=e=>e.preventDefault();
+const orbit={target:new T.Vector3(.15,.6,.5),home:{theta:.00746,phi:1.077,dist:7.6},theta:.00746,phi:1.077,dist:7.6,ct:.00746,cp:1.077,cd:7.6,vt:0,vp:0,ptrs:new Map(),pinch:0,spin:0};
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const pinchDist=()=>{const p=[...orbit.ptrs.values()];return p.length<2?0:Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y)};
+el.addEventListener('pointerdown',e=>{el.setPointerCapture&&el.setPointerCapture(e.pointerId);
+  orbit.ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(orbit.ptrs.size===2)orbit.pinch=pinchDist();
+  orbit.vt=orbit.vp=0;orbit.spin=0});
+el.addEventListener('pointermove',e=>{const p=orbit.ptrs.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;
+  if(orbit.ptrs.size===1){orbit.theta-=dx*.0062;orbit.phi=clamp(orbit.phi-dy*.0052,.16,1.54);orbit.vt=-dx*.0062*60;orbit.vp=-dy*.0052*60}
+  else if(orbit.ptrs.size===2){const d=pinchDist();if(orbit.pinch>0&&d>0)orbit.dist=clamp(orbit.dist*orbit.pinch/d,2.2,16);orbit.pinch=d}});
+const orbitRelease=e=>{orbit.ptrs.delete(e.pointerId);if(orbit.ptrs.size<2)orbit.pinch=0;if(!orbit.ptrs.size)orbit.spin=1};
+el.addEventListener('pointerup',orbitRelease);el.addEventListener('pointercancel',orbitRelease);
+el.addEventListener('wheel',e=>{e.preventDefault();orbit.dist=clamp(orbit.dist*Math.exp(e.deltaY*.0011),2.2,16);orbit.vt=orbit.vp=0},{passive:false});
+el.addEventListener('dblclick',()=>{orbit.theta=orbit.home.theta;orbit.phi=orbit.home.phi;orbit.dist=orbit.home.dist;orbit.vt=orbit.vp=0});
+el.addEventListener('contextmenu',e=>e.preventDefault());
+function updateOrbit(dt){
+  if(orbit.spin&&!orbit.ptrs.size){
+    orbit.theta+=orbit.vt*dt;orbit.phi=clamp(orbit.phi+orbit.vp*dt,.16,1.54);
+    const k=Math.exp(-dt*4.6);orbit.vt*=k;orbit.vp*=k;
+    if(Math.abs(orbit.vt)+Math.abs(orbit.vp)<.05){orbit.vt=orbit.vp=0;orbit.spin=0}}
+  const k=1-Math.exp(-dt*16);
+  orbit.ct+=(orbit.theta-orbit.ct)*k;orbit.cp+=(orbit.phi-orbit.cp)*k;orbit.cd+=(orbit.dist-orbit.cd)*k;
+  const sp=Math.sin(orbit.cp),cp=Math.cos(orbit.cp);
+  cam.position.set(orbit.target.x+orbit.cd*sp*Math.sin(orbit.ct),orbit.target.y+orbit.cd*cp,orbit.target.z+orbit.cd*sp*Math.cos(orbit.ct));
+  cam.lookAt(orbit.target.x,orbit.target.y,orbit.target.z);
+}
 /* 宿主命令：gust 阵风 / calm 静风 */
 const commandGust={value:1,target:1,hold:0};
 window.addEventListener('gongshui:work:command',e=>{const d=(e&&e.detail)||{},id=String(d.id||'');
 if(id==='gust'){commandGust.target=2.6;commandGust.hold=3;}
 else if(id==='calm'){commandGust.target=.15;commandGust.hold=3;}});
-window.__stoneSteps={setGust:(v,hold)=>{const n=Number(v);if(!isFinite(n))return;commandGust.target=Math.max(0,n);commandGust.hold=hold==null?3:Math.max(0,Number(hold));},getGust:()=>commandGust.value,getTarget:()=>commandGust.target};
+window.__stoneSteps={setGust:(v,hold)=>{const n=Number(v);if(!isFinite(n))return;commandGust.target=Math.max(0,n);commandGust.hold=hold==null?3:Math.max(0,Number(hold));},getGust:()=>commandGust.value,getTarget:()=>commandGust.target,getOrbit:()=>({theta:orbit.theta,phi:orbit.phi,dist:orbit.dist}),setOrbit:o=>{if(!o)return;if(isFinite(o.theta))orbit.theta=orbit.ct=o.theta;if(isFinite(o.phi))orbit.phi=orbit.cp=clamp(o.phi,.16,1.54);if(isFinite(o.dist))orbit.dist=orbit.cd=clamp(o.dist,2.2,16);}};
 ren.setAnimationLoop(ms=>{const t=ms/1000;U.t.value=t;
 const gustAmp=.65+.5*Math.sin(t*.5)*Math.sin(t*.19+1);
 const dt=Math.min(.033,(ms-last)/1000);last=ms;const lim=v=>Math.max(-.3,Math.min(.3,v));
@@ -224,7 +241,7 @@ for(const s of sway){const w=s.amp*gustAmp*commandGust.value*(Math.sin(t*1.7+s.p
 s.va+=((s.ta-s.a)*30-s.va*3.6)*dt;s.vb+=((s.tb-s.b)*30-s.vb*3.6)*dt;s.a=lim(s.a+s.va*dt);s.b=lim(s.b+s.vb*dt);
 s.g.rotation.z=w+s.a;s.g.rotation.x=w*.4+s.b}
 dust.position.set(Math.sin(t*.13)*.2,Math.sin(t*.21)*.15,0);
-cam.position.set(.2+Math.sin(t*.17)*.08,4.2+Math.sin(t*.23)*.025,7.2);cam.lookAt(.15,.6,.5);
+updateOrbit(dt);
 if(safe){ren.render(scene,cam);return}
 ren.setRenderTarget(rt);ren.render(scene,cam);ren.setRenderTarget(null);ren.render(post,oc);
 if(!checked){checked=true;if(errs.length||blank())fallback()}});

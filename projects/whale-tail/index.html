@@ -142,21 +142,48 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   const CUT_L = CUT_XS[0];
   const CUT_R = CUT_XS[CUT_XS.length - 1];
 
-  /* 尾柄：底边 = 鳍根的平边，两侧平滑地收进画面上沿 */
+  /* 尾柄：底边 = 鳍根的平边，往上收出腰线再放宽成尾干，顶端出画 */
   function drawStalk(c, top) {
+    const len = YCUT - top;
     c.beginPath();
     c.moveTo(CUT_L, YCUT);
     c.lineTo(CUT_R, YCUT);
-    c.bezierCurveTo(CUT_R - 0.02, YCUT - 0.95, STALK_TOP_HALF, top + 2.3, STALK_TOP_HALF, top);
-    c.lineTo(-STALK_TOP_HALF, top);
-    c.bezierCurveTo(-STALK_TOP_HALF, top + 2.3, CUT_L + 0.02, YCUT - 0.95, CUT_L, YCUT);
+    c.bezierCurveTo(CUT_R + 0.06, YCUT - len * 0.22, 0.86, YCUT - len * 0.46, 0.98, YCUT - len * 0.70);
+    c.bezierCurveTo(1.10, YCUT - len * 0.85, 1.58, YCUT - len * 0.93, 1.46, top);
+    c.lineTo(-1.46, top);
+    c.bezierCurveTo(-1.58, YCUT - len * 0.93, -1.10, YCUT - len * 0.85, -0.98, YCUT - len * 0.70);
+    c.bezierCurveTo(-0.86, YCUT - len * 0.46, CUT_L - 0.06, YCUT - len * 0.22, CUT_L, YCUT);
     c.closePath();
     c.fill();
   }
-
   /* =========================================================
-     四、合成：尾柄 + 官方尾鳍 + 明暗 + 边缘高光
+     四、合成：尾柄 + 官方尾鳍 + 体积光影 + 皮肤材质 + 轮廓光
      ========================================================= */
+
+  function makeCanvas(w, h) {
+    const c2 = document.createElement('canvas');
+    c2.width = Math.max(1, Math.round(w));
+    c2.height = Math.max(1, Math.round(h));
+    return c2;
+  }
+  const hasFilter = (() => {
+    try { return 'filter' in makeCanvas(1, 1).getContext('2d'); } catch (_) { return false; }
+  })();
+
+  /* 从遮罩生成 r 像素宽的外环（外扩后挖掉原形），用来做轮廓光 / 内描边 */
+  function outlineOf(mask, r) {
+    const w = mask.width, h = mask.height;
+    const o = makeCanvas(w, h), c = o.getContext('2d');
+    const n = 12;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2;
+      c.drawImage(mask, Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.globalCompositeOperation = 'destination-out';
+    c.drawImage(mask, 0, 0);
+    return o;
+  }
+
   function buildUnit(scale, topParentY) {
     const pad = 4.4;
     const bottomParentY = 7.7;
@@ -165,10 +192,11 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     const ox = pad * scale;
     const oy = -topParentY * scale;
     const cutY = oy + YCUT * scale;
+    const X = px => ox + px * scale;
+    const Y = py => oy + py * scale;
 
     /* --- 官方尾鳍：离屏渲染 → 裁剪出尾鳍 → 水平切掉鳍根尖角 --- */
-    const finC = document.createElement('canvas');
-    finC.width = uw; finC.height = uh;
+    const finC = makeCanvas(uw, uh);
     const fc = finC.getContext('2d');
     fc.save();
     fc.beginPath();
@@ -185,8 +213,7 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     fc.restore();
 
     /* --- 形状遮罩：尾鳍 + 尾柄。相加求并集，两块交界不会留下暗缝 --- */
-    const mask = document.createElement('canvas');
-    mask.width = uw; mask.height = uh;
+    const mask = makeCanvas(uw, uh);
     const mc = mask.getContext('2d');
     mc.globalCompositeOperation = 'lighter';
     mc.drawImage(finC, 0, 0);
@@ -197,91 +224,215 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     drawStalk(mc, topParentY);
     mc.restore();
 
-    /* --- 统一明暗：上暗下亮（底部那层微弱的水面反光） --- */
-    const u = document.createElement('canvas');
-    u.width = uw; u.height = uh;
+    /* --- ① 底色：深靛 → 品牌蓝 → 冷青，斜向受光 --- */
+    const u = makeCanvas(uw, uh);
     const c = u.getContext('2d');
-    const g = c.createLinearGradient(0, 0, 0, uh);
-    g.addColorStop(0, '#3149c8');
-    g.addColorStop(0.55, '#4D6BFE');
-    g.addColorStop(1, '#8ea6ff');
-    c.fillStyle = g;
+    const base = c.createLinearGradient(uw * 0.14, 0, uw * 0.78, uh);
+    base.addColorStop(0.00, '#081538');
+    base.addColorStop(0.18, '#0e2a7c');
+    base.addColorStop(0.42, '#1c40bd');
+    base.addColorStop(0.63, '#3659ef');
+    base.addColorStop(0.84, '#4d6bfe');
+    base.addColorStop(1.00, '#2b48d4');
+    c.fillStyle = base;
     c.fillRect(0, 0, uw, uh);
+
+    const blobAt = (px, py, r, stops) => {
+      const g2 = c.createRadialGradient(X(px), Y(py), 0, X(px), Y(py), Math.max(1, r * scale));
+      for (const st of stops) g2.addColorStop(st[0], st[1]);
+      c.fillStyle = g2;
+      c.fillRect(0, 0, uw, uh);
+    };
+
+    /* --- ② 体积光：左上主光、右叶次光、鳍尖透光 --- */
+    c.save();
+    c.globalCompositeOperation = 'lighter';
+    blobAt(-2.3, 3.2, 5.0, [[0, 'rgba(120,170,255,0.44)'], [0.40, 'rgba(70,116,238,0.20)'], [1, 'rgba(0,0,0,0)']]);
+    blobAt(2.45, 4.15, 3.3, [[0, 'rgba(88,134,255,0.24)'], [1, 'rgba(0,0,0,0)']]);
+    blobAt(-2.35, 6.25, 1.7, [[0, 'rgba(112,226,255,0.30)'], [1, 'rgba(0,0,0,0)']]);
+    blobAt(2.35, 6.35, 1.6, [[0, 'rgba(112,226,255,0.24)'], [1, 'rgba(0,0,0,0)']]);
+    c.restore();
+
+    /* --- ③ 环境遮蔽：缺口、鳍根与尾干 --- */
+    blobAt(0.05, 4.5, 2.7, [[0, 'rgba(2,6,26,0.72)'], [0.5, 'rgba(3,8,32,0.38)'], [1, 'rgba(4,10,38,0)']]);
+    blobAt(0.0, 0.9, 1.85, [[0, 'rgba(2,6,24,0.60)'], [1, 'rgba(3,8,30,0)']]);
+    blobAt(0.0, -2.6, 1.9, [[0, 'rgba(3,8,30,0.34)'], [1, 'rgba(3,8,30,0)']]);
+
+    /* --- ④ 底部回光：水下冷青反光从鳍尖往上渗 --- */
+    const bounce = c.createLinearGradient(0, uh, 0, uh * 0.48);
+    bounce.addColorStop(0, 'rgba(108,224,255,0.32)');
+    bounce.addColorStop(0.55, 'rgba(76,168,255,0.10)');
+    bounce.addColorStop(1, 'rgba(76,168,255,0)');
+    c.fillStyle = bounce;
+    c.fillRect(0, 0, uw, uh);
+
+    /* --- ⑤ 尾鳍的放射状棱线与皮纹 --- */
+    c.save();
+    c.lineCap = 'round';
+    const ridge = (x0, y0, cx, cy, x1, y1, w, dark, light) => {
+      c.beginPath();
+      c.moveTo(X(x0), Y(y0));
+      c.quadraticCurveTo(X(cx), Y(cy), X(x1), Y(y1));
+      c.lineWidth = Math.max(1, w * scale);
+      c.strokeStyle = dark;
+      c.stroke();
+      c.beginPath();
+      c.moveTo(X(x0) + 1, Y(y0) - 1);
+      c.quadraticCurveTo(X(cx) + 1, Y(cy) - 1, X(x1) + 1, Y(y1) - 1);
+      c.lineWidth = Math.max(1, w * scale * 0.55);
+      c.strokeStyle = light;
+      c.stroke();
+    };
+    ridge(-0.25, 1.15, -1.15, 3.6, -2.75, 6.65, 0.10, 'rgba(4,10,44,0.42)', 'rgba(170,210,255,0.12)');
+    ridge(-0.40, 1.10, -1.65, 3.35, -3.25, 6.35, 0.085, 'rgba(4,10,44,0.34)', 'rgba(170,210,255,0.10)');
+    ridge(-0.12, 1.30, -0.62, 3.85, -1.35, 6.25, 0.08, 'rgba(4,10,44,0.32)', 'rgba(170,210,255,0.10)');
+    ridge(0.25, 1.15, 1.15, 3.6, 2.75, 6.65, 0.10, 'rgba(4,10,44,0.42)', 'rgba(170,210,255,0.12)');
+    ridge(0.40, 1.10, 1.65, 3.35, 3.25, 6.35, 0.085, 'rgba(4,10,44,0.34)', 'rgba(170,210,255,0.10)');
+    ridge(0.12, 1.30, 0.62, 3.85, 1.35, 6.25, 0.08, 'rgba(4,10,44,0.32)', 'rgba(170,210,255,0.10)');
+    for (let i = -2; i <= 2; i++) {
+      const xx = i * 0.30;
+      c.beginPath();
+      c.moveTo(X(xx * 0.72), Y(0.6));
+      c.bezierCurveTo(X(xx * 0.9), Y(-1.0), X(xx * 1.05), Y(topParentY * 0.55), X(xx * 1.05), Y(topParentY + 0.2));
+      c.lineWidth = Math.max(1, 0.055 * scale);
+      c.strokeStyle = i === 0 ? 'rgba(190,220,255,0.12)' : 'rgba(4,10,44,0.30)';
+      c.stroke();
+    }
+    c.restore();
+
+    /* --- ⑥ 皮肤细纹（低对比噪点） --- */
+    c.save();
+    const sp = grain ? c.createPattern(grain, 'repeat') : null;
+    if (sp) {
+      c.globalAlpha = 0.55;
+      c.fillStyle = sp;
+      c.fillRect(0, 0, uw, uh);
+      c.globalAlpha = 1;
+    }
+    c.restore();
+
+    /* --- 把上面所有明暗收进轮廓里 --- */
     c.globalCompositeOperation = 'destination-in';
     c.drawImage(mask, 0, 0);
     c.globalCompositeOperation = 'source-over';
 
-    /* 轮廓高光（fresnel）：下缘更亮 */
-    const rim = document.createElement('canvas');
-    rim.width = uw; rim.height = uh;
+    /* --- ⑦ 轮廓光（内缘）：左上受光最亮，右下收暗 --- */
+    const rimW = Math.max(2, Math.round(2.4 * Math.min(2, dpr || 1)));
+    const rim = outlineOf(mask, rimW);
     const rc = rim.getContext('2d');
-    for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-2, -2], [2, -2], [-2, 2], [2, 2]]) rc.drawImage(mask, dx, dy);
-    rc.globalCompositeOperation = 'destination-out';
+    rc.globalCompositeOperation = 'source-in';
+    const rg = rc.createLinearGradient(uw * 0.1, 0, uw * 0.92, uh);
+    rg.addColorStop(0.00, 'rgba(226,244,255,0.62)');
+    rg.addColorStop(0.35, 'rgba(170,214,255,0.34)');
+    rg.addColorStop(0.72, 'rgba(110,190,255,0.24)');
+    rg.addColorStop(1.00, 'rgba(150,235,255,0.42)');
+    rc.fillStyle = rg;
+    rc.fillRect(0, 0, uw, uh);
+    rc.globalCompositeOperation = 'destination-in';
     rc.drawImage(mask, 0, 0);
-    const tint = document.createElement('canvas');
-    tint.width = uw; tint.height = uh;
-    const tc = tint.getContext('2d');
-    tc.drawImage(rim, 0, 0);
-    tc.globalCompositeOperation = 'source-in';
-    const rg = tc.createLinearGradient(0, 0, 0, uh);
-    rg.addColorStop(0, 'rgba(255,255,255,0.05)');
-    rg.addColorStop(0.6, 'rgba(214,228,255,0.13)');
-    rg.addColorStop(1, 'rgba(255,255,255,0.30)');
-    tc.fillStyle = rg;
-    tc.fillRect(0, 0, uw, uh);
-    c.drawImage(tint, 0, 0);
+    c.globalCompositeOperation = 'lighter';
+    c.drawImage(rim, 0, 0);
+    c.globalCompositeOperation = 'source-over';
 
-    return { canvas: u, ox, oy, topParentY, scale, uw, uh };
+    /* --- ⑧ 湿润高光：两片叶子上表面的柔光斑 --- */
+    const spec = makeCanvas(uw, uh);
+    const sc = spec.getContext('2d');
+    if (hasFilter) sc.filter = `blur(${Math.max(2, scale * 0.10)}px)`;
+    const specBlob = (px, py, rx, ry, rot, a) => {
+      sc.save();
+      sc.translate(X(px), Y(py));
+      sc.rotate(rot);
+      sc.scale(1, ry / rx);
+      const g3 = sc.createRadialGradient(0, 0, 0, 0, 0, rx * scale);
+      g3.addColorStop(0, `rgba(206,234,255,${a})`);
+      g3.addColorStop(0.55, `rgba(150,205,255,${a * 0.35})`);
+      g3.addColorStop(1, 'rgba(120,180,255,0)');
+      sc.fillStyle = g3;
+      sc.beginPath();
+      sc.arc(0, 0, rx * scale, 0, Math.PI * 2);
+      sc.fill();
+      sc.restore();
+    };
+    specBlob(-2.15, 2.55, 1.55, 0.52, -0.62, 0.50);
+    specBlob(2.15, 3.35, 1.25, 0.42, 0.72, 0.34);
+    specBlob(-0.55, 1.35, 0.85, 0.30, -0.25, 0.34);
+    if (hasFilter) sc.filter = 'none';
+    sc.globalCompositeOperation = 'destination-in';
+    sc.drawImage(mask, 0, 0);
+    c.globalCompositeOperation = 'lighter';
+    c.drawImage(spec, 0, 0);
+    c.globalCompositeOperation = 'source-over';
+
+    /* --- ⑨ 外围辉光：和一页页位移同步绘制，把鲸尾从深水里托出来 --- */
+    const haloPad = Math.round(34 * Math.min(2, dpr || 1));
+    const halo = makeCanvas(uw + haloPad * 2, uh + haloPad * 2);
+    const hc = halo.getContext('2d');
+    const sil = makeCanvas(uw, uh);
+    const sic = sil.getContext('2d');
+    sic.drawImage(mask, 0, 0);
+    sic.globalCompositeOperation = 'source-in';
+    sic.fillStyle = '#5f95ff';
+    sic.fillRect(0, 0, uw, uh);
+    if (hasFilter) hc.filter = `blur(${Math.max(6, scale * 0.42)}px)`;
+    hc.drawImage(sil, haloPad, haloPad);
+    hc.drawImage(sil, haloPad, haloPad);
+    if (hasFilter) hc.filter = 'none';
+    hc.globalCompositeOperation = 'source-over';
+
+    return { canvas: u, halo: halo, haloPad: haloPad, ox, oy, topParentY, scale, uw, uh };
   }
 
   /* =========================================================
      五、背景
      ========================================================= */
+  let vignette = null;
+  const SNOW = [];
+  const TAIL_BUBBLES = [];
+  let bubbleTimer = 0;
+
   function buildBackdrop() {
-    const b = document.createElement('canvas');
-    b.width = W; b.height = H;
+    const b = makeCanvas(W, H);
     const c = b.getContext('2d');
+    /* 深水：越往下越接近全黑，水面方向留一层冷青光 */
     const g = c.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#05070f');
-    g.addColorStop(0.55, '#081227');
-    g.addColorStop(0.84, '#0a1a34');
-    g.addColorStop(1, '#0d2242');
+    g.addColorStop(0.00, '#03102a');
+    g.addColorStop(0.20, '#04193c');
+    g.addColorStop(0.50, '#031026');
+    g.addColorStop(0.80, '#020917');
+    g.addColorStop(1.00, '#01040c');
     c.fillStyle = g;
     c.fillRect(0, 0, W, H);
-    /* 底部极暗的水平光带（水面反光） */
-    const band = c.createRadialGradient(W * 0.5, H * 1.06, H * 0.04, W * 0.5, H * 1.06, H * 0.72);
-    band.addColorStop(0, 'rgba(120,160,215,0.10)');
-    band.addColorStop(0.5, 'rgba(90,125,185,0.035)');
-    band.addColorStop(1, 'rgba(90,125,185,0)');
-    c.fillStyle = band;
+    /* 水面透下来的光晕（偏左，与主光同侧） */
+    const sg = c.createRadialGradient(W * 0.40, -H * 0.06, 0, W * 0.40, -H * 0.06, H * 0.95);
+    sg.addColorStop(0, 'rgba(96,196,240,0.34)');
+    sg.addColorStop(0.32, 'rgba(44,116,196,0.16)');
+    sg.addColorStop(1, 'rgba(8,34,84,0)');
+    c.fillStyle = sg;
     c.fillRect(0, 0, W, H);
-    /* 四周压暗 */
-    const vig = c.createRadialGradient(W * 0.5, H * 0.46, Math.min(W, H) * 0.28, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(0,0,0,0.45)');
-    c.fillStyle = vig;
+    /* 右下方一点极暗的深蓝，避免整片死黑 */
+    const dg = c.createRadialGradient(W * 0.86, H * 0.9, 0, W * 0.86, H * 0.9, H * 0.75);
+    dg.addColorStop(0, 'rgba(14,34,86,0.32)');
+    dg.addColorStop(1, 'rgba(6,14,36,0)');
+    c.fillStyle = dg;
     c.fillRect(0, 0, W, H);
     backdrop = b;
   }
 
-  function buildBlob() {
-    const s = 256;
-    const b = document.createElement('canvas');
-    b.width = b.height = s;
-    const c = b.getContext('2d');
-    const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
-    g.addColorStop(0, 'rgba(168,204,255,0.075)');
-    g.addColorStop(0.45, 'rgba(140,180,240,0.028)');
-    g.addColorStop(1, 'rgba(120,160,220,0)');
+  function buildVignette() {
+    const v = makeCanvas(W, H);
+    const c = v.getContext('2d');
+    const g = c.createRadialGradient(W * 0.5, H * 0.44, Math.min(W, H) * 0.26, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.72, 'rgba(1,3,10,0.22)');
+    g.addColorStop(1, 'rgba(0,0,0,0.60)');
     c.fillStyle = g;
-    c.fillRect(0, 0, s, s);
-    blob = b;
+    c.fillRect(0, 0, W, H);
+    vignette = v;
   }
 
   function buildGrain() {
     const s = 128;
-    const b = document.createElement('canvas');
-    b.width = b.height = s;
+    const b = makeCanvas(s, s);
     const c = b.getContext('2d');
     const img = c.createImageData(s, s);
     for (let i = 0; i < img.data.length; i += 4) {
@@ -291,6 +442,25 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     }
     c.putImageData(img, 0, 0);
     grain = b;
+  }
+
+  function seedParticles() {
+    SNOW.length = 0;
+    const n = Math.max(60, Math.min(150, Math.round(W * H / (Math.max(1, dpr * dpr) * 5200))));
+    for (let i = 0; i < n; i++) {
+      const depth = Math.random();
+      SNOW.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        z: depth,
+        r: (0.6 + depth * depth * 2.6) * (dpr || 1),
+        vy: (4 + depth * 11) * (dpr || 1),
+        vx: (Math.random() - 0.5) * 6 * (dpr || 1),
+        ph: Math.random() * Math.PI * 2,
+        bubble: Math.random() < 0.16
+      });
+    }
+    TAIL_BUBBLES.length = 0;
   }
 
   /* =========================================================
@@ -318,6 +488,8 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     buildBackdrop();
     layout();
+    buildVignette();
+    seedParticles();
   }
 
   /* =========================================================
@@ -385,16 +557,28 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     const topY = unit.topParentY;
     const tipY = 6.8;
     const amp = unit.scale * SWAY_AMP * motionScale;
-    const strips = 190;
+    const strips = 170;
     const rowH = Math.max(2, Math.ceil(unit.uh / strips));
+    /* 间歇从尾鳍边缘冒几颗气泡 */
+    bubbleTimer += dt;
+    if (bubbleTimer > 0.15) { bubbleTimer = 0; spawnBubbles(1 + (Math.random() < 0.35 ? 1 : 0)); }
+    ctx.save();
     for (let row = 0; row < unit.uh; row += rowH) {
       const h = Math.min(rowH, unit.uh - row);
       const py = topY + (row + h * 0.5) / s;
       const u = Math.min(1, Math.max(0, (py - topY) / (tipY - topY)));
       const a = amp * (ROOT_SHARE + (1 - ROOT_SHARE) * Math.pow(u, 1.7));
       const dx = a * Math.sin(phase + KICK.x + JITTER.x * (0.6 + 0.4 * Math.sin(u * 5.5)) - WAVE_K * u);
+      /* 外圈辉光跟着同一段位移走，不会和主体脱节 */
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.globalAlpha = 0.42;
+      ctx.drawImage(unit.halo, 0, row + unit.haloPad, unit.uw + unit.haloPad * 2, h,
+        unit.baseX - unit.haloPad + dx, unit.baseY + row - unit.haloPad, unit.uw + unit.haloPad * 2, h);
+      ctx.globalCompositeOperation = 'source-over';
+      ctx.globalAlpha = 1;
       ctx.drawImage(unit.canvas, 0, row, unit.uw, h, unit.baseX + dx, unit.baseY + row, unit.uw, h);
     }
+    ctx.restore();
   }
 
   function drawDrops(dt) {
@@ -417,28 +601,144 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   }
 
   /* =========================================================
-     八、背景绘制
+     八、背景绘制：水面波光 + 光柱 + 悬浮颗粒
      ========================================================= */
-  function drawBackdrop(t) {
-    ctx.drawImage(backdrop, 0, 0);
-    /* 水波光斑：极低对比度，缓慢流动 */
+  function drawBackdrop(t, dt) {
     const slow = reduceMotion.matches ? 0.25 : 1;
-    for (let i = 0; i < 6; i++) {
-      const a = i * 1.31 + t * 0.06 * slow;
-      const cx = W * (0.5 + 0.44 * Math.sin(a * 1.7 + 0.4));
-      const cy = H * (0.5 + 0.42 * Math.cos(a * 1.15 + 1.2));
-      const r = H * (0.17 + 0.09 * Math.sin(a * 2.3));
-      ctx.globalAlpha = 0.75;
-      ctx.drawImage(blob, cx - r, cy - r, r * 2, r * 2);
+    const d = dt == null ? 0.016 : dt;
+    ctx.drawImage(backdrop, 0, 0);
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+
+    /* ① 水面：顶部一层波光，鲸尾从这片水里探出来 */
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    for (let i = 0; i <= 48; i++) {
+      const f = i / 48;
+      const y = H * 0.030 + Math.sin(f * 17 + t * 1.05 * slow) * H * 0.0075
+                          + Math.sin(f * 41 - t * 0.72 * slow) * H * 0.0034;
+      ctx.lineTo(W * f, y);
     }
-    ctx.globalAlpha = 1;
-    /* 极细的悬浮颗粒，给水面一点质感 */
-    const pat = ctx.createPattern(grain, 'repeat');
-    if (pat) {
-      ctx.globalAlpha = 0.55;
-      ctx.fillStyle = pat;
-      ctx.fillRect(0, 0, W, H);
-      ctx.globalAlpha = 1;
+    ctx.lineTo(W, 0);
+    ctx.closePath();
+    const sg = ctx.createLinearGradient(0, 0, 0, H * 0.075);
+    sg.addColorStop(0, 'rgba(178,238,255,0.30)');
+    sg.addColorStop(0.42, 'rgba(110,196,255,0.11)');
+    sg.addColorStop(1, 'rgba(80,160,255,0)');
+    ctx.fillStyle = sg;
+    ctx.fill();
+
+    /* ② 水下的焦散波纹：一排横线，越往下越淡 */
+    for (let i = 0; i < 16; i++) {
+      const yy = H * (0.048 + i * 0.0165);
+      const a = (0.135 - i * 0.0082) * slow;
+      if (a <= 0.01) break;
+      ctx.beginPath();
+      for (let j = 0; j <= 40; j++) {
+        const f = j / 40;
+        const y = yy + Math.sin(f * 15 + t * (0.8 + i * 0.05) * slow + i * 1.9) * H * 0.011
+                     + Math.sin(f * 37 - t * 0.53 * slow + i * 0.7) * H * 0.004;
+        j === 0 ? ctx.moveTo(W * f, y) : ctx.lineTo(W * f, y);
+      }
+      ctx.strokeStyle = 'rgba(132,214,255,' + a.toFixed(4) + ')';
+      ctx.lineWidth = Math.max(1, H * 0.0022);
+      ctx.stroke();
+    }
+
+    /* ③ 斜切下来的光柱 */
+    for (let i = 0; i < 6; i++) {
+      const seed = i * 1.93 + 0.4;
+      const bx = W * (0.10 + 0.145 * i) + Math.sin(t * 0.09 + seed) * W * 0.025;
+      const topW = W * (0.012 + 0.007 * (1 + Math.sin(t * 0.21 + seed * 1.4)));
+      const botW = W * (0.13 + 0.04 * Math.sin(t * 0.15 + seed * 1.7));
+      const lean = W * (0.16 + 0.05 * Math.sin(t * 0.07 + seed * 0.6));
+      const a = (0.040 + 0.024 * Math.sin(t * 0.27 + seed)) * slow;
+      if (a <= 0.004) continue;
+      const lg = ctx.createLinearGradient(bx, 0, bx + lean, H);
+      lg.addColorStop(0, 'rgba(158,222,255,' + a.toFixed(4) + ')');
+      lg.addColorStop(0.5, 'rgba(104,168,255,' + (a * 0.55).toFixed(4) + ')');
+      lg.addColorStop(1, 'rgba(72,128,220,0)');
+      ctx.fillStyle = lg;
+      ctx.beginPath();
+      ctx.moveTo(bx - topW, 0);
+      ctx.lineTo(bx + topW, 0);
+      ctx.lineTo(bx + lean + botW, H);
+      ctx.lineTo(bx + lean - botW, H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    /* ④ 悬浮颗粒与气泡：越近的越大、越快 */
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const s of SNOW) {
+      s.y -= s.vy * d * slow;
+      s.x += (s.vx + Math.sin(t * 0.6 + s.ph) * 5 * (dpr || 1) * s.z) * d * slow;
+      if (s.y < -8) { s.y = H + 8; s.x = Math.random() * W; }
+      if (s.x < -8) s.x = W + 8; else if (s.x > W + 8) s.x = -8;
+      const tw = 0.62 + 0.38 * Math.sin(t * 1.3 + s.ph);
+      ctx.globalAlpha = (0.16 + s.z * 0.50) * tw;
+      ctx.beginPath();
+      if (s.bubble) {
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(120,190,255,0.14)';
+        ctx.fill();
+        ctx.lineWidth = Math.max(1, s.r * 0.34);
+        ctx.strokeStyle = 'rgba(210,242,255,0.65)';
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = 'rgba(190,224,255,0.85)';
+        ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawBubbles(dt) {
+    const slow = reduceMotion.matches ? 0.35 : 1;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = TAIL_BUBBLES.length - 1; i >= 0; i--) {
+      const b = TAIL_BUBBLES[i];
+      b.t += dt;
+      b.x += (b.vx + Math.sin(b.t * 3.1 + b.ph) * 14 * (dpr || 1)) * dt * slow;
+      b.y -= b.vy * dt * slow;
+      b.life -= dt;
+      if (b.life <= 0 || b.y < -12) { TAIL_BUBBLES.splice(i, 1); continue; }
+      const a = Math.min(1, b.life * 1.4);
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(140,205,255,0.12)';
+      ctx.fill();
+      ctx.lineWidth = Math.max(1, b.r * 0.36);
+      ctx.strokeStyle = 'rgba(214,244,255,0.80)';
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(b.x - b.r * 0.32, b.y - b.r * 0.34, Math.max(0.6, b.r * 0.22), 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255,255,255,0.85)';
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function spawnBubbles(n) {
+    if (reduceMotion.matches) return;
+    const s = unit.scale, k = dpr || 1;
+    for (let i = 0; i < n; i++) {
+      const side = Math.random() < 0.5 ? -1 : 1;
+      const px = (0.35 + Math.random() * 2.1) * side;
+      const py = 2.4 + Math.random() * 4.2;
+      TAIL_BUBBLES.push({
+        x: unit.jointX + px * s, y: unit.jointY + py * s,
+        r: (0.9 + Math.random() * 2.2) * k,
+        vy: (18 + Math.random() * 34) * k,
+        vx: (Math.random() - 0.5) * 10 * k,
+        t: 0, ph: Math.random() * 6.28,
+        life: 1.6 + Math.random() * 2.2
+      });
     }
   }
 
@@ -460,9 +760,20 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
     springStep(KICK, dt);
     springStep(JITTER, dt);
 
-    drawBackdrop(t);
+    drawBackdrop(t, dt);
     drawTail(t, dt);
+    drawBubbles(dt);
     drawDrops(dt);
+    if (vignette) ctx.drawImage(vignette, 0, 0);
+    /* 颗粒盖在最上层，整幅画面共用同一层胶片颗粒 */
+    const pat2 = ctx.createPattern(grain, 'repeat');
+    if (pat2) {
+      ctx.save();
+      ctx.globalAlpha = 0.42;
+      ctx.fillStyle = pat2;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
 
     if (!started) {
       started = true;
@@ -523,7 +834,6 @@ canvas{display:block;width:100%;height:100%;touch-action:none}
   /* =========================================================
      启动
      ========================================================= */
-  buildBlob();
   buildGrain();
   resize();
   window.addEventListener('resize', () => { resize(); });

@@ -2,7 +2,7 @@
 <html lang="zh-CN"><head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>磁吸 3.0 · 果冻方块</title>
-<meta name="description" content="磁吸开关的果冻版：磁荷模型与 2.0 完全相同，换成会形变的软体。磁力把果冻方块拉到一起、压出凹坑，再慢慢鼓回原形。Jelly cubes pulled together by magnetic charge, deformed by a modal soft-body model.">
+<meta name="description" content="磁吸开关的果冻版：磁荷模型把六块彩色果冻方块吸在一起，逐顶点软体形变与二级摆动让它们挤压、抖动、回弹。每块果冻里都封着一根红蓝磁铁，光线穿过果冻时会被吸收染色、被折射推移。Jelly cubes with embedded bar magnets, deformed by a modal soft-body model.">
 <script src="../../../_embed/pause-shim.js"></script>
 <script src="../../../_embed/work-commands.js"></script>
 <style>
@@ -20,129 +20,230 @@ const mul=(a,s)=>[a[0]*s,a[1]*s,a[2]*s], dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2
 const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
 const len=a=>Math.hypot(a[0],a[1],a[2]), rand=n=>(Math.random()-.5)*2*n;
 
-// ---------- 渲染 ----------
-const gl = c.getContext('webgl', {antialias:true});
+// ---------- 渲染：两趟 ----------
+// 第一趟把「背景 + 地面阴影 + 内层红蓝磁铁」画进一张场景贴图；
+// 第二趟画果冻：正面用真实折射方向去采样那张贴图，于是磁铁和背景会透过果冻被放大、推移、染色。
+const c = document.getElementById('c'), gl = c.getContext('webgl', {antialias:true});
 if (!gl) throw new Error('此浏览器不支持 WebGL');
-const vs = `attribute vec3 p,n;uniform mat3 R;uniform vec3 T;uniform mediump vec4 cam;uniform mediump float shadow;uniform float asp;
-uniform mat3 uDef;uniform mat3 uInvT;uniform vec3 uDent;uniform vec3 uDentC;uniform float uDentR;
-varying vec3 N,P,L;varying vec3 LN;
-void main(){
-vec3 q = uDef*p;
-float d2 = dot(p-uDentC,p-uDentC);
-q += uDent*exp(-d2/max(uDentR*uDentR,1e-4));
-vec3 w=R*q+T;N=normalize(R*(uInvT*n));P=w;L=q;LN=n;
-float y=w.y*cam.y-w.z*cam.x,z=w.y*cam.x+w.z*cam.y-cam.z;
-gl_Position=vec4(w.x*cam.w/asp,y*cam.w,-1.0202*z-2.0202,-z);
-}`;
-const fs = `precision mediump float;uniform mediump vec4 cam;uniform mediump float shadow;uniform mediump float uMagnet;
-varying vec3 N,P,L;varying vec3 LN;
-float hash3(vec3 p){p=fract(p*0.3183099+vec3(0.11,0.17,0.13));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
-vec3 env(vec3 d){
-float up=d.y*0.5+0.5;
-vec3 s=mix(vec3(0.030,0.034,0.042),vec3(0.22,0.26,0.32),up);
-s+=vec3(1.0,0.95,0.86)*pow(max(dot(d,normalize(vec3(-0.42,0.86,0.52))),0.0),44.0)*3.0;
-s+=vec3(0.50,0.72,1.0)*pow(max(dot(d,normalize(vec3(0.62,0.06,-0.76))),0.0),18.0)*0.9;
-return s;}
-void main(){
-if(shadow>0.){float d=length(max(abs(L.xz)-.45,0.))/.55;gl_FragColor=vec4(0.,0.,0.,shadow*(1.-smoothstep(0.,1.,d)));return;}
-vec3 nn=normalize(N);
-vec3 v=normalize(vec3(0.,cam.x*cam.z,cam.y*cam.z)-P);
-if(uMagnet>0.5){
-vec3 ln=normalize(LN);
-vec3 base;
-if(ln.x>0.5) base=vec3(0.86,0.20,0.15);
-else if(ln.x<-0.5) base=vec3(0.16,0.36,0.82);
-else base=vec3(0.26,0.27,0.30);
-float d1=max(dot(nn,normalize(vec3(-0.42,0.86,0.52))),0.0);
-float d2=max(dot(nn,normalize(vec3(0.62,0.06,-0.76))),0.0);
-vec3 col=base*(0.34+0.86*d1)+vec3(0.45,0.55,0.80)*d2*0.26+base*0.22;
-vec3 h=normalize(normalize(vec3(-0.42,0.86,0.52))+v);
-col+=vec3(1.0)*pow(max(dot(nn,h),0.0),36.0)*0.80;
-gl_FragColor=vec4(col,1.0);return;}
-float ndv=clamp(dot(nn,v),0.0,1.0);
-float fres=0.04+0.96*pow(1.0-ndv,5.0);
-vec3 l1=normalize(vec3(-0.42,0.86,0.52));
-vec3 l2=normalize(vec3(0.62,0.06,-0.76));
-float diff=max(dot(nn,l1),0.0);
-float wrap=max((dot(nn,l1)+0.60)/1.60,0.0);
-float wrap2=max((dot(nn,l2)+0.60)/1.60,0.0);
-float up=clamp(L.y*1.7+0.45,0.0,1.0);
-vec3 jelly=mix(vec3(0.95,0.30,0.05),vec3(1.00,0.66,0.20),up);
-float g=hash3(floor(L*16.0));
-jelly=mix(jelly,jelly*1.30,g*0.55);
-vec3 body=jelly*(0.30+0.88*diff);
-body+=vec3(1.00,0.58,0.26)*wrap*0.38;
-body+=vec3(0.34,0.54,0.95)*wrap2*0.20;
-vec3 rd=refract(-v,nn,1.0/1.333);
-vec3 trans=env(vec3(rd.x,abs(rd.y)*0.45+0.30,rd.z));
-body=mix(body,body*0.45+trans*1.20,0.30);
-vec3 rr=reflect(-v,nn);
-vec3 refl=env(rr);
-vec3 col=mix(body,refl,fres*0.80);
-col+=vec3(1.0,0.82,0.58)*pow(1.0-ndv,6.0)*0.55;
-vec3 h=normalize(l1+v);
-col+=vec3(1.0,0.98,0.94)*pow(max(dot(nn,h),0.0),60.0)*1.10;
-float a=mix(0.40,0.90,fres);
-gl_FragColor=vec4(col,a);
-}`;
-const prog = gl.createProgram();
-for (const [type, src] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]]) {
-  const s = gl.createShader(type);
-  gl.shaderSource(s, src); gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
-  gl.attachShader(prog, s);
-}
-gl.linkProgram(prog);
-if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-gl.useProgram(prog);
-const U = Object.fromEntries(['R','T','cam','asp','shadow','uDef','uInvT','uDent','uDentC','uDentR','uMagnet'].map(k => [k, gl.getUniformLocation(prog, k)]));
 
-// 圆角立方体网格（外层果冻）+ 内层磁铁盒
-const G = [-.5,-.493,-.480,-.462,-.440,-.424,-.410,.410,.424,.440,.462,.480,.493,.5];
+const VS = `precision mediump float;
+attribute vec3 p,n;
+uniform mat3 R; uniform mat3 uDef; uniform mat3 uInvT;
+uniform vec3 T; uniform vec3 uDent, uDentC, uJig; uniform float uDentR;
+uniform vec4 cam; uniform float asp;
+varying vec3 N,P,L,LN;
+void main(){
+  vec3 q = uDef*p;
+  vec3 dd = p - uDentC;
+  q += uDent*exp(-dot(dd,dd)/max(uDentR*uDentR,1e-4));
+  q += uJig*(0.5 + 0.8*(p.y+0.5));
+  vec3 w = R*q + T;
+  N = normalize(R*(uInvT*n));
+  P = w; L = q; LN = n;
+  float y = w.y*cam.y - w.z*cam.x;
+  float z = w.y*cam.x + w.z*cam.y - cam.z;
+  gl_Position = vec4(w.x*cam.w/asp, y*cam.w, -1.0202*z-2.0202, -z);
+}`;
+
+const FS = `precision mediump float;
+uniform vec4 cam;
+uniform float uMode;   // 0 阴影 / 1 磁铁 / 2 果冻正面 / 3 果冻背面
+uniform float shadow;
+uniform vec3 uTint, uAbsorb;
+uniform mat3 R, uDefInv, uInvT;
+uniform vec3 T;
+uniform vec2 uRes;
+uniform float asp;
+uniform sampler2D uScene;
+varying vec3 N,P,L,LN;
+
+vec3 env(vec3 d){
+  float up = d.y*0.5 + 0.5;
+  vec3 s = mix(vec3(0.014,0.016,0.022), vec3(0.13,0.16,0.21), smoothstep(0.28,1.0,up));
+  float k = max(dot(d, normalize(vec3(-0.42,0.86,0.52))), 0.0);
+  s += vec3(1.0,0.96,0.90)*(pow(k,7.0)*0.50 + pow(k,70.0)*3.2);
+  float f = max(dot(d, normalize(vec3(0.62,0.06,-0.76))), 0.0);
+  s += vec3(0.50,0.72,1.0)*(pow(f,9.0)*0.45 + pow(f,50.0)*1.7);
+  float b = max(dot(d, normalize(vec3(0.10,0.34,1.0))), 0.0);
+  s += vec3(1.0,0.58,0.36)*pow(b,16.0)*0.30;
+  return s;
+}
+
+void main(){
+  if (uMode < 0.5) {                       // 地面接触阴影 + 果冻聚出来的彩光
+    float d = length(max(abs(L.xz)-0.45,0.0))/0.55;
+    float sh = 1.0 - smoothstep(0.0,1.0,d);
+    float core = exp(-dot(L.xz, L.xz)*16.0);
+    vec3 cc = uTint*(core*0.55 + 0.10*sh);
+    gl_FragColor = vec4(cc, shadow*sh);
+    return;
+  }
+  if (uMode < 1.5) {                       // 内层磁铁（不透明）
+    vec3 ln = normalize(LN);
+    vec3 base;
+    if (ln.x > 0.5) base = vec3(0.90,0.19,0.14);
+    else if (ln.x < -0.5) base = vec3(0.15,0.34,0.86);
+    else base = vec3(0.28,0.29,0.34);
+    vec3 nn = normalize(N);
+    float d1 = max(dot(nn, normalize(vec3(-0.42,0.86,0.52))),0.0);
+    float d2 = max(dot(nn, normalize(vec3(0.62,0.06,-0.76))),0.0);
+    vec3 col = base*(0.32 + 0.88*d1) + vec3(0.45,0.55,0.85)*d2*0.30;
+    col += vec3(1.0)*pow(d1, 40.0)*0.35;
+    gl_FragColor = vec4(col, 1.0);
+    return;
+  }
+
+  vec3 nn = normalize(N);
+  vec3 v = normalize(vec3(0.0, cam.x*cam.z, cam.y*cam.z) - P);
+
+  if (uMode < 2.5) {                       // 果冻正面
+    float ndv = clamp(dot(nn, v), 0.0, 1.0);
+    float fres = 0.04 + 0.96*pow(1.0-ndv, 5.0);
+
+    vec3 rdi = refract(-v, nn, 1.0/1.34);
+    if (dot(rdi, rdi) < 1e-5) rdi = reflect(-v, nn);
+
+    // 进入果冻的局部坐标，估算这条折射光线在盒子里的行程（厚度）
+    vec3 pw = P - T;
+    vec3 pl = vec3(dot(R[0],pw), dot(R[1],pw), dot(R[2],pw));
+    vec3 rl = vec3(dot(R[0],rdi), dot(R[1],rdi), dot(R[2],rdi));
+    pl = uDefInv*pl;
+    rl = normalize(uDefInv*rl + vec3(1e-5));
+    vec3 e = vec3(rl.x >= 0.0 ? 0.5 : -0.5, rl.y >= 0.0 ? 0.5 : -0.5, rl.z >= 0.0 ? 0.5 : -0.5);
+    vec3 tt = (e - pl)/rl;
+    float tExit = clamp(min(min(tt.x,tt.y),tt.z), 0.06, 1.8);
+
+    // 折射出射点投影回屏幕，取第一趟画好的场景
+    vec3 q = P + rdi*(tExit*0.80 + 0.10);
+    float yq = q.y*cam.y - q.z*cam.x;
+    float zq = q.y*cam.x + q.z*cam.y - cam.z;
+    float wz = max(-zq, 0.1);
+    vec2 uv0 = vec2(q.x*cam.w/(wz*asp), yq*cam.w/wz)*0.5 + 0.5;
+    vec2 dsp = vec2(rdi.x, rdi.y)*0.07 + vec2(nn.x, nn.y)*0.004;
+    uv0 = clamp(uv0, 0.02, 0.98);
+    vec3 refr = vec3(
+      texture2D(uScene, clamp(uv0+dsp, 0.01, 0.99)).r,
+      texture2D(uScene, uv0).g,
+      texture2D(uScene, clamp(uv0-dsp, 0.01, 0.99)).b);
+
+    // 比尔-朗伯吸收：颜色越深、穿过越厚，透出来的光越暗越偏
+    vec3 trans = exp(-uAbsorb*tExit*1.25);
+    vec3 refrCol = refr*trans;
+
+    // 体积散射：光在果冻内部被染色后散出来的部分
+    vec3 l1 = normalize(vec3(-0.42,0.86,0.52));
+    vec3 l2 = normalize(vec3(0.62,0.06,-0.76));
+    float wrap = max((dot(nn,l1)+0.62)/1.62, 0.0);
+    float wrap2 = max((dot(nn,l2)+0.62)/1.62, 0.0);
+    vec3 scatter = uTint*(0.18 + 0.50*wrap) + uTint*0.18*wrap2;
+    float thin = 1.0 - clamp(tExit, 0.0, 1.0)*0.60;
+
+    vec3 body = refrCol*1.55 + scatter*(0.30 + 0.56*thin);
+    body += uTint*pow(ndv, 2.2)*0.22;
+
+    // 表面反射 + 两盏灯的高光
+    vec3 col = mix(body, env(reflect(-v,nn)), fres*0.92);
+    vec3 h1 = normalize(l1 + v);
+    vec3 h2 = normalize(l2 + v);
+    float spec = pow(max(dot(nn,h1),0.0), 170.0)*2.9 + pow(max(dot(nn,h1),0.0), 22.0)*0.20;
+    spec += pow(max(dot(nn,h2),0.0), 90.0)*0.85;
+    col += vec3(1.0,0.98,0.95)*spec;
+    // 掠射角的透亮边
+    col += uTint*pow(1.0-ndv, 4.0)*0.58;
+
+    gl_FragColor = vec4(col, 0.88);
+    return;
+  }
+
+  // 果冻背面：透光层，给正面垫一层「里面有光」的底
+  vec3 l1 = normalize(vec3(-0.42,0.86,0.52));
+  float through = max(dot(-nn, l1), 0.0);
+  gl_FragColor = vec4(uTint*(0.15 + 0.62*pow(through,1.3)), 1.0);
+}`;
+
+const BGV = `attribute vec2 a; varying vec2 v;
+void main(){ v = a*0.5+0.5; gl_Position = vec4(a,0.0,1.0); }`;
+const BGF = `precision mediump float;
+varying vec2 v; uniform float asp; uniform float uIsTex; uniform sampler2D uTex;
+void main(){
+  if (uIsTex > 0.5) { gl_FragColor = vec4(texture2D(uTex, v).rgb, 1.0); return; }
+  vec2 p = (v - vec2(0.5,0.68))*vec2(asp,1.0);
+  vec3 col = mix(vec3(0.165,0.176,0.200), vec3(0.051,0.055,0.067), smoothstep(0.05,1.02,length(p)));
+  col += vec3(0.012,0.014,0.017)*smoothstep(0.55,0.30,abs(v.y-0.40));
+  gl_FragColor = vec4(col,1.0);
+}`;
+
+function makeProg(vsrc, fsrc, name){
+  const p = gl.createProgram();
+  for (const [type, src] of [[gl.VERTEX_SHADER, vsrc], [gl.FRAGMENT_SHADER, fsrc]]) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(name + ': ' + gl.getShaderInfoLog(s));
+    gl.attachShader(p, s);
+  }
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(name + ': ' + gl.getProgramInfoLog(p));
+  return p;
+}
+const prog = makeProg(VS, FS, 'jelly');
+const bgProg = makeProg(BGV, BGF, 'bg');
+const U = {};
+for (const k of ['R','T','cam','asp','shadow','uMode','uDef','uDefInv','uInvT','uDent','uDentC','uDentR','uJig','uTint','uAbsorb','uRes','uScene']) U[k] = gl.getUniformLocation(prog, k);
+const BU = { asp: gl.getUniformLocation(bgProg,'asp'), isTex: gl.getUniformLocation(bgProg,'uIsTex'), tex: gl.getUniformLocation(bgProg,'uTex') };
+
+// ---------- 形状：圆角更厚的果冻块 + 内层磁铁 ----------
+const RR = 0.18, INNER = 0.5 - RR;
+const G = (() => {
+  const g = [], n = 5;
+  for (let i = 0; i < n; i++) g.push(-0.5 + RR*i/n);
+  g.push(0);
+  for (let i = n-1; i >= 0; i--) g.push(0.5 - RR*i/n);
+  return g.sort((a,b)=>a-b);
+})();
 const GS = G.length - 1;
 const data = [];
-for (let axis = 0; axis < 3; axis++) for (const side of [-.5, .5])
+for (let axis = 0; axis < 3; axis++) for (const side of [-0.5, 0.5])
   for (let i = 0; i < GS; i++) for (let j = 0; j < GS; j++)
     for (const [a, b] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]) {
       const q = [0,0,0];
       q[axis] = side; q[(axis+1)%3] = G[i+a]; q[(axis+2)%3] = G[j+b];
-      const inner = q.map(x => Math.max(-.41, Math.min(.41, x)));
+      const inner = q.map(x => Math.max(-INNER, Math.min(INNER, x)));
       let n = sub(q, inner); n = mul(n, 1/len(n));
-      data.push(...add(inner, mul(n, .09)), ...n);
+      data.push(...add(inner, mul(n, RR)), ...n);
     }
 const cubeCount = data.length / 6;
-// 内层磁铁：长方体，两端 N/S 红蓝
-const MS = .34, md = [];
+
+// 内层磁铁：长方体，两端红蓝
+const MS = 0.34, md = [];
 for (let axis = 0; axis < 3; axis++) for (const side of [-1, 1]) {
   const u = (axis+1)%3, v = (axis+2)%3;
-  const corners = [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]];
-  for (const [c1, c2] of corners) {
-    const q = [0,0,0];
-    q[axis] = side*MS; q[u] = c1*MS; q[v] = c2*MS;
+  for (const [c1, c2] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) {
+    const q = [0,0,0]; q[axis] = side*MS; q[u] = c1*MS; q[v] = c2*MS;
     const n = [0,0,0]; n[axis] = side;
     md.push(...q, ...n);
   }
 }
 const magnetCount = md.length / 6;
-// 阴影方块
+
 const sd = [];
 for (const [x, z] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) sd.push(x,0,z,0,1,0);
 
-const cubeBuf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
-const magnetBuf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, magnetBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(md), gl.STATIC_DRAW);
-const shadowBuf = gl.createBuffer();
-gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf);
-gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sd), gl.STATIC_DRAW);
+const cubeBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, cubeBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(data), gl.STATIC_DRAW);
+const magnetBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, magnetBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(md), gl.STATIC_DRAW);
+const shadowBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, shadowBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sd), gl.STATIC_DRAW);
+const quadBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+
 const locP = gl.getAttribLocation(prog, 'p'), locN = gl.getAttribLocation(prog, 'n');
+const locA = gl.getAttribLocation(bgProg, 'a');
 function useBuffer(buf){
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.enableVertexAttribArray(locP); gl.vertexAttribPointer(locP, 3, gl.FLOAT, false, 24, 0);
   gl.enableVertexAttribArray(locN); gl.vertexAttribPointer(locN, 3, gl.FLOAT, false, 24, 12);
 }
+function useQuad(){
+  gl.bindBuffer(gl.ARRAY_BUFFER, quadBuf);
+  gl.enableVertexAttribArray(locA); gl.vertexAttribPointer(locA, 2, gl.FLOAT, false, 0, 0);
+}
+
 // ---------- 刚体 ----------
 function orient(b) {
   const [w,x,y,z] = b.q;
@@ -152,6 +253,18 @@ function orient(b) {
 }
 const toWorld = (b, l) => [0,1,2].map(i => b.ax[0][i]*l[0] + b.ax[1][i]*l[1] + b.ax[2][i]*l[2]);
 const toLocal = (b, v) => b.ax.map(a => dot(a, v));
+
+// 六块果冻：橙 / 草莓 / 青柠 / 蓝莓 / 葡萄 / 柠檬
+const TINTS = [
+  [1.00, 0.55, 0.18],
+  [1.00, 0.34, 0.44],
+  [0.52, 0.92, 0.36],
+  [0.36, 0.66, 1.00],
+  [0.74, 0.48, 1.00],
+  [1.00, 0.86, 0.34]
+];
+const absorbOf = t => t.map(v => (1 - v) * 1.7 + 0.10);
+
 const portrait = innerWidth < innerHeight;
 const bodies = [0,0,1,2,0,3].map((turn, i) => {
   const b = {
@@ -159,7 +272,9 @@ const bodies = [0,0,1,2,0,3].map((turn, i) => {
     v: [0,0,0], w: [0,0,0], q: [Math.cos(turn*Math.PI/4), 0, Math.sin(turn*Math.PI/4), 0],
     f: [0,0,0], t: [0,0,0], pole: new Float32Array(54),
     acc: [0,0,0], vPrev: [0,0,0], val: [0,0,0], svel: [0,0,0],
-    target: [0,0,0], squash: [0,0,0], dentC: [0,0,0], dentV: [0,0,0], dentLife: 0
+    jig: [0,0,0], jigV: [0,0,0],
+    target: [0,0,0], squash: [0,0,0], dentC: [0,0,0], dentV: [0,0,0], dentLife: 0,
+    tint: TINTS[i], absorb: absorbOf(TINTS[i])
   };
   orient(b);
   return b;
@@ -280,6 +395,28 @@ function ray(nx, ny) {
   return {o: [0, ca*dist, sa*dist], d: [vx, sa*vy - ca, -ca*vy - sa]};
 }
 const at = (r, h) => add(r.o, mul(r.d, (h - r.o[1]) / r.d[1]));
+
+// ---------- 场景贴图（第一趟的离屏目标） ----------
+let sceneTex = null, sceneFbo = null, sceneRbo = null;
+function setupSceneTarget(w, h) {
+  if (sceneTex) { gl.deleteTexture(sceneTex); gl.deleteFramebuffer(sceneFbo); gl.deleteRenderbuffer(sceneRbo); }
+  sceneTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  sceneFbo = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+  sceneRbo = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, sceneRbo);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, sceneRbo);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+}
+
 function resize() {
   c.width = innerWidth * Math.min(devicePixelRatio, 2);
   c.height = innerHeight * Math.min(devicePixelRatio, 2);
@@ -289,6 +426,7 @@ function resize() {
   wx = Math.abs(at(ray(.97,-.9), 1)[0]);
   z0 = at(ray(0,.92), 1)[2];
   z1 = at(ray(0,-.86), 1)[2];
+  setupSceneTarget(c.width, c.height);
 }
 addEventListener('resize', resize);
 resize();
@@ -350,6 +488,7 @@ c.onpointerup = c.onpointercancel = e => {
   if (e.type === 'pointerup' && !h.held && !h.moved) {
     h.body.v = add(h.body.v, [rand(2), 11, rand(2)]);
     h.body.w = [rand(10), rand(4), rand(10)];
+    h.body.jigV = add(h.body.jigV, [rand(1.4), 0.6, rand(1.4)]);
   }
 };
 
@@ -366,7 +505,6 @@ function onMotion(e) {
   if (!g0) { if (len(g) < 10) return; g0 = mul(g, 1/len(g)); }
   if (!sensed) tip.textContent = '拖起、轻点，或倾斜摇晃手机';
   sensed = true;
-  // 把第一次读到的握持姿势当作水平
   const down = [0,-1,0], k = cross(g0, down), cs = dot(g0, down);
   if (cs > -.99) g = add(add(mul(g, cs), cross(k, g)), mul(k, dot(k, g)/(1+cs)));
   gravity = len(g) > 90 ? mul(g, 90/len(g)) : g;
@@ -375,42 +513,52 @@ const listen = () => addEventListener('devicemotion', onMotion);
 listen();
 addEventListener('pointerup', () => {
   if (sensed) return;
-  if (needAsk) DeviceMotionEvent.requestPermission().then(s => s === 'granted' && listen()).catch(() => {});
+  if (needAsk) DeviceMotionRequest().catch(() => {});
   setTimeout(() => { if (!sensed) tip.textContent = '这里读不到陀螺仪，请用 Chrome 打开 https 网址'; }, 1500);
 });
+function DeviceMotionRequest() {
+  return DeviceMotionEvent.requestPermission().then(s => s === 'granted' && listen());
+}
 
-// ---------- 形变：模态软体 ----------
-// 果冻的"软"来自三件事：
+// ---------- 形变：模态软体 + 二级摆动 ----------
+// 果冻的"软"来自四件事：
 //   1. 比力（去掉重力后剩下的接触力与磁力）沿局部轴把方块拉长/压扁
 //   2. 碰撞冲量在接触点压出凹坑（dent）
-//   3. 每个轴是一个弹簧-阻尼子系统，形变会过冲、来回晃
-// 弹簧刚度 260、阻尼 11 -> 固有频率约 16 rad/s，阻尼比约 0.34，
-// 落地后大约晃两下才停，这就是果冻的手感。
+//   3. 每个轴是一个欠阻尼弹簧-阻尼子系统：形变会过冲、来回晃
+//   4. 二级摆动（jig）比主体落后半拍，碰撞后整块果冻会明显晃两下再停
 function deformContact(A, B, pt, n, j) {
-  const amt = Math.min(Math.abs(j) * 0.010, 0.42);
+  const amt = Math.min(Math.abs(j) * 0.012, 0.40);
   const la = toLocal(A, n);
   let axA = 0; for (let i = 1; i < 3; i++) if (Math.abs(la[i]) > Math.abs(la[axA])) axA = i;
   A.squash[axA] -= amt * Math.abs(la[axA]);
   A.dentC = toLocal(A, sub(pt, A.p));
-  A.dentV = mul(la, amt * 0.55);
+  A.dentV = mul(la, amt * 0.75);
   A.dentLife = 1;
+  A.jigV = add(A.jigV, mul(la, -amt * 12));
   if (B) {
     const lb = toLocal(B, n);
     let axB = 0; for (let i = 1; i < 3; i++) if (Math.abs(lb[i]) > Math.abs(lb[axB])) axB = i;
     B.squash[axB] -= amt * Math.abs(lb[axB]);
     B.dentC = toLocal(B, sub(pt, B.p));
-    B.dentV = mul(lb, -amt * 0.55);
+    B.dentV = mul(lb, -amt * 0.75);
     B.dentLife = 1;
+    B.jigV = add(B.jigV, mul(lb, amt * 12));
   }
 }
 function updateDeform(dt) {
   for (const b of bodies) {
     const loc = toLocal(b, sub(b.acc, gravity));
     for (let i = 0; i < 3; i++) {
-      b.squash[i] *= (1 - 1.1 * dt);
-      b.target[i] = -0.0045 * loc[i] + b.squash[i];
-      b.svel[i] += (-170 * (b.val[i] - b.target[i]) - 7 * b.svel[i]) * dt;
+      b.squash[i] *= (1 - 0.8 * dt);
+      b.target[i] = -0.015 * loc[i] + b.squash[i];
+      b.svel[i] += (-95 * (b.val[i] - b.target[i]) - 2.7 * b.svel[i]) * dt;
       b.val[i] += b.svel[i] * dt;
+      b.val[i] = Math.max(-0.42, Math.min(0.42, b.val[i]));
+      const jt = -0.013 * loc[i];
+      b.jigV[i] += (-130 * (b.jig[i] - jt) - 4.2 * b.jigV[i]) * dt;
+      b.jig[i] += b.jigV[i] * dt;
+      if (b.jig[i] > 0.34) { b.jig[i] = 0.34; if (b.jigV[i] > 0) b.jigV[i] = 0; }
+      else if (b.jig[i] < -0.34) { b.jig[i] = -0.34; if (b.jigV[i] < 0) b.jigV[i] = 0; }
     }
     b.dentLife = Math.max(0, b.dentLife - dt * 1.6);
   }
@@ -432,8 +580,7 @@ function bodyMatrices(b) {
   const prod=(1+v0)*(1+v1)*(1+v2);
   if (prod < 1) { const add=(1-prod)/2; r1[1]+=add; r2[2]+=add; }
   const inv = inv3([r0,r1,r2]);
-  const it = [[inv[0][0],inv[0][1],inv[0][2]],[inv[1][0],inv[1][1],inv[1][2]],[inv[2][0],inv[2][1],inv[2][2]]];
-  return { cm: toCol([r0,r1,r2]), it: toCol(it) };
+  return { cm: toCol([r0,r1,r2]), it: toCol(inv), inv: toCol(inv) };
 }
 
 // ---------- 宿主按钮 ----------
@@ -444,6 +591,7 @@ window.addEventListener('gongshui:work:command', event => {
     bodies.forEach((b, i) => {
       b.p = HOME[i].p.slice(); b.q = HOME[i].q.slice(); b.v = [0,0,0]; b.w = [0,0,0];
       b.val=[0,0,0]; b.svel=[0,0,0]; b.squash=[0,0,0]; b.dentLife=0; b.vPrev=[0,0,0];
+      b.jig=[0,0,0]; b.jigV=[0,0,0];
       orient(b);
     });
   } else if (id === 'gather' || id === 'scatter') {
@@ -455,85 +603,128 @@ window.addEventListener('gongshui:work:command', event => {
       const push = mul(d, sign * 5 / dist);
       b.v = add(b.v, push);
     }
+  } else if (id === 'poke') {
+    const b = bodies[0];
+    b.v = add(b.v, [rand(4), 8, rand(4)]);
+    b.jigV = add(b.jigV, [rand(1.5), 0.8, rand(1.5)]);
   }
 });
 
 // ---------- 画面 ----------
-gl.enable(gl.DEPTH_TEST);
-gl.depthFunc(gl.LEQUAL);
+const IDENT = [1,0,0, 0,1,0, 0,0,1];
+function setBody(b) {
+  const m = bodyMatrices(b);
+  gl.uniformMatrix3fv(U.uDef, false, m.cm);
+  gl.uniformMatrix3fv(U.uDefInv, false, m.inv);
+  gl.uniformMatrix3fv(U.uInvT, false, m.it);
+  gl.uniformMatrix3fv(U.R, false, b.ax.flat());
+  gl.uniform3f(U.T, b.p[0], b.p[1], b.p[2]);
+  const dl = b.dentLife;
+  gl.uniform3f(U.uDent, b.dentV[0]*dl, b.dentV[1]*dl, b.dentV[2]*dl);
+  gl.uniform3f(U.uDentC, b.dentC[0], b.dentC[1], b.dentC[2]);
+  gl.uniform1f(U.uDentR, 0.34);
+  gl.uniform3f(U.uJig, b.jig[0], b.jig[1], b.jig[2]);
+  gl.uniform3f(U.uTint, b.tint[0], b.tint[1], b.tint[2]);
+  gl.uniform3f(U.uAbsorb, b.absorb[0], b.absorb[1], b.absorb[2]);
+}
+
 function draw() {
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // ===== 第一趟：背景 + 阴影 + 磁铁 → sceneTex =====
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, null);   // 避免把 sceneTex 同时当输入与渲染目标
+  gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+  gl.viewport(0, 0, c.width, c.height);
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE);
+
+  gl.useProgram(bgProg);
+  gl.uniform1f(BU.asp, asp);
+  gl.uniform1f(BU.isTex, 0);
+  gl.uniform1i(BU.tex, 0);
+  useQuad();
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  gl.useProgram(prog);
   gl.uniform4f(U.cam, ca, sa, dist, focal);
   gl.uniform1f(U.asp, asp);
-  const ID = [1,0,0, 0,1,0, 0,0,1];
+  gl.uniform2f(U.uRes, c.width, c.height);
+  gl.uniform1i(U.uScene, 0);
+  gl.uniformMatrix3fv(U.uDef, false, IDENT);
+  gl.uniformMatrix3fv(U.uDefInv, false, IDENT);
+  gl.uniformMatrix3fv(U.uInvT, false, IDENT);
+  gl.uniform3f(U.uDent, 0,0,0); gl.uniform3f(U.uDentC, 0,0,0); gl.uniform1f(U.uDentR, 1);
+  gl.uniform3f(U.uJig, 0,0,0);
+  gl.uniform3f(U.uTint, 1,1,1); gl.uniform3f(U.uAbsorb, 0,0,0);
 
-  // 接触阴影：地面上的椭圆投影
-  gl.disable(gl.CULL_FACE);
-  gl.disable(gl.DEPTH_TEST);
-  gl.enable(gl.BLEND);
-  gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  // 接触阴影
+  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   gl.depthMask(false);
-  gl.uniform1f(U.uMagnet, 0);
-  gl.uniformMatrix3fv(U.uDef, false, ID);
-  gl.uniformMatrix3fv(U.uInvT, false, ID);
-  gl.uniform3f(U.uDent, 0,0,0);
-  gl.uniform3f(U.uDentC, 0,0,0);
-  gl.uniform1f(U.uDentR, 1);
+  gl.uniform1f(U.uMode, 0);
   useBuffer(shadowBuf);
   for (const b of bodies) {
     const h = Math.max(b.p[1]-.5, 0);
     const sc = .78 + h*.34;
     gl.uniformMatrix3fv(U.R, false, [sc,1,sc, 0,0,0, 0,0,0]);
     gl.uniform3f(U.T, b.p[0], 0, b.p[2]);
-    gl.uniform1f(U.shadow, .62/(1+h*.7));
+    gl.uniform1f(U.shadow, .66/(1+h*.7));
+    gl.uniform3f(U.uTint, b.tint[0], b.tint[1], b.tint[2]);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
   }
-  gl.enable(gl.DEPTH_TEST);
-  gl.depthMask(true);
   gl.uniform1f(U.shadow, 0);
+  gl.uniform3f(U.uTint, 1,1,1);
 
-  // 内层磁铁：不透明，先画
-  gl.enable(gl.CULL_FACE);
-  gl.cullFace(gl.BACK);
-  gl.uniform1f(U.uMagnet, 1);
+  // 内层磁铁
+  gl.depthMask(true);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST);
+  gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
+  gl.disable(gl.BLEND);
+  gl.uniform1f(U.uMode, 1);
   useBuffer(magnetBuf);
   for (const b of bodies) {
-    const m = bodyMatrices(b);
-    gl.uniformMatrix3fv(U.uDef, false, m.cm);
-    gl.uniformMatrix3fv(U.uInvT, false, m.it);
-    gl.uniform3f(U.uDent, 0,0,0);
-    gl.uniform3f(U.uDentC, 0,0,0);
-    gl.uniform1f(U.uDentR, 1);
-    gl.uniformMatrix3fv(U.R, false, b.ax.flat());
-    gl.uniform3f(U.T, b.p[0], b.p[1], b.p[2]);
+    setBody(b);
     gl.drawArrays(gl.TRIANGLES, 0, magnetCount);
   }
+  gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
 
-  // 外层果冻：半透明，由远及近
-  gl.uniform1f(U.uMagnet, 0);
-  gl.disable(gl.CULL_FACE);
+  // ===== 第二趟：铺场景，再画果冻 =====
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.viewport(0, 0, c.width, c.height);
+  gl.useProgram(bgProg);
+  gl.uniform1f(BU.isTex, 1);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+  gl.uniform1i(BU.tex, 0);
+  useQuad();
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+  gl.useProgram(prog);
+  gl.uniform4f(U.cam, ca, sa, dist, focal);
+  gl.uniform1f(U.asp, asp);
+  gl.uniform2f(U.uRes, c.width, c.height);
+  gl.uniform1i(U.uScene, 0);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, sceneTex);
   gl.enable(gl.BLEND);
-  gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-  gl.depthMask(false);
   useBuffer(cubeBuf);
   const order = bodies.map((b,i)=>({b,i,d:len(sub(b.p,[0,ca*dist,sa*dist]))})).sort((x,y)=>y.d-x.d);
   for (const o of order) {
     const b = o.b;
-    const m = bodyMatrices(b);
-    gl.uniformMatrix3fv(U.uDef, false, m.cm);
-    gl.uniformMatrix3fv(U.uInvT, false, m.it);
-    const dl = b.dentLife;
-    gl.uniform3f(U.uDent, b.dentV[0]*dl, b.dentV[1]*dl, b.dentV[2]*dl);
-    gl.uniform3f(U.uDentC, b.dentC[0], b.dentC[1], b.dentC[2]);
-    gl.uniform1f(U.uDentR, .30);
-    gl.uniformMatrix3fv(U.R, false, b.ax.flat());
-    gl.uniform3f(U.T, b.p[0], b.p[1], b.p[2]);
+    setBody(b);
+
+    // 背面：加色，把「里面有光」的底垫上
+    gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.uniform1f(U.uMode, 3);
+    gl.drawArrays(gl.TRIANGLES, 0, cubeCount);
+
+    // 正面：折射取景 + 吸收 + 高光
+    gl.cullFace(gl.BACK);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.uniform1f(U.uMode, 2);
     gl.drawArrays(gl.TRIANGLES, 0, cubeCount);
   }
-  gl.depthMask(true);
-  gl.disable(gl.BLEND);
+  gl.disable(gl.CULL_FACE); gl.disable(gl.BLEND);
 }
-
 
 let last = performance.now(), acc = 0;
 requestAnimationFrame(function frame(now) {
