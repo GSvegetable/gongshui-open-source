@@ -8,9 +8,9 @@
 <title>石阶与白花 · Stone Steps &amp; White Flowers</title>
 <meta name="description" content="程序化生成的石阶与白花：three.js r128 渲染程序化石阶、草、苔藓与白花，景深、辉光与电影调色全部在代码里完成，不加载任何外部资源。">
 <style>html,body{margin:0;height:100%;background:#000;overflow:hidden;display:grid;place-items:center}canvas{width:min(100vw,calc(100vh*16/9));aspect-ratio:16/9;display:block}</style>
-<script src="../../../_embed/vendor/three.min.js"></script>
 </head>
-<body><pre id="e" style="position:fixed;left:0;top:0;margin:0;padding:8px;font:11px monospace;color:#fc8;white-space:pre-wrap;z-index:9"></pre><script>
+<body>
+<script src="../../../_embed/vendor/three.min.js"></script><pre id="e" style="position:fixed;left:0;top:0;margin:0;padding:8px;font:11px monospace;color:#fc8;white-space:pre-wrap;z-index:9"></pre><script>
 const errs=[];
 function report(m){m=String(m);const k=m.match(/ERROR:[^\n]*/g);errs.push(k?[...new Set(k)].slice(0,4).join('\n'):m.slice(0,200));document.getElementById('e').textContent=errs.slice(0,5).join('\n')}
 const ce=console.error.bind(console);console.error=(...a)=>{ce(...a);report(a.join(' '))};

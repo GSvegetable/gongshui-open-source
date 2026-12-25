@@ -40,7 +40,7 @@ check('both versions exist and are not empty', () => {
   }
 });
 
-check('head scripts load pause-shim, work-commands then vendored three.js', () => {
+check('document scripts load pause-shim, work-commands then vendored three.js', () => {
   for (const v of VERSIONS) {
     const srcs = scriptSrcs(read(v.file));
     assert.ok(srcs.length >= 3, v.id + ': fewer than three external scripts');
