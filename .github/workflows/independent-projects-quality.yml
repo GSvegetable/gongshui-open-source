@@ -16,6 +16,7 @@ on:
       - "projects/valley-year/**"
       - "projects/flower-bottle/**"
       - "projects/dream-crossroad/**"
+      - "projects/cloud-ridge-descent/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -33,6 +34,7 @@ on:
       - "projects/valley-year/**"
       - "projects/flower-bottle/**"
       - "projects/dream-crossroad/**"
+      - "projects/cloud-ridge-descent/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -80,6 +82,7 @@ jobs:
           node --check projects/_embed/work-commands.js
           node --check projects/flower-bottle/embed.js
           node --check projects/dream-crossroad/embed.js
+          node --check projects/cloud-ridge-descent/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -161,6 +164,13 @@ jobs:
           test -s projects/dream-crossroad/index.pck
           test -s projects/dream-crossroad/README.md
           test -s projects/dream-crossroad/CHANGELOG.md
+          test -s projects/cloud-ridge-descent/index.html
+          test -s projects/cloud-ridge-descent/README.md
+          test -s projects/cloud-ridge-descent/CHANGELOG.md
+          test -s projects/cloud-ridge-descent/dist/cloud-ridge.html
+          grep -q 'pause-shim.js' projects/cloud-ridge-descent/index.html
+          grep -q 'cloud-ridge-descent' projects/cloud-ridge-descent/embed.js
           grep -q 'pause-shim.js' projects/dream-crossroad/index.html
           grep -q 'dream-crossroad' projects/dream-crossroad/embed.js
           node projects/dream-crossroad/tests/smoke.mjs
+          node projects/cloud-ridge-descent/tests/smoke.mjs

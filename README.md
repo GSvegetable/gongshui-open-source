@@ -44,6 +44,7 @@ GitHub Pages site. Every work below is one click from this page.
 | 22 | **Stone Steps & White Flowers** — stone steps, moss and wild flowers | [Open](https://gsvegetable.github.io/gongshui-open-source/stone-steps/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/stone-steps) | `1.0.0` · 1.0 / 2.0 |
 | 23 | **Flower in a Bottle** — a glass bottle, water and an anemone, ray marched per pixel | [Open](https://gsvegetable.github.io/gongshui-open-source/flower-bottle/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/flower-bottle) | `1.0.0` · 3.0 / 4.0 |
 | 24 | **Tavern 1888** — a Whitechapel public bar, walked in first person | [Open](https://gsvegetable.github.io/gongshui-open-source/dream-crossroad/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/dream-crossroad) | `1.0.0` |
+| 25 | **Cloud Ridge Descent** — an endless golden-hour ski run, steered with swipes only | [Open](https://gsvegetable.github.io/gongshui-open-source/cloud-ridge-descent/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/cloud-ridge-descent) | `1.0.0` |
 
 ## Gallery
 

@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1016">
+<meta name="description" content="云脊滑降：一座程序化生成的高山雪脊，逆光金色时刻。上下滑动控制俯仰，左右滑动刻滑，落地姿态决定得分。">
+<title>云脊滑降 · Cloud Ridge Descent</title>
+<style>
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    background: #0b1016; color: #fff;
+    font-family: "Helvetica Neue", "Segoe UI", Arial, "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior: none;
+  }
+  #view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  #hud {
+    position: fixed; top: calc(env(safe-area-inset-top, 0px) + 22px);
+    right: calc(env(safe-area-inset-right, 0px) + 24px);
+    text-align: right; pointer-events: none;
+    text-shadow: 0 1px 10px rgba(8, 16, 28, .55), 0 0 2px rgba(8, 16, 28, .5);
+    user-select: none;
+  }
+  #hud-speed {
+    font-size: 58px; font-weight: 200; line-height: .92;
+    letter-spacing: -1px; font-variant-numeric: tabular-nums;
+    display: inline-block;
+  }
+  #hud-speed-unit { font-size: 13px; font-weight: 400; margin-left: 5px; opacity: .85; letter-spacing: .04em; }
+  #hud-rule { height: 1px; background: rgba(255,255,255,.55); margin: 9px 0 10px auto; width: 116px; }
+  .row { display: flex; justify-content: flex-end; align-items: baseline; gap: 12px; margin: 3px 0; }
+  .row .k { font-size: 12px; font-weight: 400; opacity: .78; letter-spacing: .06em; }
+  .row .v { font-size: 19px; font-weight: 300; min-width: 68px; text-align: right; font-variant-numeric: tabular-nums; }
+  #hud-combo { color: #ffd9a8; }
+  #hint {
+    position: fixed; left: 0; right: 0; bottom: calc(env(safe-area-inset-bottom, 0px) + 34px);
+    text-align: center; font-size: 13px; letter-spacing: .08em; opacity: 0;
+    color: rgba(255,255,255,.82); text-shadow: 0 1px 8px rgba(0,0,0,.5);
+    pointer-events: none; transition: opacity .5s ease;
+  }
+  #hint b { font-weight: 500; }
+  #err {
+    display: none; position: fixed; left: 0; right: 0; top: 0; padding: 10px;
+    background: rgba(120,20,20,.9); font: 11px/1.4 ui-monospace, Menlo, monospace;
+    white-space: pre-wrap; z-index: 99; max-height: 50vh; overflow: auto;
+  }
+  #boot {
+    position: fixed; inset: 0; display: grid; place-items: center;
+    background: linear-gradient(180deg, #16202c, #0b1016);
+    transition: opacity .6s ease; z-index: 5;
+  }
+  #boot .t { text-align: center; }
+  #boot h1 { font-size: 19px; font-weight: 300; letter-spacing: .34em; margin: 0 0 8px; opacity: .92; }
+  #boot p { font-size: 12px; opacity: .5; margin: 0; letter-spacing: .1em; }
+  @media (max-width: 560px) {
+    #hud-speed { font-size: 44px; }
+    .row .v { font-size: 17px; min-width: 58px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div><span id="hud-speed">0</span><span id="hud-speed-unit">km/h</span></div>
+  <div id="hud-rule"></div>
+  <div class="row"><span class="k">离地高度</span><span class="v" id="hud-height">0 m</span></div>
+  <div class="row"><span class="k">得分</span><span class="v" id="hud-score">0</span></div>
+  <div class="row"><span class="k">连击</span><span class="v" id="hud-combo">&times;1</span></div>
+</div>
+
+<div id="hint"><b>上下滑动</b> 控制俯仰 · <b>左右滑动</b> 刻滑 · 落地姿态决定得分</div>
+<pre id="err"></pre>
+
+<div id="boot"><div class="t"><h1>云脊滑降</h1><p>正在生成山脊…</p></div></div>
+
+<!--THREE-->
+<!--GAME-->
+<script>
+(function () {
+  var boot = document.getElementById('boot');
+  var hint = document.getElementById('hint');
+  function ready() {
+    if (boot) { boot.style.opacity = '0'; setTimeout(function () { boot.style.display = 'none'; }, 650); }
+    if (hint) {
+      hint.style.opacity = '.85';
+      setTimeout(function () { hint.style.opacity = '0'; }, 5200);
+    }
+  }
+  if (window.__game) { ready(); return; }
+  var tries = 0;
+  var iv = setInterval(function () {
+    if (window.__game) { clearInterval(iv); ready(); }
+    else if (++tries > 120) { clearInterval(iv); }
+  }, 60);
+})();
+</script>
+</body>
+</html>
