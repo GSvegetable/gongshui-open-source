@@ -384,7 +384,7 @@
 
   CR.Engine.prototype.resize = function (w, h, scale) {
     var dpr = Math.min(window.devicePixelRatio || 1, this.quality === 'low' ? 1.35 : 2);
-    this.renderScale = scale || (this.quality === 'low' ? 0.55 : 1);
+    this.renderScale = scale || (this.quality === 'low' ? 0.55 : (this.mobile ? 0.62 : 0.9));
     if (scale) this.renderScale = scale;
     this.renderer.setPixelRatio(dpr * this.renderScale);
     this.renderer.setSize(w, h, false);

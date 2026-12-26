@@ -44,6 +44,7 @@
     };
 
     this.quality = opt.quality || 'high';
+    this.mobile = (navigator.maxTouchPoints || 0) > 0 || 'ontouchstart' in window;
     this.buildShadow();
     this.buildSky();
     this.buildTerrain();

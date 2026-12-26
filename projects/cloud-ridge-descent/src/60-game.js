@@ -312,14 +312,16 @@
     });
 
     this.frameTimes.push(raw);
-    if (!this.fixedScale && this.frameTimes.length > 45) {
+    /* adaptive resolution: a phone needs to react in a second, not in a
+       minute, so the window is short and a very long frame drops hard */
+    if (!this.fixedScale && this.frameTimes.length > 12) {
       this.frameTimes.shift();
       var sum = 0;
       for (var i = 0; i < this.frameTimes.length; i++) sum += this.frameTimes[i];
       var avg = sum / this.frameTimes.length;
       var sc = this.renderScale;
-      if (avg > 0.026 && sc > 0.62) sc -= 0.08;
-      else if (avg < 0.014 && sc < 1) sc += 0.05;
+      if (avg > 0.026 && sc > 0.42) sc = Math.max(0.42, sc - (avg > 0.09 ? 0.22 : 0.07));
+      else if (avg < 0.013 && sc < 1) sc = Math.min(1, sc + 0.04);
       if (Math.abs(sc - this.renderScale) > 0.01) {
         this.renderScale = sc;
         this.resize();
