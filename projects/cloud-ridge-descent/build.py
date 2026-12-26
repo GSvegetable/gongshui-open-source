@@ -19,6 +19,7 @@ MODULES = [
     "30-shaders-post.js",
     "40-engine.js",
     "45-engine-fx.js",
+    "50-hd.js",
     "55-physics.js",
     "60-game.js",
 ]
