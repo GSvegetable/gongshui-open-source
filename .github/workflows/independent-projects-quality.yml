@@ -48,6 +48,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Build the Cloud Ridge Descent single-file page
+        run: python3 projects/cloud-ridge-descent/build.py
       - name: Check maintained project JavaScript
         run: |
           node --check projects/contributors-globe/embed.js
