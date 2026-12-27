@@ -6,6 +6,12 @@
   function wrap(o, k, fn) { var f = o[k]; o[k] = function () { return fn.call(this, f, arguments); }; }
   var ss = CR.smoothstep;
 
+  /* 按住不动也持续转向 */
+  var hold = null;
+  addEventListener('pointerdown', function (e) { hold = { x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY }; }, true);
+  addEventListener('pointermove', function (e) { if (hold) { hold.x = e.clientX; hold.y = e.clientY; } }, true);
+  ['pointerup', 'pointercancel', 'blur'].forEach(function (n) { addEventListener(n, function () { hold = null; }, true); });
+
   /* ---- 地形：恒定坡度，无台阶；窄雪沟，两侧岩壁与群峰（JS 与 GLSL 一一对应） ---- */
   function centre(z) { return 34*Math.sin(z/150) + 14*Math.sin(z/57+1.7); }
   function width(z) { return 22 + 6*Math.sin(z/93); }
@@ -35,14 +41,19 @@
     ' h += smoothstep(60.0,420.0,d)*ridged(p*0.0022,5)*260.0 - smoothstep(700.0,2600.0,d)*1500.0;',
     ' return h; }'
   ].join('\n');
-  /* 粗网格不得盖住细网格；云层以下的山体不画 */
+  /* 粗网格不得盖住细网格；云层以下的山体不画；雪球底部接触阴影 */
   patch(CR.SH, 'terrainFrag', 'void main(){', [
-    'uniform vec2 uOrigin; uniform float uYBias;',
+    'uniform vec2 uOrigin; uniform float uYBias; uniform vec4 uBall;',
     'void main(){',
     ' if(vWorld.y < -0.36*uCamPos.z - 480.0) discard;',
     ' if(uYBias>0.1 && max(abs(vWorld.x-uOrigin.x), abs(vWorld.z-uOrigin.y)) < (uYBias>1.0 ? 360.0 : 66.0)) discard;'
   ].join('\n'));
-  wrap(P, 'buildTerrain', function (f) { f.call(this); this.levels[1].dmesh.visible = this.levels[2].dmesh.visible = false; });
+  var fog = 'col = applyFog(col, vWorld, uCamPos);';
+  patch(CR.SH, 'terrainFrag', fog, 'col *= mix(vec3(0.55,0.66,0.85), vec3(1.0), smoothstep(0.2, 1.5, length(vWorld-uBall.xyz)/uBall.w));\n' + fog);
+  wrap(P, 'buildTerrain', function (f) {
+    this.shared.uBall = { value: new T.Vector4(0, -1e5, 0, 1) };
+    f.call(this); this.levels[1].dmesh.visible = this.levels[2].dmesh.visible = false;
+  });
 
   /* ---- 软阴影：4x4 双线性 PCF，不再有像素块 ---- */
   patch(CR.GLSL, 'LIGHT', 'float shadowAt(vec3 wp, vec3 n){', 'float shadowOld(vec3 wp, vec3 n){');
@@ -140,19 +151,27 @@
   /* ---- 滚动物理：手指往哪滑就往哪滚 ---- */
   CR.Physics = { step: function (S, dt) {
     var g = window.__game, p = S.pos, v = S.vel;
-    if (!S.r) { S.r = 0.45; S.inv = 0; v.set(0, 0, 10); }
+    if (!S.r) { S.r = 0.45; S.inv = 0; S.pts = 0; S.acc = 0; v.set(0, 0, 10); }
     S.inv = Math.max(0, S.inv-dt); S.dt = dt;
+    if (hold) {
+      S.steer = CR.clamp((hold.x-hold.x0)/90, -1, 1);
+      S.stick = CR.clamp((hold.y0-hold.y)/78, -1, 1);
+    }
     /* 镜头朝 +z，屏幕右方是世界 -x */
     v.x += -S.steer*55*dt; v.x *= Math.exp(-1.7*dt);
     v.x -= (height(p.x+1,p.z)-height(p.x-1,p.z))*0.5*14*dt;
     v.z = CR.clamp(v.z + (9.8*SL + S.stick*9 - v.z*0.13)*dt, 7, 34);
     p.x += v.x*dt; p.z += v.z*dt;
     var c = centre(p.z), lim = width(p.z)+9;
-    if (Math.abs(p.x-c) > lim) { p.x = c + Math.sign(p.x-c)*lim; v.x *= -0.3; }
+    if (Math.abs(p.x-c) > lim) {
+      var sd = Math.sign(p.x-c); p.x = c + sd*lim;
+      if (v.x*sd > 0) v.x *= -0.3;
+    }
     p.y = height(p.x,p.z) + S.r*0.92;
     S.speed = Math.hypot(v.x, v.z); S.heading = Math.atan2(v.x, v.z);
     S.dist += S.speed*dt; S.airborne = false; S.airHeight = 0;
     S.r = Math.min(3.6, S.r + S.speed*dt*0.0022);
+    S.pts += S.speed*dt*S.r;
     if (!g) return;
     /* 撞树：掉雪、弹开、短暂无敌，不再原地循环 */
     var tl = g.engine.treeList, rr = 0.6 + S.r*0.8;
@@ -164,7 +183,9 @@
       S.r = Math.max(0.45, S.r*0.72); S.inv = 1.2; g.shake = 0.8;
       g.engine.spawnSpray(p.x, p.y, p.z, 0, 5, v.z*0.5, 24, 40, 7);
     }
-    g.engine.spawnSpray(p.x, p.y-S.r*0.7, p.z-S.r*0.7, -v.x*0.2, 1.4, v.z*0.55, 1, 14+S.r*8, 1+S.r);
+    /* 按时间发射，高刷新率屏幕不会爆粒子 */
+    S.acc += dt*70; var n = S.acc | 0; S.acc -= n;
+    if (n) g.engine.spawnSpray(p.x, p.y-S.r*0.7, p.z-S.r*0.7, -v.x*0.2, 1.4, v.z*0.55, n, 14+S.r*8, 1+S.r);
   } };
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -176,20 +197,22 @@
     G.poseSkier = function () {
       var S = this.S, b = this.engine.skier.root, r = S.r || 0.45;
       b.position.copy(S.pos); b.scale.setScalar(r);
+      this.engine.shared.uBall.value.set(S.pos.x, S.pos.y - r*0.92, S.pos.z, r);
       if (S.speed > 0.1) b.rotateOnWorldAxis(axis.set(S.vel.z, 0, -S.vel.x).normalize(), S.speed*S.dt/r);
     };
     G.updateHud = function () {
       var S = this.S, h = this.hud, r = S.r || 0.45;
       h.speed.textContent = Math.round(S.speed*3.6);
       h.height.textContent = (2*r).toFixed(1) + ' m';
-      h.score.textContent = Math.floor(S.dist*r).toLocaleString('en-US');
+      h.score.textContent = Math.floor(S.pts || 0).toLocaleString('en-US');
     };
     G.updateCamera = function (dt) {
       var c = this.engine.camera, S = this.S, p = S.pos, r = S.r || 0.45, back = 6 + r*3.2;
       var x = CR.damp(this.camPos.x, p.x - S.vel.x*0.12, 6, dt);
       var y = Math.max(p.y + SL*back + 1.7 + r*1.3, height(x, p.z-back)+1.5);
       this.camPos.set(x, y, p.z-back); c.position.copy(this.camPos);
-      this.look.set(CR.damp(this.look.x, p.x, 9, dt), p.y - SL*10 + 1.2, p.z+10);
+      /* 俯角约 15 度，留出远山和云海 */
+      this.look.set(CR.damp(this.look.x, p.x, 9, dt), y - (back+10)*0.27, p.z+10);
       c.lookAt(this.look);
       this.shake *= Math.pow(0.02, dt);
       if (this.shake > 0.01) { c.position.x += (Math.random()-0.5)*this.shake*0.5; c.position.y += (Math.random()-0.5)*this.shake*0.4; }
