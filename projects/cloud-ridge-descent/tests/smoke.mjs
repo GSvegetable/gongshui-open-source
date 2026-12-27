@@ -32,9 +32,10 @@ assert.ok(embed.includes("kind: 'cloud-ridge-descent'"), 'embed.js must announce
 
 // --- behaviour: the terrain field must be finite and strictly downhill --
 // Load every module except the game itself, with just enough of a browser.
+// Only Vector3 is constructed at load time (45-engine-fx), so stub just that.
 const noop = () => {};
 const ctx = createContext({
-  window: {}, console, location: { search: '' },
+  window: { THREE: { Vector3: class {} } }, console, location: { search: '' },
   addEventListener: noop, document: { addEventListener: noop }
 });
 for (const m of modules.filter(m => m !== '60-game')) {
