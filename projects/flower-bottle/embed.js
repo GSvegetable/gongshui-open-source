@@ -6,7 +6,7 @@
   const runtimeUrl = new URL('../_embed/runtime.js', script.src).href;
   const load = () => {
     const api = window.GongshuiEmbedRuntime.mount({
-      script, kind: 'flower-bottle', src: './index.html', title: '瓶中花 4.0 · Flower in a Bottle',
+      script, kind: 'flower-bottle', src: './versions/3.0/index.html', title: '瓶中花 3.0 · Flower in a Bottle',
       ratio: '16 / 9', minHeight: '260px'
     });
     api.setVersion = version => {

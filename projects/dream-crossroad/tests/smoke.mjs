@@ -57,4 +57,11 @@ check('embed.js mounts the dream-crossroad work', () => {
   assert.ok(src.includes('GongshuiEmbedRuntime.mount'), 'embed.js must use the shared runtime');
 });
 
+check('the packaged walker turns the tour off and keeps the camera at eye level', () => {
+  const pck = readFileSync(path.join(ROOT, 'index.pck'));
+  const text = pck.toString('utf8');
+  assert.ok(text.includes('var touring := false'), 'the walker must not auto-tour on load');
+  assert.ok(text.includes('Vector3(0, EYE, 0)'), 'the walker must measure the look direction from eye height');
+  assert.ok(!text.includes('var touring := true'), 'the old auto-tour default is still in the pack');
+});
 console.log('Tavern 1888 smoke checks passed (' + passed + ' checks).');

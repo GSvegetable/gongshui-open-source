@@ -93,7 +93,7 @@ check('the two versions are distinct documents', () => {
 check('embed.js mounts the work and switches between v3 and v4', () => {
   const src = read(path.join(ROOT, 'embed.js'));
   assert.ok(src.includes("kind: 'flower-bottle'"), 'embed.js must declare kind: flower-bottle');
-  assert.ok(src.includes("src: './index.html'"), 'embed.js must point at ./index.html');
+  assert.ok(src.includes("src: './versions/3.0/index.html'"), 'embed.js must mount the 3.0 original by default');
   assert.ok(src.includes('./versions/3.0/index.html'), 'embed.js must map v3 to versions/3.0/');
   assert.ok(src.includes('api.setVersion'), 'embed.js must expose setVersion');
   assert.ok(src.includes('GongshuiEmbedRuntime.mount'), 'embed.js must use the shared runtime');
