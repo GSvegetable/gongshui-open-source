@@ -17,6 +17,8 @@ on:
       - "projects/flower-bottle/**"
       - "projects/dream-crossroad/**"
       - "projects/cloud-ridge-descent/**"
+      - "projects/blade-flash/**"
+      - "projects/chernobyl-corridor/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -35,6 +37,8 @@ on:
       - "projects/flower-bottle/**"
       - "projects/dream-crossroad/**"
       - "projects/cloud-ridge-descent/**"
+      - "projects/blade-flash/**"
+      - "projects/chernobyl-corridor/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -85,6 +89,8 @@ jobs:
           node --check projects/flower-bottle/embed.js
           node --check projects/dream-crossroad/embed.js
           node --check projects/cloud-ridge-descent/embed.js
+          node --check projects/blade-flash/embed.js
+          node --check projects/chernobyl-corridor/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -176,3 +182,20 @@ jobs:
           grep -q 'dream-crossroad' projects/dream-crossroad/embed.js
           node projects/dream-crossroad/tests/smoke.mjs
           node projects/cloud-ridge-descent/tests/smoke.mjs
+          test -s projects/blade-flash/index.html
+          test -s projects/blade-flash/versions/2.0/index.html
+          test -s projects/blade-flash/versions/3.0/index.html
+          test -s projects/blade-flash/README.md
+          test -s projects/blade-flash/CHANGELOG.md
+          grep -q 'pause-shim.js' projects/blade-flash/index.html
+          grep -q 'work-commands.js' projects/blade-flash/versions/2.0/index.html
+          grep -q 'blade-flash' projects/blade-flash/embed.js
+          node projects/blade-flash/tests/smoke.mjs
+          test -s projects/chernobyl-corridor/index.html
+          test -s projects/chernobyl-corridor/versions/2.0/index.html
+          test -s projects/chernobyl-corridor/versions/3.0/index.html
+          test -s projects/chernobyl-corridor/README.md
+          test -s projects/chernobyl-corridor/CHANGELOG.md
+          grep -q 'pause-shim.js' projects/chernobyl-corridor/index.html
+          grep -q 'chernobyl-corridor' projects/chernobyl-corridor/embed.js
+          node projects/chernobyl-corridor/tests/smoke.mjs

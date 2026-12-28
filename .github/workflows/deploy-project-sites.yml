@@ -29,6 +29,8 @@ on:
       - "projects/flower-bottle/**"
       - "projects/dream-crossroad/**"
       - "projects/cloud-ridge-descent/**"
+      - "projects/blade-flash/**"
+      - "projects/chernobyl-corridor/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -106,6 +108,10 @@ jobs:
           node projects/dream-crossroad/tests/smoke.mjs
           node --check projects/cloud-ridge-descent/embed.js
           node projects/cloud-ridge-descent/tests/smoke.mjs
+          node --check projects/blade-flash/embed.js
+          node projects/blade-flash/tests/smoke.mjs
+          node --check projects/chernobyl-corridor/embed.js
+          node projects/chernobyl-corridor/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -127,7 +133,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps _site/flower-bottle _site/dream-crossroad _site/cloud-ridge-descent
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps _site/flower-bottle _site/dream-crossroad _site/cloud-ridge-descent _site/blade-flash _site/chernobyl-corridor
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -155,6 +161,8 @@ jobs:
           cp -a projects/flower-bottle/. _site/flower-bottle/
           cp -a projects/dream-crossroad/. _site/dream-crossroad/
           cp -a projects/cloud-ridge-descent/. _site/cloud-ridge-descent/
+          cp -a projects/blade-flash/. _site/blade-flash/
+          cp -a projects/chernobyl-corridor/. _site/chernobyl-corridor/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -214,6 +222,14 @@ jobs:
           test -s _site/cloud-ridge-descent/index.html
           test -s _site/cloud-ridge-descent/vendor/three-r149.min.js
           test -s _site/cloud-ridge-descent/dist/cloud-ridge.html
+          test -s _site/blade-flash/embed.js
+          test -s _site/blade-flash/index.html
+          test -s _site/blade-flash/versions/2.0/index.html
+          test -s _site/blade-flash/versions/3.0/index.html
+          test -s _site/chernobyl-corridor/embed.js
+          test -s _site/chernobyl-corridor/index.html
+          test -s _site/chernobyl-corridor/versions/2.0/index.html
+          test -s _site/chernobyl-corridor/versions/3.0/index.html
           test -s _site/dream-crossroad/index.html
           test -s _site/dream-crossroad/index.wasm
           test -s _site/dream-crossroad/index.pck

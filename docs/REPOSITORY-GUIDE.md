@@ -1,7 +1,7 @@
 # Repository guide
 
 > Repository: `GSvegetable/gongshui-open-source`  
-> Updated: 2026-12-24 (A Year in the Valley added; licensing unified to MIT)
+> Updated: 2026-12-29 (Chernobyl Corridor added; three editions; 3.0 photo level 2 is the default)
 
 ## Scope and ownership
 
@@ -27,12 +27,15 @@ This repository is the source of truth for the independently developed works dis
 | 16 | Jungle Rally | `projects/jungle-rally/` | `/jungle-rally/`; race build at `/jungle-rally/versions/2.0/`; AAA build at `/jungle-rally/versions/3.0/` | 3.0.0 |
 | 17 | Pixel Radio | `projects/pixel-radio/` | `/pixel-radio/` | 1.0.0 |
 | 18 | A Year in the Valley | `projects/valley-year/` | `/valley-year/` | 1.0.0 |
-| 19 | Magnetic Switch | `projects/magnetic-switch/` | `/magnetic-switch/`; 3.0 at `/magnetic-switch/versions/3.0/` | 3.0.0 (jelly) + 2.0 metal |
+| 19 | Magnetic Switch | `projects/magnetic-switch/` | `/magnetic-switch/`; 3.0 at `/magnetic-switch/versions/3.0/` | 3.0.0 (jelly) + 2.0 metal (site default) |
 | 20 | Whale Tail | `projects/whale-tail/` | `/whale-tail/` | 1.0.0 |
 | 21 | Water Drop | `projects/water-drop/` | `/water-drop/` | 1.0.0 |
 | 22 | Stone Steps & White Flowers | `projects/stone-steps/` | `/stone-steps/`; 2.0 at `/stone-steps/versions/2.0/` | 1.0.0 / 2.0.0 |
-| 23 | Flower in a Bottle | `projects/flower-bottle/` | `/flower-bottle/`; 3.0 at `/flower-bottle/versions/3.0/` | 4.0.0 (bloom) + 3.0 original |
+| 23 | Flower in a Bottle | `projects/flower-bottle/` | `/flower-bottle/`; 3.0 at `/flower-bottle/versions/3.0/` | 4.0.0 (bloom) + 3.0 original (site default) |
 | 24 | Tavern 1888 | `projects/dream-crossroad/` | `/dream-crossroad/` | 1.0.0 (Godot 4.8 Web export, source repo GSvegetable/dream-crossroad) |
+| 25 | Cloud Ridge Descent | `projects/cloud-ridge-descent/` | `/cloud-ridge-descent/` | 1.0.0 |
+| 26 | Blade Flash | `projects/blade-flash/` | `/blade-flash/`; 2.0 at `/blade-flash/versions/2.0/`, 3.0 at `/blade-flash/versions/3.0/` | 1.0.0 - 2.0 (easter egg, default) / 3.0 |
+| 27 | Chernobyl Corridor | `projects/chernobyl-corridor/` | `/chernobyl-corridor/`; 2.0 at `/chernobyl-corridor/versions/2.0/`, 3.0 at `/chernobyl-corridor/versions/3.0/` | 1.0.0 - 3.0 (photo level 2, default) |
 
 The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js`, `work-commands.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
 

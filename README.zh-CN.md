@@ -37,13 +37,15 @@
 | 16 | **像素收音机 Pixel Radio** — 五个电台，声音全部实时合成 | [打开](https://gsvegetable.github.io/gongshui-open-source/pixel-radio/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-radio) | `1.0.0` |
 | 17 | **3_sy 双轨卡片空间** — 双轨滚动的卡片空间 | [打开](https://gsvegetable.github.io/gongshui-open-source/3-sy/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/3-sy) | `0.19.0` |
 | 18 | **山谷一年 A Year in the Valley** — 一座会过完一整年的像素河谷 | [打开](https://gsvegetable.github.io/gongshui-open-source/valley-year/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/valley-year) | `1.0.0` |
-| 19 | **磁吸 Magnetic Switch** — 靠磁力互相吸引的金属方块 | [打开](https://gsvegetable.github.io/gongshui-open-source/magnetic-switch/versions/3.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/magnetic-switch) | `3.0.0` · 2.0 |
+| 19 | **磁吸 Magnetic Switch** — 靠磁力互相吸引的金属方块 | [打开](https://gsvegetable.github.io/gongshui-open-source/magnetic-switch/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/magnetic-switch) | `3.0.0` · 2.0 |
 | 20 | **鲸尾 Whale Tail** — 大肥鱼只留下的尾鳍 | [打开](https://gsvegetable.github.io/gongshui-open-source/whale-tail/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/whale-tail) | `1.0.0` |
 | 21 | **一滴水 Water Drop** — 真的会弯折身后网格的一滴水 | [打开](https://gsvegetable.github.io/gongshui-open-source/water-drop/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/water-drop) | `1.0.0` |
 | 22 | **石阶与白花 Stone Steps & White Flowers** — 石阶、苔痕与野花 | [打开](https://gsvegetable.github.io/gongshui-open-source/stone-steps/versions/2.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/stone-steps) | `1.0.0` · 1.0 / 2.0 |
-| 23 | **瓶中花 Flower in a Bottle** — 木桌上的玻璃瓶、水与一枝白色银莲花 | [打开](https://gsvegetable.github.io/gongshui-open-source/flower-bottle/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/flower-bottle) | `1.0.0` · 3.0 / 4.0 |
+| 23 | **瓶中花 Flower in a Bottle** — 木桌上的玻璃瓶、水与一枝白色银莲花 | [打开](https://gsvegetable.github.io/gongshui-open-source/flower-bottle/versions/3.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/flower-bottle) | `1.0.0` · 3.0 / 4.0 |
 | 24 | **白教堂区酒馆 Tavern 1888** — 1888 年伦敦东区工人阶层酒馆内景 | [打开](https://gsvegetable.github.io/gongshui-open-source/dream-crossroad/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/dream-crossroad) | `1.0.0` |
 | 25 | **云脊滑降 Cloud Ridge Descent** — 黄金时刻的无尽下坡滑雪，只靠上下滑动操控 | [打开](https://gsvegetable.github.io/gongshui-open-source/cloud-ridge-descent/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/cloud-ridge-descent) | `1.0.0` |
+| 26 | **刀光 Blade Flash** - 划过屏幕的一道月牙流光，藏着画一个「G」的彩蛋 | [打开](https://gsvegetable.github.io/gongshui-open-source/blade-flash/versions/2.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/blade-flash) | `1.0.0` - 1.0 / 2.0 / 3.0 |
+| 27 | **切尔诺贝利辐射走廊 Chernobyl Corridor** - 第一人称走过一条废弃混凝土走廊，阳光穿窗成体积光束，夜晚换一支手电筒 | [打开](https://gsvegetable.github.io/gongshui-open-source/chernobyl-corridor/versions/3.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/chernobyl-corridor) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 
 ## 画廊
 

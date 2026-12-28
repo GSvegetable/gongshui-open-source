@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../../../_embed/pause-shim.js"></script>
+<script src="../../../_embed/work-commands.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>刀光 2.0 · Blade Flash</title>
+<meta name="description" content="刀光 2.0：在 1.0 的刀光上加了笔势识别与空间碎裂——快速划一个「G」字，画面会定格、裂开、把空间撕成深空再猛然合拢。刀光本身也更利落：刀身会缠绕游走，快刀在刀尖迸出锐光。色调可在详情面板切换蓝白与墨黑。">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#05040c}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+p{position:fixed;top:calc(24px + env(safe-area-inset-top,0px));width:100%;margin:0;text-align:center;color:#cfc4ee;font:14px "Songti SC",serif;letter-spacing:.4em;opacity:.5;pointer-events:none;transition:opacity .8s}
+html.gongshui-panel-controls #tone{display:none}
+button{position:fixed;right:16px;top:calc(14px + env(safe-area-inset-top,0px));width:42px;height:42px;border-radius:50%;border:1px solid #fff4;background:#0008;color:#fff;font:16px "Songti SC",serif}
+</style>
+</head>
+<body>
+<canvas></canvas><button id="tone" aria-label="切换色调">墨</button><p>快速划一道弧线</p>
+<script>
+const cv=document.querySelector('canvas'),gl=cv.getContext('webgl',{alpha:false,antialias:false}),tip=document.querySelector('p');
+if(!gl)tip.textContent='这台设备不支持 WebGL';
+const N=`precision highp float;
+float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}`;
+function prog(vs,fs){const p=gl.createProgram();for(const[t,s]of[[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))tip.textContent=gl.getShaderInfoLog(o);gl.attachShader(p,o)}
+ gl.bindAttribLocation(p,0,'a');gl.bindAttribLocation(p,1,'b');gl.linkProgram(p);return p}
+
+// 刀光本体：a=像素坐标，b=(沿刀身u, 横向v, 侵蚀e, 类型)
+const blade=prog(`attribute vec2 a;attribute vec4 b;uniform vec2 R;varying vec4 d;
+void main(){d=b;gl_Position=vec4(a.x/R.x*2.-1.,1.-a.y/R.y*2.,0,1);}`,
+N+`varying vec4 d;uniform float T;
+void main(){float u=d.x,v=d.y,e=d.z;
+ if(d.w>1.5){float x=(v-.5)*2.,wob=n(vec2(u*6.+d.x,x*2.+T*3.))-.5;
+  float wd=sqrt(u)*(1.-u)*2.4,sh=1.-smoothstep(wd*.6,wd+.02,abs(x+wob*.7*(1.-u)));
+  float t2=n(vec2(u*9.-T*6.,x*7.))*.65+n(vec2(u*22.,x*17.))*.35,a=sh*smoothstep(e*.9,e*.9+.1,t2+.06)*(1.-e*e);
+  float rim=smoothstep(.45,.9,abs(x)/(wd+.01))+pow(t2,4.)*2.;
+  gl_FragColor=vec4((vec3(.02,.15,.55)+vec3(.35,.65,1.)*rim*.65)*a,a*.6);return;}
+ if(d.w>.5){float k=pow(max(0.,1.-abs(v*2.-1.)),2.)*(1.-e);gl_FragColor=vec4(mix(vec3(.2,.5,1.),vec3(1.),k)*k*3.,k*.5);return;}
+ float w=n(vec2(u*7.-T*2.,v*5.))*.09+n(vec2(u*19.-T*4.,v*11.))*.035;
+ float f1=n(vec2(u*5.-T*5.,(v+w)*34.)),f2=n(vec2(u*11.-T*9.,(v+w)*95.));
+ float fib=f1*f1*f1*1.5+pow(f2,6.)*3.;
+ float body=exp(-v*2.8)*(1.-smoothstep(.55+f1*.35,1.,v))*(.12+smoothstep(.3,.7,f1+(1.-v)*.22));
+ float edge=exp(-pow((v-.05-w*.15)/.022,2.));
+ float er=n(vec2(u*5.,(v+w)*12.))*.3+f2*.12+u*.58;
+ float m=smoothstep(e*1.15-.12,e*1.15,er)*smoothstep(0.,.02,v)*smoothstep(0.,.16,u);
+ vec3 c=vec3(.01,.09,.5)*body*1.3+vec3(.12,.5,1.)*fib*body*1.7+vec3(.75,.93,1.)*(edge*(2.2+f2*2.)+pow(f2,9.)*body*9.);
+ c+=vec3(.3,.7,1.)*exp(-abs(er-e*1.15)*28.)*step(.01,e)*body*3.;
+ gl_FragColor=vec4(c*m*.72,clamp(body*(.3+fib*.5)+edge,0.,1.)*m);}`);
+
+// 飞沫：位置全在显卡上按时间推算，几千颗不卡
+const spray=prog(`attribute vec4 a,b;uniform vec2 R;uniform float T,D;varying float k;
+void main(){float t=T-b.x,age=t/b.y;k=(t<0.||age>1.)?0.:(1.-age)*(1.-age);t=max(t-b.w*.02,0.);
+ vec2 p=a.xy+a.zw*(1.-exp(-3.5*t))/3.5+vec2(sin(t*9.+a.x),cos(t*7.+a.y))*t*16.+vec2(0,230.*t*t);
+ gl_Position=k>0.?vec4(p.x/R.x*2.-1.,1.-p.y/R.y*2.,0,1):vec4(2,2,0,1);gl_PointSize=b.z*D*(.4+k);}`,
+`precision mediump float;varying float k;void main(){gl_FragColor=vec4(mix(vec3(.08,.35,1.),vec3(.85,.97,1.),k)*k*.7,k*.3);}`);
+const MAX=14000,pd=new Float32Array(MAX*16),pb=gl.createBuffer();let t0=performance.now()/1000,pi=0,dirty=true;
+function drop(x,y,vx,vy,birth,life,size){for(let e=0;e<2;e++)pd.set([x,y,vx,vy,birth-t0,life,size,e],pi*16+e*8);pi=(pi+1)%MAX;dirty=true}
+
+const quad=`attribute vec2 a;varying vec2 q;void main(){q=a*.5+.5;gl_Position=vec4(a,0,1);}`;
+const blur=prog(quad,`precision mediump float;varying vec2 q;uniform sampler2D S;uniform vec2 D;
+void main(){vec4 c=texture2D(S,q)*.227;
+ c+=(texture2D(S,q+D*1.385)+texture2D(S,q-D*1.385))*.316;
+ c+=(texture2D(S,q+D*3.23)+texture2D(S,q-D*3.23))*.07;gl_FragColor=c;}`);
+const comp=prog(quad,N+`varying vec2 q;uniform sampler2D S,B,C;uniform vec2 O,R;uniform float A,H,F,T,M;
+uniform float K;
+vec2 seed(vec2 c){return c+.5+(vec2(h(c),h(c+7.3))-.5)*.85;}
+vec3 cell(vec2 x){vec2 i=floor(x),id=i;float d1=9.,d2=9.;for(int j=-1;j<2;j++)for(int k=-1;k<2;k++){vec2 c=i+vec2(j,k);float d=distance(x,seed(c));if(d<d1){d2=d1;d1=d;id=c;}else if(d<d2)d2=d;}return vec3(id,d2-d1);}
+vec3 aces(vec3 x){return clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.);}
+void main(){vec2 as=vec2(R.x/R.y,1),w=(q-O)*as;float d=length(w);vec2 dir=w/(d+1e-4)/as;
+ vec2 uv=q;float edge=0.,sh=1.,gap=0.;
+ if(K>0.){vec2 X=q*as/.34,i=floor(X);gap=1.;
+  for(int j=-1;j<2;j++)for(int k=-1;k<2;k++){if(gap<.5)continue;vec2 c=i+vec2(j,k),sd=seed(c);
+   vec2 mv=(sd-O*as/.34)*K*.11+(vec2(h(c+3.1),h(c+5.7))-.5)*K*.42;float an=(h(c+9.)-.5)*K*.42;
+   vec2 Y=sd+mat2(cos(an),-sin(an),sin(an),cos(an))*(X-sd-mv);vec3 cc=cell(Y);
+   if(distance(cc.xy,c)<.5){gap=0.;uv=Y*.34/as;sh=1.+(h(c+2.)-.45)*min(K,1.)*.9;edge=(1.-smoothstep(.004,.022,cc.z))*min(1.,K*20.);}}}
+ float ring=exp(-pow((d-A)/.045,2.))*H;vec2 p=uv-dir*ring*.035,off=dir*(ring*.006+F*.0012);
+ vec3 bg=mix(vec3(.004,.006,.014),vec3(.018,.028,.06),exp(-2.*length((p-vec2(.5,.45))*as)));
+ if(p.y<.46){float z=.2/(.5-p.y);vec2 g=vec2((p.x-.5)*as.x*z,z)*5.;
+  float stone=.45+.4*n(g*3.)+.3*n(g*11.);vec2 l=abs(fract(g)-.5);stone*=1.-.6*smoothstep(.46,.5,max(l.x,l.y));
+  float fade=smoothstep(.46,.3,p.y);
+  vec3 lit=texture2D(C,vec2(p.x,p.y+.2)).rgb*1.6+texture2D(C,p).rgb;
+  bg+=(vec3(.012,.016,.028)+lit*.55+F*vec3(.02,.05,.12))*stone*fade;}
+ vec4 s=texture2D(S,p);
+ vec3 col=bg*(1.-s.a*.8)+vec3(texture2D(S,p+off).r,s.g,texture2D(S,p-off).b);
+ col+=(texture2D(B,p).rgb*.3+texture2D(C,p).rgb*vec3(.3,.55,1.))*(1.-F*.65);
+ col*=1.-F*.3;
+ col+=vec3(.3,.6,1.)*(ring*.15+pow(F,6.)*.08);
+ col=col*sh+vec3(.75,.85,1.)*edge*(.35+.8*exp(-d*2.5));
+ if(gap>.5){vec2 g=floor(q*R/3.);float neb=n(q*as*3.+T*.15)*n(q*as*8.-T*.1);
+  col=vec3(.003,.004,.01)+vec3(.1,.16,.34)*neb*neb*2.+vec3(step(.996,h(g))*h(g+1.)*1.5)+vec3(.25,.4,.8)*exp(-d*3.5)*.55;}
+ col*=1.-.35*dot(q-.5,q-.5);
+ vec3 o=pow(aces(col),vec3(.85));float l=dot(o,vec3(.22,.56,.22));o=mix(o,vec3(pow(l,1.2)*1.12),M);
+ gl_FragColor=vec4(o+(h(q*R+T)-.5)/255.,1);}`);
+
+// 高动态范围缓冲：亮部能超过 1，辉光才有层次
+const hf=gl.getExtension('OES_texture_half_float');gl.getExtension('OES_texture_half_float_linear');gl.getExtension('EXT_color_buffer_half_float');
+let TYPE=hf?hf.HALF_FLOAT_OES:gl.UNSIGNED_BYTE;
+let W,H,D,scene,half,half2,low,low2;
+function target(w,h){const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,TYPE,null);
+ for(const[k,v]of[['MIN_FILTER','LINEAR'],['MAG_FILTER','LINEAR'],['WRAP_S','CLAMP_TO_EDGE'],['WRAP_T','CLAMP_TO_EDGE']])gl.texParameteri(gl.TEXTURE_2D,gl['TEXTURE_'+k],gl[v]);
+ const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);if(TYPE!=gl.UNSIGNED_BYTE&&gl.checkFramebufferStatus(gl.FRAMEBUFFER)!=gl.FRAMEBUFFER_COMPLETE){TYPE=gl.UNSIGNED_BYTE;return target(w,h)}return{t,f,w,h}}
+function size(){D=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*D;cv.height=H*D;
+ const w=cv.width,h=cv.height;scene=target(w,h);half=target(w>>2,h>>2);half2=target(w>>2,h>>2);low=target(w>>4,h>>4);low2=target(w>>4,h>>4)}
+addEventListener('resize',size);size();
+
+const buf=gl.createBuffer(),R=(a,b)=>a+Math.random()*(b-a),now=()=>performance.now()/1000;
+let V=[];
+function tri(list){gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(list),gl.STREAM_DRAW)}
+
+// 等距重采样并平滑，手抖不会传到刀刃上
+function resample(p,m){const L=[0];for(let i=1;i<p.length;i++)L.push(L[i-1]+Math.hypot(p[i][0]-p[i-1][0],p[i][1]-p[i-1][1]));
+ let out=[],j=1;const tot=L[L.length-1];
+ for(let i=0;i<m;i++){const s=tot*i/(m-1);while(j<p.length-1&&L[j]<s)j++;const k=(s-L[j-1])/(L[j]-L[j-1]||1);
+  out.push([p[j-1][0]+(p[j][0]-p[j-1][0])*k,p[j-1][1]+(p[j][1]-p[j-1][1])*k])}
+ for(let r=0;r<5;r++)out=out.map((q,i)=>i&&i<m-1?[(out[i-1][0]+q[0]*2+out[i+1][0])/4,(out[i-1][1]+q[1]*2+out[i+1][1])/4]:q);
+ return out}
+const normal=(p,i)=>{const a=p[Math.max(0,i-1)],b=p[Math.min(p.length-1,i+1)],x=b[0]-a[0],y=b[1]-a[1],l=Math.hypot(x,y)||1;return[-y/l,x/l]};
+// 弧线外侧放锋利的刃口
+const outer=p=>{const a=p[0],b=p[p.length-1],m=p[p.length>>1];return(b[0]-a[0])*(m[1]-a[1])-(b[1]-a[1])*(m[0]-a[0])>0?1:-1};
+
+function strip(p,width,side,ero,kind,reveal=1){const m=p.length,row=i=>{const u=i/(m-1),n=normal(p,i),
+  w=Math.min(p.lim?p.lim[i]:1e4,width*Math.pow(Math.sin(Math.PI*Math.pow(Math.min(1,u/reveal),1.6)*.985+.008),.9)),o=side*w*.32,x=p[i][0]+n[0]*o,y=p[i][1]+n[1]*o;
+  return[[x,y,u,0,ero(u),kind],[x-n[0]*side*w,y-n[1]*side*w,u,1,ero(u),kind]]};
+ for(let i=0;i<m-1&&i/(m-1)<reveal;i++){const[a,b]=row(i),[c,d]=row(i+1);V.push(...a,...b,...c,...b,...d,...c)}}
+
+function needle(x,y,dx,dy,w,e){const l=Math.hypot(dx,dy)||1,nx=-dy/l*w,ny=dx/l*w,
+ A=[x-dx,y-dy,0,.5,e,1],B=[x+nx,y+ny,0,0,e,1],C=[x+dx,y+dy,0,.5,e,1],E=[x-nx,y-ny,0,1,e,1];V.push(...A,...B,...E,...B,...C,...E)}
+
+let mono=1,cur=null,trail=[],cuts=[],gobs=[],ac,auto=true;
+let bus,verb,noise;
+function audio(){if(!ac){ac=new AudioContext();const sr=ac.sampleRate;
+  const comp=ac.createDynamicsCompressor();comp.connect(ac.destination);bus=ac.createGain();bus.gain.value=.7;bus.connect(comp);
+  verb=ac.createConvolver();const ir=ac.createBuffer(2,sr*1.8,sr);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<d.length;i++)d[i]=R(-1,1)*Math.pow(1-i/d.length,3.5)}
+  verb.buffer=ir;const wet=ac.createGain();wet.gain.value=.3;verb.connect(wet).connect(comp);
+  noise=ac.createBuffer(1,sr*2,sr);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R(-1,1)}
+ ac.resume()}
+// 一个声音层：音源 → 滤波 → 包络 → 声像
+function layer(t,dur,peak,att,src,type,freqs,q,pan,wet){const g=ac.createGain(),p=ac.createStereoPanner();let out=src;
+ if(type){const f=ac.createBiquadFilter();f.type=type;f.Q.value=q;f.frequency.setValueAtTime(freqs[0],t);for(let i=1;i<freqs.length;i++)f.frequency.exponentialRampToValueAtTime(freqs[i],t+dur*i/(freqs.length-1));src.connect(f);out=f}
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(peak,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ p.pan.setValueAtTime(pan[0],t);p.pan.linearRampToValueAtTime(pan[1],t+dur);out.connect(g).connect(p).connect(bus);if(wet)p.connect(verb);
+ if(src.buffer)src.start(t,R(0,.5));else src.start(t);src.stop(t+dur+.05)}
+const nz=()=>{const s=ac.createBufferSource();s.buffer=noise;s.loop=true;return s};
+const osc=(f0,f1,t,d,type='sine')=>{const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(f1,t+d);return o};
+function sound(len,path,sp=.5){if(!ac)return;const k=Math.min(1,Math.max(0,(len-120)/1300)),t=ac.currentTime+.02,j=R(.9,1.1)*(.7+.65*sp),
+  pan=[path[0],path[path.length-1]].map(q=>(q[0]/W*2-1)*.8),hit=t+.07+k*.06;
+ // 破风
+ layer(t,(.16+k*.42)*(1.5-sp),.5+k*.4,.06+k*.05,nz(),'bandpass',[500*j,(5200-k*2600)*j,300],1.1,pan,1);
+ layer(t+.03,.1+k*.2,.25,.04,nz(),'highpass',[2500,8000*j,3000],.7,pan,0);
+ // 金属鸣响：不成整数倍的泛音，长刀更低更久
+ const base=(1750-k*950)*j;[1,1.51,2.76,4.07,5.4].forEach((m,i)=>layer(hit,(.25+k*1.1)*R(.6,1)/(1+i*.25),.09/(1+i*.4),.004,osc(base*m*R(.995,1.005),base*m*.985,hit,1),null,0,0,[pan[1],pan[1]],1));
+ // 斩击瞬间
+ layer(hit,.07,.7,.002,nz(),'highpass',[4000*j,1500],.8,[pan[1],pan[1]],1);
+ if(k>.2){layer(hit,.35+k*.6,k*1.3,.008,osc(150*j,32,hit,.35+k*.4),null,0,0,[0,0],0);
+  layer(hit,.4+k*.7,k*.7,.01,nz(),'lowpass',[1800,80],.8,[0,0],1)}
+ // 飞沫碎响
+ for(let i=0;i<8+k*34;i++){const s=hit+R(.03,.2+k*.8);layer(s,R(.015,.06),R(.03,.11),.003,nz(),'bandpass',[R(2500,9000),R(1500,6000)],6,[R(-.9,.9),0],1)}
+ // 长刀收尾的低鸣
+ if(k>.7)for(const f of[55,82.6,110.4])layer(hit+.05,1.5,.16,.08,osc(f*j,f*j*.8,hit,1.5,'triangle'),null,0,0,[0,0],1)}
+function slash(path){let len=0;for(let i=1;i<path.length;i++)len+=Math.hypot(path[i][0]-path[i-1][0],path[i][1]-path[i-1][1]);
+ if(len<70)return 0;
+ let c=resample(path,40);for(let k=0;k<2;k++)c=c.map((q,i)=>i&&i<39?[(c[i-1][0]+q[0]*2+c[i+1][0])/4,(c[i-1][1]+q[1]*2+c[i+1][1])/4]:q);
+ const v=len/Math.max(.05,path[path.length-1][2]-path[1][2]),sp=Math.min(1,Math.max(0,(v-500)/3000));
+ const p=resample(c,128),w=Math.min(190,(34+len*.13)*(1.35-.65*sp));
+ // 急弯处按曲率收窄，避免拧成一团
+ let lim=p.map((q,i)=>{const a=p[Math.max(0,i-6)],b=p[Math.min(127,i+6)],x1=q[0]-a[0],y1=q[1]-a[1],x2=b[0]-q[0],y2=b[1]-q[1],turn=Math.abs(Math.atan2(x1*y2-y1*x2,x1*x2+y1*y2)),arcl=(Math.hypot(x1,y1)+Math.hypot(x2,y2))/2;return Math.max(14,Math.min(w,arcl/(turn+1e-3)*1.1))});
+ for(let k=0;k<24;k++)lim=lim.map((v,i)=>Math.min(v,((lim[i-1]??v)+v*2+(lim[i+1]??v))/4));
+ p.lim=lim;cuts.push({p,w,side:outer(p),at:now()+.06,len,sp,hit:false});return[len,sp]}
+const toneBtn=document.getElementById('tone');
+const toggleTone=()=>{mono^=1;toneBtn.textContent=mono?'墨':'蓝'};
+toneBtn.onclick=toggleTone;
+// 宿主详情面板的「色调」按钮走同一条命令通道
+addEventListener('gongshui:work:command',ev=>{const d=ev.detail;if(d&&d.id==='tone')toggleTone()});
+const norm=path=>{const p=resample(path,48),X=p.map(q=>q[0]),Y=p.map(q=>q[1]),x0=Math.min(...X),x1=Math.max(...X),y0=Math.min(...Y),y1=Math.max(...Y);
+ return{w:x1-x0,h:y1-y0,p:p.map(q=>[(q[0]-(x0+x1)/2)/((x1-x0)/2||1),(q[1]-(y0+y1)/2)/((y1-y0)/2||1)])}};
+// 按笔势认 G：右上起笔 → 经过左侧 → 到底部 → 回到中段再往里收
+function isG(path){const n=norm(path);if(n.w<80||n.h<80||n.w>n.h*2.2)return false;
+ return[n.p,n.p.slice().reverse()].some(p=>{let L=0;p.forEach((q,i)=>{if(q[0]<p[L][0])L=i});
+  if(p[0][0]<-.25||p[0][1]>.3||!p.slice(0,L+1).some(q=>q[1]<-.6))return false;
+  const B=p.findIndex((q,i)=>i>L&&q[1]>.6);if(B<0)return false;
+  // 收笔两种都认：往里横收，或挑起后竖着拉下来
+  let far=p[B][0],high=1;return p.slice(B).some(([x,y])=>{far=Math.max(far,x);if(x>0)high=Math.min(high,y);
+   return(far>.2&&y>-.45&&y<.68&&x>-.6&&far-x>.3)||(high<.45&&high>-.6&&x>.2&&y-high>.5)})})}
+// G 彩蛋：时间定格 → 裂纹 → 空间碎开露出深空 → 猛然合拢
+let egg=null,hold=0,t0Shift=0;
+function glass(n,k){if(!ac)return;const t=ac.currentTime;
+ for(let i=0;i<n;i++){const s=t+R(0,.28)*R(0,1),f=R(1800,7500);layer(s,R(.08,.6),R(.04,.16)*k,.002,osc(f,f*.99,s,.5),null,0,0,[R(-1,1),0],1);
+  if(i%2)layer(s,R(.02,.08),.3*k,.001,nz(),'highpass',[R(3000,8000),2500],1,[R(-1,1),0],1)}
+ layer(t,1.2,1.5*k,.004,osc(90,25,t,.9),null,0,0,[0,0],1);layer(t,.35,.9*k,.002,nz(),'lowpass',[6000,120],1,[0,0],1)}
+// 定格时长会从刀光和飞沫的时钟里扣掉，恢复后接着演
+function freeze(d){cuts.forEach(c=>c.at+=d);t0+=d;if(egg)egg.paused=1}
+function shatter(t){if(!egg)return false;const a=t-egg.at;if(a<0)return false;
+ if(!egg.stage){egg.stage=1;freeze(1.65);glass(5,.35)}
+ if(a>.3&&egg.stage<2){egg.stage=2;glass(46,1);navigator.vibrate?.([60,40,120])}
+ if(a>1.35&&egg.stage<3){egg.stage=3;layer(ac.currentTime,.28,1,.25,nz(),'bandpass',[300,6000],1.5,[0,0],1)}
+ if(a>=1.65){egg=null;hit=t;O=[.5,.5];glass(14,.8);navigator.vibrate?.(90);return false}
+ const K=a<.3?.03:a<.5?1-Math.pow(1-(a-.3)/.2,4):a<1.48?1+(a-.5)*.14:1.14*(1-Math.pow((a-1.48)/.17,2));
+ draw(t,Math.max(.001,K));return true}
+function down(x,y){cur=[[x,y,now()]];trail=[{x,y,t:now()}]}
+function move(x,y){if(!cur)return;const l=cur[cur.length-1];if(Math.hypot(x-l[0],y-l[1])<4)return;cur.push([x,y,now()]);trail.push({x,y,t:now()});for(let i=0;i<14;i++)drop(x+R(-10,10),y+R(-10,10),(x-l[0])*R(0,14)+R(-90,90),(y-l[1])*R(0,14)+R(-90,90),now(),R(.2,.7),R(1,2.5))}
+function up(){if(cur&&cur.length>2){const g=slash(cur);if(g){sound(g[0],cur,g[1]);if(isG(cur)&&!egg){egg={at:now()+.32,stage:0};const xs=cur.map(q=>q[0]),ys=cur.map(q=>q[1]);O=[(Math.min(...xs)+Math.max(...xs))/2/W,1-(Math.min(...ys)+Math.max(...ys))/2/H]}}}cur=null}
+cv.onpointerdown=e=>{audio();if(auto){auto=false;cur=null}if(cur)return;tip.style.opacity=0;cv.setPointerCapture(e.pointerId);down(e.clientX,e.clientY);cv.id=e.pointerId};
+cv.onpointermove=e=>{if(String(e.pointerId)===cv.id)move(e.clientX,e.clientY)};
+cv.onpointerup=cv.onpointercancel=e=>{if(String(e.pointerId)===cv.id)up()};
+
+function pass(P,dst){gl.useProgram(P);gl.bindFramebuffer(gl.FRAMEBUFFER,dst?dst.f:null);gl.viewport(0,0,dst?dst.w:cv.width,dst?dst.h:cv.height)}
+const U=(P,n)=>gl.getUniformLocation(P,n);
+function tex(i,t){gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_2D,t.t)}
+function full(){tri([-1,-1,3,-1,-1,3]);gl.disableVertexAttribArray(1);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLES,0,3)}
+function blurTo(src,a,b){tex(0,src);pass(blur,a);gl.uniform2f(U(blur,'D'),1/a.w,0);full();tex(0,a);pass(blur,b);gl.uniform2f(U(blur,'D'),0,1/b.h);full()}
+
+let O=[.5,.5],hit=-9,last=now();
+function draw(t,K){
+ pass(comp,null);tex(0,scene);tex(1,half2);tex(2,low2);
+ const age=t-hit,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ ['S','B','C'].forEach((n,i)=>gl.uniform1i(U(comp,n),i));
+ gl.uniform1f(U(comp,'K'),K);
+ gl.uniform2f(U(comp,'O'),...O);gl.uniform2f(U(comp,'R'),cv.width,cv.height);
+ gl.uniform1f(U(comp,'A'),age*2.2);gl.uniform1f(U(comp,'H'),calm?0:Math.max(0,1-age/.45));
+ gl.uniform1f(U(comp,'F'),calm?0:Math.max(0,1-age/.3));gl.uniform1f(U(comp,'T'),t%100);gl.uniform1f(U(comp,'M'),mono);full();
+ const sk=calm?0:K>0?(K>.9?3:0):age<.45?14*(1-age/.45):0;
+ cv.style.transform=sk?`translate(${R(-sk,sk)}px,${R(-sk,sk)}px) scale(${1+sk/220})`:'';
+}
+function frame(){const t=now(),dt=Math.min(.033,t-last);last=t;V=[];
+ if(shatter(t)){requestAnimationFrame(frame);return}
+ if(t<hold){draw(t,0);requestAnimationFrame(frame);return}
+ trail=trail.filter(q=>t-q.t<.4);
+ if(trail.length>3){const p=resample(trail.map(q=>[q.x,q.y]),32);strip(p,20,outer(p),u=>(1-u)*.55,0)}
+ cuts=cuts.filter(c=>{const a=t-c.at;if(a<0)return true;if(a>1.25)return false;
+  const{p,side,w}=c;
+  if(!c.hit){c.hit=true;hit=t;const m=p[64];O=[m[0]/W,1-m[1]/H];navigator.vibrate?.(35);
+   for(let j=0;j<(10+Math.min(36,c.len*.03))*(1.7-1.3*c.sp);j++){const k=8+(Math.random()*119|0),n=normal(p,k),u=k/127,o=side*R(.1,.9),sp=R(250,850)*(.4+u);
+    gobs.push({x:p[k][0],y:p[k][1],vx:(n[1]*.85+n[0]*o)*sp,vy:(-n[0]*.85+n[1]*o)*sp,age:-u*.09,life:R(.3,.85),len:w*R(.25,.85),wd:w*R(.04,.14)})}
+   for(let j=0;j<50+Math.min(360,c.len*.2)*(.4+c.sp);j++){const k=4+(Math.random()*123|0),n=normal(p,k),tx=n[1],ty=-n[0],u=k/127,sp=R(100,1100)*(.3+u)*(.5+c.sp),o=R(-.15,1)*side*R(.2,1),back=R(-.1,.5)*w;
+    for(let i=0;i<14;i++)drop(p[k][0]-n[0]*side*back+R(-7,7),p[k][1]-n[1]*side*back+R(-7,7),
+     (tx*.8+n[0]*o)*sp+R(-70,70),(ty*.8+n[1]*o)*sp+R(-70,70),t+u*.09+R(0,.05),R(.25,1.3)*R(.5,1),Math.random()<.04?R(3,5):R(1,2))}}
+  const reveal=Math.min(1,.12+a/((.07+c.len/16000)*(1.9-1.5*c.sp))),ero=Math.max(0,(a-.22)/.95);
+  // z<0 在刀身后面，z>0 在前面
+  const coil=(ph,front)=>{const q=p.map((v,i)=>{const n=normal(p,i),u=i/127,o=side*w*Math.sin(u*8.5+ph-a*9)*.55*Math.sin(Math.PI*u)-side*w*.2;return[v[0]+n[0]*o,v[1]+n[1]*o]});
+   const m=Math.floor(Math.min(1,a/.14)*127);let i0=0;
+   for(let i=1;i<=m;i++){const f=Math.cos(i/127*8.5+ph-a*9)>0;if(f!==front||i==m){if(i-i0>3&&(Math.cos((i0+i)/254*8.5+ph-a*9)>0)===front){const seg=q.slice(i0,i+1);seg.lim=p.lim.slice(i0,i+1);strip(seg,w*(front?.2:.13),side,u=>Math.min(1,ero*1.2+(front?.05:.35)),0)}i0=i}
+    else if((Math.cos((i0+.5)/127*8.5+ph-a*9)>0)!==front)i0=i}};
+  coil(0,false);coil(3.1,false);
+  strip(p,w,side,u=>ero,0,reveal);
+  coil(0,true);coil(3.1,true);
+  if(a>.12&&!c.stop){c.stop=1;if(c.len>600&&!egg){hold=t+.09;freeze(.09)}}
+  // 外圈与内圈两缕游丝，让刀光有厚度
+  for(const[off,wd,lag]of[[.16,.3,.02],[-.42,.5,.05]]){if(a<lag)continue;
+   const q=p.map((v,i)=>{const n=normal(p,i),o=side*w*off*Math.sin(Math.PI*i/127);return[v[0]+n[0]*o,v[1]+n[1]*o]});
+   q.lim=p.lim;strip(q,w*wd,side,u=>Math.min(1,ero*1.3+.2),0,Math.min(1,.1+(a-lag)/.11))}
+  // 快刀在刀尖迸出一道锐光
+  if(c.sp>.5&&a<.16){const e=p[127],q=p[112],dx=e[0]-q[0],dy=e[1]-q[1],l=Math.hypot(dx,dy)||1,n=c.sp*260;needle(e[0],e[1],dx/l*n,dy/l*n,5*c.sp,a/.16)}
+  return true});
+
+ gobs=gobs.filter(o=>{o.age+=dt;if(o.age<0)return true;if(o.age>o.life)return false;const k=Math.pow(.04,dt);o.vx*=k;o.vy=o.vy*k+650*dt;o.x+=o.vx*dt;o.y+=o.vy*dt;
+  const l=Math.hypot(o.vx,o.vy)||1,dx=o.vx/l,dy=o.vy/l,len=o.len*Math.min(1,.3+o.age*9),wx=-dy*o.wd,wy=dx*o.wd,e=o.age/o.life,
+   h=[o.x+dx*len*.3,o.y+dy*len*.3],q=[o.x-dx*len*.7,o.y-dy*len*.7];
+  const A=[h[0]+wx,h[1]+wy,0,0,e,2],B=[h[0]-wx,h[1]-wy,0,1,e,2],C=[q[0]+wx,q[1]+wy,1,0,e,2],E=[q[0]-wx,q[1]-wy,1,1,e,2];V.push(...A,...B,...C,...B,...E,...C);return true});
+
+ pass(blade,scene);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+ if(V.length){gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);tri(V);
+  gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,2,gl.FLOAT,false,24,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,24,8);
+  gl.uniform2f(U(blade,'R'),W,H);gl.uniform1f(U(blade,'T'),t%100);gl.drawArrays(gl.TRIANGLES,0,V.length/6)}
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.useProgram(spray);gl.bindBuffer(gl.ARRAY_BUFFER,pb);
+ if(dirty){gl.bufferData(gl.ARRAY_BUFFER,pd,gl.DYNAMIC_DRAW);dirty=false}
+ gl.enableVertexAttribArray(0);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(0,4,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,16);
+ gl.uniform2f(U(spray,'R'),W,H);gl.uniform1f(U(spray,'T'),t-t0);gl.uniform1f(U(spray,'D'),D);
+ gl.drawArrays(gl.LINES,0,MAX*2);gl.drawArrays(gl.POINTS,0,MAX*2);gl.disable(gl.BLEND);
+ blurTo(scene,half,half2);blurTo(half2,low,low2);
+ draw(t,0);
+ requestAnimationFrame(frame)}
+
+setTimeout(()=>{if(!auto)return;let i=0;const at=u=>[W*(.1+.8*u),H*(.64-.22*u-Math.sin(u*Math.PI)*.17)];
+ down(...at(0));(function step(){if(!auto)return;move(...at(++i/14));i<14?requestAnimationFrame(step):up()})()},600);
+if(gl)frame();
+</script>
+</body>
+</html>
