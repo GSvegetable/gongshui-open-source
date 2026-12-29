@@ -130,11 +130,24 @@ window.CF = window.CF || {};
         idx.push(a, c, b, b, c, d);
       }
     }
+    /* 背面不是简单翻转同一张零厚度纸片：复制一层向内偏移的薄壳，
+       保持相同 UV / 法线 / 燃烧场，让花瓣从侧面看也有真实厚度。 */
+    var backArr = new Float32Array(arr.length), backIdx = idx.slice();
+    for (var bi = 0; bi < n; bi++) {
+      var bo = bi * 9, bp = bi * 3;
+      backArr[bo] = geo.P[bp] - geo.NR[bp] * 0.009;
+      backArr[bo + 1] = geo.P[bp + 1] - geo.NR[bp + 1] * 0.009;
+      backArr[bo + 2] = geo.P[bp + 2] - geo.NR[bp + 2] * 0.009;
+      backArr[bo + 3] = geo.NR[bp]; backArr[bo + 4] = geo.NR[bp + 1]; backArr[bo + 5] = geo.NR[bp + 2];
+      backArr[bo + 6] = geo.UV[bi * 2]; backArr[bo + 7] = geo.UV[bi * 2 + 1];
+      backArr[bo + 8] = geo.AO[bi];
+    }
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
     var ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
+    var backBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, backBuf); gl.bufferData(gl.ARRAY_BUFFER, backArr, gl.STATIC_DRAW);
+    var backIb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, backIb); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(backIdx), gl.STATIC_DRAW);
 
-    /* 花瓣不是零厚度纸片：只沿外轮廓补一圈极薄的侧壁。
-       正反瓣面仍共用同一张曲面，侧壁跟随局部法线向内收，避免出现硬塑料般的厚边。 */
+    /* 侧壁连接两层薄壳；边缘厚度随网格法线向内收，不做成硬塑料包边。 */
     var sideArr = [], sideIdx = [];
     function addRim(edge, outward) {
       var base = sideArr.length / 9;
@@ -145,7 +158,7 @@ window.CF = window.CF || {};
         var ox = outward[0], oy = outward[1], oz = outward[2];
         var ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
         sideArr.push(px, py, pz, ox, oy, oz, UV[uk], UV[uk + 1], AO[vi]);
-        sideArr.push(px - nx * 0.006, py - ny * 0.006, pz - nz * 0.006,
+        sideArr.push(px - nx * 0.009, py - ny * 0.009, pz - nz * 0.009,
           ox, oy, oz, UV[uk], UV[uk + 1], AO[vi]);
         if (e > 0) {
           var a = base + (e - 1) * 2, b = a + 1, c = base + e * 2, d = c + 1;
@@ -167,6 +180,7 @@ window.CF = window.CF || {};
     var sideIb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sideIb);
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(sideIdx), gl.STATIC_DRAW);
     return { buf: buf, ib: ib, count: idx.length,
+      backMesh: { buf: backBuf, ib: backIb, count: idx.length },
       sideMesh: { buf: sideBuf, ib: sideIb, count: sideIdx.length } };
   }
 

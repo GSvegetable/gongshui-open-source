@@ -1,4 +1,4 @@
-// Zero-dependency structure checks for Cold Kindling (2.1.0, multi-file).
+// Zero-dependency structure checks for Cold Kindling (2.3.0, multi-file).
 // Run with: node tests/smoke.mjs
 import { existsSync, readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
@@ -54,7 +54,13 @@ for (const ring of ["id: 'outer', count: 5", "id: 'mid', count: 5", "id: 'inner'
   assert.ok(src.flower.includes(ring), 'petal whorl present: ' + ring);
 }
 assert.ok(src.flower.includes('notch'), 'petals carry a notched tip');
-assert.ok(src.flower.includes('recurve'), 'petals recurve at the tip');\nassert.ok(src.flower.includes('sideMesh'), 'petals carry a thin physical rim');\nassert.ok(src.flower.includes('px - nx * 0.006'), 'petal rims are inset along the surface normal');\nassert.ok(src.engine.includes('if (p.geo.sideMesh) bindPetal(p.geo.sideMesh);'), 'petal rims use the same burn shader as the surface');\nassert.ok(src.shaders.includes('float edgeThin = smoothstep(0.30, 0.98, av);'), 'thin petal edges transmit more back light');
+assert.ok(src.flower.includes('recurve'), 'petals recurve at the tip');
+assert.ok(src.flower.includes('sideMesh'), 'petals carry a thin physical rim');
+assert.ok(src.flower.includes('px - nx * 0.009'), 'petal rims connect the two thin shells');
+assert.ok(src.flower.includes('backMesh: { buf: backBuf'), 'petals have a separately offset underside shell');
+assert.ok(src.engine.includes('if (p.geo.backMesh) bindPetal(p.geo.backMesh);'), 'underside shell uses the same burn shader as the surface');
+assert.ok(src.engine.includes('if (p.geo.sideMesh) bindPetal(p.geo.sideMesh);'), 'petal rims use the same burn shader as the surface');
+assert.ok(src.shaders.includes('float edgeThin = smoothstep(0.30, 0.98, av);'), 'thin petal edges transmit more back light');
 assert.ok(src.engine.includes('resolveCollisions'), 'flying petals resolve collisions');
 assert.ok(src.engine.includes('U.mulberry32(20261230)'), 'motion randomness is seeded and repeatable');
 assert.ok(src.engine.includes('var schedule = [SCHEDULE[0]].concat(order)'), 'the hero petal stays first while the remaining release order is shuffled');
@@ -70,4 +76,4 @@ assert.ok(embed.includes('../_embed/runtime.js'), 'embed.js must load the shared
 assert.ok(embed.includes("kind: 'coldfire'"), 'embed.js must announce its kind');
 assert.ok(embed.includes("src: './index.html'"), 'embed.js must mount the entry page');
 
-console.log('Cold Kindling 2.2.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
+console.log('Cold Kindling 2.3.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
