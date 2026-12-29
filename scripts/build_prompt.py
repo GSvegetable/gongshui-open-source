@@ -34,6 +34,7 @@ DELIVERY = {
     "vite-project": "输出一个完整的 Vite + React 工程（npm install 之后 npm run build 得到 dist/）",
     "godot-project": "输出一个完整的 Godot 4.x 工程（可在编辑器里直接 F5 运行）",
     "webgl2-single-file": "只输出一个完整的 index.html（WebGL2 + 内联着色器 + 内联 JS）",
+    "webgl1-multi-file": "只输出 index.html 加上 js/ 下的六个普通脚本（不用 ES module、不用构建工具）",
 }
 
 

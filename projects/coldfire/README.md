@@ -6,7 +6,7 @@
 |---|---|
 | 在线演示 | <https://gsvegetable.github.io/gongshui-open-source/coldfire/> |
 | 源码 | <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire> |
-| 版本 | 2.6.0 |
+| 版本 | 2.6.1 |
 | 文件大小 | 入口约 1.2 KB，`js/` 六个经典脚本合计约 92 KB，零外部资源 |
 
 ## 操作
@@ -35,6 +35,18 @@
 - **粒子有方向**：飞行花瓣的余烬继承花瓣自身速度（跟随系数 0.88）再叠上扬力与缓慢涡流，寿命 3–5.6 秒，形成拖着往上飘的尾迹；原地烧的花瓣只轻微上扬。发光粒子池上限 6400。烟与灰片画在叠加的 Canvas 2D 上。
 - **暂停协议**：页面最前面引入 `_embed/pause-shim.js`，卡片滚出屏幕时渲染循环立刻停住。
 
+## 提示词
+
+这件作品带一份提示词：复制它，发给任何一个会写代码的 AI，它就会给你一朵同样的冷焰
+（`index.html` + `js/` 六个普通脚本，零素材，双击就能跑）。
+
+- [PROMPT.md](PROMPT.md) —— 提示词全文（中英双版）、复刻件与原作的差别、验收清单
+- [prompt.zh.txt](prompt.zh.txt) / [prompt.en.txt](prompt.en.txt) —— 提示词正文的唯一真源（2.6.0）
+- [prompt.js](prompt.js) —— 同一份正文的机器可读版本（window.gongshuiPrompts["coldfire"]）
+
+宫水.com 作品详情面板里的「复制提示词」按钮用的就是这份文本，改提示词后运行
+`python3 scripts/build_prompt.py` 重新生成，三处同步。
+
 ## 文件
 
 ```text
@@ -46,9 +58,11 @@ js/fx.js         余烬/冷焰点精灵池、烟与灰片
 js/engine.js     时间线、脱离/飞行/避让、主控花瓣、粒子发射
 js/main.js       WebGL 初始化、相机、主循环、调试接口
 embed.js         共享运行时的单脚本嵌入入口
-prompt.zh.txt    中文 AI 提示词（真源，仍是 1.0.0 的数值，待视觉定稿后同步）
-prompt.en.txt    英文 AI 提示词（真源，同上）
-spec.json        提示词里写死的常量清单（同上）
+prompt.zh.txt    中文 AI 提示词（真源，2.6.0）
+prompt.en.txt    英文 AI 提示词（真源，2.6.0）
+spec.json        提示词里写死的常量清单（check_prompts.py 拿它跟源码对账）
+prompt.js        提示词正文的机器可读版本（生成物）
+PROMPT.md        提示词文档（中英双版，生成物）
 tests/smoke.mjs  零依赖结构检查
 CHANGELOG.md     版本记录
 ```

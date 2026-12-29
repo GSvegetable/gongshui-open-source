@@ -1,5 +1,16 @@
 # Changelog
 
+## 2.6.1 — 2026-12-30
+
+### Prompts
+- AI 提示词同步到 2.6.0 源码：花瓣真实薄壳（0.009）+ 侧壁、逐片方位角 / 径向 / 高度抖动与色差、花心改为花托 + 子房 + 三裂柱头、花粉金花药、引擎固定种子 mulberry32(20261230)、逐层脱落（外→中→内→最内，层内打乱，间隔 0.48·(0.64+0.90·rand)，层间停 0.16+0.22·rand）、共享阵风与低惯性飘落、粒子发射率（300 / 190 / 250）、椭圆烟团与多边形灰屑；spec.json 的常量逐字写进中英文两版，正文里没有链接与代码围栏。
+- 新增 prompt.js、PROMPT.md 与站点 prompts/coldfire.json（由 scripts/build_prompt.py 生成），宫水.com 冷焰详情面板加「复制提示词」按钮。
+- scripts/check_prompts.py 支持单件作品在 spec.json 里用 promptMax 放宽 12000 字符上限；scripts/build_prompt.py 补上 webgl1-multi-file 的交付说明。
+
+### Validation
+- node scripts/quality-gate.mjs、node projects/coldfire/tests/smoke.mjs、python3 scripts/check_prompts.py 通过，冷焰无 warning。
+- 站点 node --test 通过：data-prompt-copy="coldfire" 对应 prompts/coldfire.json。
+
 ## 2.6.0 — 2026-12-30
 
 ### Changed
@@ -74,7 +85,7 @@
 - `README.md` 与 `tests/smoke.mjs` 按多文件结构重写。
 
 ### Known
-- `prompt.zh.txt` / `prompt.en.txt` / `spec.json` 的 constants 仍是 1.0.0 的数值（19 片 / 96 根 / 24 秒等），等视觉定稿后统一重写。
+- prompt.zh.txt / prompt.en.txt / spec.json 的 constants 仍是 1.0.0 的数值（19 片 / 96 根 / 24 秒等），等视觉定稿后统一重写。
 
 ## 1.0.0 — 2026-12-29
 

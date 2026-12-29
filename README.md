@@ -51,7 +51,7 @@ GitHub Pages site. Every work below is one click from this page.
 
 ## AI prompts
 
-All 27 works ship an AI prompt (`projects/<work>/PROMPT.md`, Chinese and English): copy it,
+All 28 works ship an AI prompt (`projects/<work>/PROMPT.md`, Chinese and English): copy it,
 paste it into a coding AI, and the AI rebuilds the piece. Every number comes from the source,
 and `scripts/check_prompts.py` keeps the two in sync.
 

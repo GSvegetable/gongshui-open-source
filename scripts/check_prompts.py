@@ -11,6 +11,9 @@ Three rules, all of them objective:
 3. Every number the spec states must be traceable to the work's source. Numbers
    that cannot be found are reported (not fatal) so a human can look at them.
 
+A work whose spec.json carries "promptMax" raises the 12000-character cap to that
+number: a multi-file work has more surfaces to describe than a single page.
+
 Run from the works repository root:
 
     python3 scripts/check_prompts.py
@@ -27,7 +30,7 @@ PROJECTS = ROOT / "projects"
 FENCE = chr(96) * 3
 MIN_ZH = 900
 MIN_EN = 900
-MAX = 12000
+MAX = 12000  # default cap; a work may raise it with spec.json "promptMax"
 
 problems = []
 warnings = []
@@ -77,8 +80,9 @@ for folder in sorted(PROJECTS.iterdir()):
         problems.append(slug + ": Chinese prompt is only " + str(len(zh)) + " characters, too thin to rebuild a work")
     if len(en) < MIN_EN:
         problems.append(slug + ": English prompt is only " + str(len(en)) + " characters, too thin to rebuild a work")
-    if len(zh) > MAX or len(en) > MAX:
-        problems.append(slug + ": a prompt is longer than " + str(MAX) + " characters")
+    limit = int(spec.get("promptMax") or MAX)
+    if len(zh) > limit or len(en) > limit:
+        problems.append(slug + ": a prompt is longer than " + str(limit) + " characters")
     if zh == en:
         problems.append(slug + ": the English prompt is a copy of the Chinese one")
 
