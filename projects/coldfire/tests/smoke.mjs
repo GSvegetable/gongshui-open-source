@@ -93,7 +93,7 @@ assert.ok(src.engine.includes('var releaseGroups = [[1, 2, 3, 4], [5, 6, 7, 8, 9
 assert.ok(src.engine.includes('group[oi] = group[oj]'), 'release order is randomized within each petal layer');
 assert.ok(src.engine.includes('if (s === 4 || s === 9 || s === 14)'), 'layer transitions have natural breathing gaps');
 assert.ok(src.engine.includes('var sharedGust ='), 'falling petals respond to a shared, coherent air current');
-assert.ok(src.engine.includes('var schedule = [SCHEDULE[0]].concat(order)'), 'the hero petal stays first while the remaining release order is shuffled');
+assert.ok(src.engine.includes('var schedule = [SCHEDULE[0]], nextDetach = DET0'), 'the hero petal remains the first release');
 assert.ok(src.engine.includes('flutterAngle'), 'free petals use damped flutter rather than continuous spinning');
 assert.ok(src.engine.includes('syncFreePetalModel(a); syncFreePetalModel(b);'), 'collision corrections refresh petal transforms before surface sampling');
 assert.ok(src.engine.includes("type: 'hero'"), 'one petal flies at the viewer and burns open in the middle');
