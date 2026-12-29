@@ -442,7 +442,7 @@ window.CF = window.CF || {};
       var dx = p.pos[0] - tmpC[0], dy = p.pos[1] - tmpC[1], dz = p.pos[2] - tmpC[2];
       var hr = Math.hypot(dx, dz);
       if (dy < 0.50 && hr < 1.20) {
-        var push = (1.20 - hr) * Math.min(1, 8 * (1 / 60));
+        var push = (1.20 - hr) * (1 - Math.exp(-8 * dt));
         if (hr > 1e-4) {
           p.pos[0] += dx / hr * push; p.pos[2] += dz / hr * push;
           var vn = p.vel[0] * dx / hr + p.vel[2] * dz / hr;
