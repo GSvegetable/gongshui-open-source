@@ -53,7 +53,7 @@ window.CF = window.CF || {};
   var coreM = M4.ident(), coreChar = 0;
   var stScale = 1, coreScale = 1, sepalScale = 1;
   var pointer = { x: 0, y: 0, vx: 0, vy: 0, has: false, lt: 0 };
-  var rnd = Math.random;
+  var rnd = U.mulberry32(20261230);
 
   var tmpP = [0, 0, 0], tmpN = [0, 0, 0], tmpW = [0, 0, 0], tmpD = [0, 0, 0], tmpC = [0, 0, 0], tmpS = [0, 0];
 
@@ -94,6 +94,7 @@ window.CF = window.CF || {};
   /* ================= 初始化 ================= */
   function init(opts) {
     gl = opts.gl; progs = opts.programs; cam = opts.cam; fx = opts.fx;
+    rnd = U.mulberry32(20261230);
     var F = CF.Flower.build(gl);
     petals = F.petals; sepals = F.sepals; stamens = F.stamens; core = F.core;
 
@@ -105,11 +106,21 @@ window.CF = window.CF || {};
       p.m = null; p.pos = [0, 0, 0]; p.pos0 = [0, 0, 0]; p.vel = [0, 0, 0];
       p.R = null; p.q0 = null; p.heroQf = null; p.peel = 0.5; p.burnStart = 1e9; p.burnDur = 2; p.spotOn = false;
       p.accE = 0; p.accG = 0; p.accS = 0; p.accF = 0; p.burstA = false; p.burstB = false;
-      p.angAxis = [0, 1, 0]; p.angVel = 1; p.bobPh = rnd() * 6.283; p.nearT = 0;
+      p.angAxis = [0, 1, 0]; p.angVel = 0; p.spinAngle = 0; p.spinRate = 0;
+      p.flutterAxis = [1, 0, 0]; p.flutterPhase = 0; p.flutterAmp = 0; p.flutterRate = 0;
+      p.airPhase = rnd() * 6.283; p.peelDone = false; p.Rflight = null; p.peelR0 = null;
+      p.bobPh = rnd() * 6.283; p.nearT = 0;
     }
-    for (var s = 0; s < SCHEDULE.length; s++) {
-      var e = SCHEDULE[s], pp = petals[e.i];
-      pp.type = e.type; pp.detachAt = DET0 + s * DET_STEP;
+    var order = SCHEDULE.slice(1);
+    for (var oi = order.length - 1; oi > 0; oi--) {
+      var oj = Math.floor(rnd() * (oi + 1)), swap = order[oi];
+      order[oi] = order[oj]; order[oj] = swap;
+    }
+    var schedule = [SCHEDULE[0]].concat(order), nextDetach = DET0;
+    for (var s = 0; s < schedule.length; s++) {
+      var e = schedule[s], pp = petals[e.i];
+      pp.type = e.type; pp.detachAt = nextDetach;
+      if (s > 0) nextDetach += DET_STEP * (0.82 + rnd() * 0.36);
     }
     for (var j = 0; j < stamens.length; j++) {
       stamens[j].relAt = ST_BASE + j * ST_STEP + (rnd() - 0.5) * 0.05;
@@ -120,10 +131,13 @@ window.CF = window.CF || {};
   }
 
   function resetCycle() {
+    rnd = U.mulberry32(20261230);
+    coreAcc = 0; coreAccS = 0;
     for (var i = 0; i < petals.length; i++) {
       var p = petals[i];
       p.state = 0; p.age = 0; p.burn = 0; p.th = -9; p.spot[2] = -1; p.spotOnly = 0;
       p.burstA = false; p.burstB = false; p.accE = p.accG = p.accS = p.accF = 0;
+      p.peelDone = false; p.Rflight = null; p.peelR0 = null; p.spinAngle = 0;
       p.burnStart = 1e9;
     }
     for (var j = 0; j < stamens.length; j++) { stamens[j].state = 0; stamens[j].age = 0; stamens[j].sc = 1; }
@@ -276,22 +290,32 @@ window.CF = window.CF || {};
       p.burnStart = HERO_BURN_T; p.burnDur = HERO_BURN_DUR;
       p.spot = [0.56, 0.02, 0]; p.spotOnly = 1;
     } else {
-      var rd = rnd();
       if (p.type === 'fly') {
-        var sp = 0.46 + rnd() * 0.30, up = 0.10 + rnd() * 0.16, tg2 = (rnd() - 0.5) * 0.22;
+        var sp = 0.34 + rnd() * 0.24, up = 0.105 + rnd() * 0.105, tg2 = (rnd() - 0.5) * 0.16;
         p.vel = [p.radH[0] * sp + p.tang[0] * tg2, up, p.radH[2] * sp + p.tang[2] * tg2];
-        p.peel = 0.50;
-        p.burnStart = 0.50 + 0.30 + rnd() * 1.05;
-        p.burnDur = 1.55 + rnd() * 0.65;
+        p.peel = 0.28 + rnd() * 0.10;
+        p.burnStart = 0.42 + rnd() * 1.10;
+        p.burnDur = 1.65 + rnd() * 0.75;
       } else {
-        p.vel = [p.radH[0] * 0.22, 0.025, p.radH[2] * 0.22];
-        p.peel = 0.50;
-        p.burnStart = 0.50 + 0.45 + rnd() * 0.5;
-        p.burnDur = 1.7 + rnd() * 0.5;
+        var nearSp = 0.14 + rnd() * 0.10, nearTan = (rnd() - 0.5) * 0.08;
+        p.vel = [p.radH[0] * nearSp + p.tang[0] * nearTan, 0.045 + rnd() * 0.045, p.radH[2] * nearSp + p.tang[2] * nearTan];
+        p.peel = 0.30 + rnd() * 0.10;
+        p.burnStart = 0.50 + rnd() * 0.55;
+        p.burnDur = 1.8 + rnd() * 0.55;
       }
       var ax = [rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1];
       p.angAxis = U.vnorm(ax);
-      p.angVel = (0.22 + rnd() * 0.48) * (rnd() < 0.5 ? 1 : -1);
+      p.angVel = 0;
+      p.spinRate = (0.30 + rnd() * 0.55) * (rnd() < 0.5 ? -1 : 1);
+      p.spinAngle = 0;
+      p.flutterAxis = U.vnorm([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
+      p.flutterPhase = rnd() * 6.283;
+      p.flutterAmp = 0.10 + rnd() * 0.16;
+      p.flutterRate = 2.0 + rnd() * 2.2;
+      p.airPhase = rnd() * 6.283;
+      p.peelDone = false;
+      p.Rflight = null;
+      p.peelR0 = M4.rot3(p.R);
       p.spotOn = (p.ring === 'outer' && p.type === 'fly');
       if (p.spotOn) {
         var su = 0.45 + rnd() * 0.22, sv = (rnd() * 2 - 1) * 0.35;
@@ -322,29 +346,36 @@ window.CF = window.CF || {};
     p.age += dt;
     var peel = p.peel;
     if (p.age < peel) {
-      var k = p.age / peel, e = 1 - Math.pow(1 - k, 2.1);
-      var radOut = p.type === 'near' ? 0.28 : 0.22, upOut = p.type === 'near' ? 0.18 : 0.14;
+      var k = p.age / peel, e = k * k * (3 - 2 * k);
+      var radOut = p.type === 'near' ? 0.075 : 0.095, upOut = p.type === 'near' ? 0.045 : 0.065;
       p.pos[0] = p.pos0[0] + p.radH[0] * radOut * e;
       p.pos[1] = p.pos0[1] + upOut * e;
       p.pos[2] = p.pos0[2] + p.radH[2] * radOut * e;
-      p.R = M4.mul(M4.axisAngle(p.peelAxis[0], p.peelAxis[1], p.peelAxis[2], -0.32 * e), p.R);
+      p.R = M4.mul(M4.axisAngle(p.peelAxis[0], p.peelAxis[1], p.peelAxis[2], -0.18 * e), p.peelR0);
     } else {
-      /* 空气动力学简化：脱离初期保留上扬惯性，随后由重力接管；微风只轻推，不主导轨迹 */
-      var liftFade = Math.exp(-Math.max(0, p.age - peel) * 1.25);
-      var gravity = p.type === 'fly' ? 0.58 : 0.46;
-      var buoyancy = (p.type === 'fly' ? 0.16 : 0.08) * liftFade;
-      p.vel[1] += (buoyancy - gravity + 0.018 * Math.sin(time * 0.72 + p.bobPh)) * dt;
-      p.vel[0] += 0.018 * Math.sin(time * 0.43 + p.bobPh) * dt;
-      p.vel[2] += 0.014 * Math.cos(time * 0.37 + p.bobPh * 1.3) * dt;
-      var drag = p.type === 'fly' ? 0.78 : 1.75;
-      var dr = Math.exp(-drag * dt);
-      p.vel[0] *= dr; p.vel[1] *= Math.exp(-0.16 * dt); p.vel[2] *= dr;
+      /* 薄花瓣的低惯性飞行：弱风持续改变方向，阻力让速度逐渐收敛，重力最终接管。 */
+      if (!p.peelDone) { p.Rflight = M4.rot3(p.R); p.peelDone = true; }
+      var freeAge = Math.max(0, p.age - peel);
+      var liftFade = Math.exp(-freeAge * 1.05);
+      var windX = 0.020 * Math.sin(time * 0.47 + p.airPhase) + 0.009 * Math.sin(p.pos[1] * 2.4 + p.airPhase);
+      var windZ = 0.017 * Math.cos(time * 0.39 + p.airPhase * 1.31) + 0.007 * Math.sin(p.pos[0] * 2.1 - p.airPhase);
+      var gravity = p.type === 'fly' ? 0.43 : 0.40;
+      var buoyancy = (p.type === 'fly' ? 0.105 : 0.065) * liftFade;
+      var flutterLift = Math.max(0, Math.sin(freeAge * p.flutterRate + p.flutterPhase)) * p.flutterAmp * 0.10;
+      p.vel[0] += windX * dt;
+      p.vel[1] += (buoyancy + flutterLift - gravity) * dt;
+      p.vel[2] += windZ * dt;
+      var speed = Math.hypot(p.vel[0], p.vel[1], p.vel[2]);
+      var drag = Math.exp(-(0.62 + Math.min(0.72, speed * 0.42)) * dt);
+      p.vel[0] *= drag; p.vel[1] *= drag; p.vel[2] *= drag;
       p.pos[0] += p.vel[0] * dt; p.pos[1] += p.vel[1] * dt; p.pos[2] += p.vel[2] * dt;
-      /* 轻微翻面：自转随空气阻力逐渐衰减，避免像陀螺一样连续滚动 */
-      var axv = p.angAxis;
-      var wobble = 0.82 + 0.18 * Math.sin(p.age * 2.1 + p.bobPh);
-      p.R = M4.mul(M4.axisAngle(axv[0], axv[1], axv[2], p.angVel * wobble * dt), p.R);
-      p.angVel *= Math.exp(-1.05 * dt);
+      /* 不是持续自旋：一次缓慢翻面叠加不规则的轻微扑动。 */
+      p.spinRate *= Math.exp(-0.72 * dt);
+      p.spinAngle += p.spinRate * dt;
+      var spin = M4.axisAngle(p.angAxis[0], p.angAxis[1], p.angAxis[2], p.spinAngle);
+      var flutterAngle = Math.sin(freeAge * p.flutterRate + p.flutterPhase) * p.flutterAmp * Math.exp(-freeAge * 0.10);
+      var flutter = M4.axisAngle(p.flutterAxis[0], p.flutterAxis[1], p.flutterAxis[2], flutterAngle);
+      p.R = M4.mul(flutter, M4.mul(spin, p.Rflight));
     }
     p.m = M4.mul(M4.translate(p.pos[0], p.pos[1], p.pos[2]), M4.mul(p.R, M4.translate(-p.cent[0], -p.cent[1], -p.cent[2])));
   }
@@ -397,7 +428,12 @@ window.CF = window.CF || {};
   }
 
   /* 飞行中的花瓣互相让位，也不许穿过花身 */
-  function resolveCollisions() {
+  function syncFreePetalModel(p) {
+    p.m = M4.mul(M4.translate(p.pos[0], p.pos[1], p.pos[2]),
+      M4.mul(p.R, M4.translate(-p.cent[0], -p.cent[1], -p.cent[2])));
+  }
+
+  function resolveCollisions(dt) {
     var i, j;
     U.xf(flowerM, 0, 0.20, 0, tmpC);
     for (i = 0; i < petals.length; i++) {
@@ -406,7 +442,7 @@ window.CF = window.CF || {};
       var dx = p.pos[0] - tmpC[0], dy = p.pos[1] - tmpC[1], dz = p.pos[2] - tmpC[2];
       var hr = Math.hypot(dx, dz);
       if (dy < 0.50 && hr < 1.20) {
-        var push = (1.20 - hr) * Math.min(1, 8 * (1 / 60));
+        var push = (1.20 - hr) * (1 - Math.exp(-8 * dt));
         if (hr > 1e-4) {
           p.pos[0] += dx / hr * push; p.pos[2] += dz / hr * push;
           var vn = p.vel[0] * dx / hr + p.vel[2] * dz / hr;
@@ -435,6 +471,7 @@ window.CF = window.CF || {};
             b.vel[0] -= ux * rel * 0.5; b.vel[1] -= uy * rel * 0.5; b.vel[2] -= uz * rel * 0.5;
           }
         }
+        syncFreePetalModel(a); syncFreePetalModel(b);
         /* 沿瓣长取三个点，抓「两片交叉穿过」式的穿插 */
         var qa, qb, md = 1e9, bi = 0, bj = 0;
         for (qa = 0; qa < 3; qa++) {
@@ -455,6 +492,7 @@ window.CF = window.CF || {};
           var gx = (SA[bi][0] - SB[bj][0]) / sd, gy = (SA[bi][1] - SB[bj][1]) / sd, gz = (SA[bi][2] - SB[bj][2]) / sd;
           a.pos[0] += gx * f2; a.pos[1] += gy * f2; a.pos[2] += gz * f2;
           b.pos[0] -= gx * f2; b.pos[1] -= gy * f2; b.pos[2] -= gz * f2;
+          syncFreePetalModel(a); syncFreePetalModel(b);
           var vr = (b.vel[0] - a.vel[0]) * gx + (b.vel[1] - a.vel[1]) * gy + (b.vel[2] - a.vel[2]) * gz;
           if (vr < 0) {
             a.vel[0] += gx * vr * 0.5; a.vel[1] += gy * vr * 0.5; a.vel[2] += gz * vr * 0.5;
@@ -463,6 +501,7 @@ window.CF = window.CF || {};
         }
       }
     }
+    for (i = 0; i < petals.length; i++) if (petals[i].state === 1 && petals[i].type !== 'hero') syncFreePetalModel(petals[i]);
   }
 
   /* ================= 雄蕊 ================= */
@@ -581,7 +620,7 @@ window.CF = window.CF || {};
         emitFromPetal(p, dt);
       }
     }
-    resolveCollisions();
+    resolveCollisions(dt);
     fx.step(dt, time, cam, pointer);
   }
 
