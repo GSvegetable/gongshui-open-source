@@ -89,6 +89,10 @@ assert.ok(src.engine.includes('if (p.geo.sideMesh) bindPetal(p.geo.sideMesh);'),
 assert.ok(src.shaders.includes('float edgeThin = smoothstep(0.30, 0.98, av);'), 'thin petal edges transmit more back light');
 assert.ok(src.engine.includes('resolveCollisions'), 'flying petals resolve collisions');
 assert.ok(src.engine.includes('U.mulberry32(20261230)'), 'motion randomness is seeded and repeatable');
+assert.ok(src.engine.includes('var releaseGroups = [[1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17]]'), 'petals shed in botanical layers from outer to inner');
+assert.ok(src.engine.includes('group[oi] = group[oj]'), 'release order is randomized within each petal layer');
+assert.ok(src.engine.includes('if (s === 4 || s === 9 || s === 14)'), 'layer transitions have natural breathing gaps');
+assert.ok(src.engine.includes('var sharedGust ='), 'falling petals respond to a shared, coherent air current');
 assert.ok(src.engine.includes('var schedule = [SCHEDULE[0]].concat(order)'), 'the hero petal stays first while the remaining release order is shuffled');
 assert.ok(src.engine.includes('flutterAngle'), 'free petals use damped flutter rather than continuous spinning');
 assert.ok(src.engine.includes('syncFreePetalModel(a); syncFreePetalModel(b);'), 'collision corrections refresh petal transforms before surface sampling');
@@ -104,4 +108,4 @@ assert.ok(embed.includes('../_embed/runtime.js'), 'embed.js must load the shared
 assert.ok(embed.includes("kind: 'coldfire'"), 'embed.js must announce its kind');
 assert.ok(embed.includes("src: './index.html'"), 'embed.js must mount the entry page');
 
-console.log('Cold Kindling 2.5.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
+console.log('Cold Kindling 2.6.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
