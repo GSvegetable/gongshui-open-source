@@ -6,7 +6,7 @@
 |---|---|
 | 在线演示 | <https://gsvegetable.github.io/gongshui-open-source/coldfire/> |
 | 源码 | <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire> |
-| 版本 | 2.4.1 |
+| 版本 | 2.5.0 |
 | 文件大小 | 入口约 1.2 KB，`js/` 六个经典脚本合计约 92 KB，零外部资源 |
 
 ## 操作
