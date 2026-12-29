@@ -310,6 +310,7 @@ window.CF = window.CF || {};
     function addRing(spec) {
       for (var k = 0; k < spec.count; k++) {
         var az = spec.az0 + k * Math.PI * 2 / spec.count + (k === 0 ? 0 : rr(-spec.azJit, spec.azJit));
+        var rJit = spec.rJit || 0, yJit = spec.yJit || 0;
         var o = {
           L: rr(spec.L[0], spec.L[1]), W: rr(spec.W[0], spec.W[1]),
           theta0: rr(spec.th[0], spec.th[1]), curl: rr(spec.curl[0], spec.curl[1]), curlPow: spec.curlPow,
@@ -324,7 +325,7 @@ window.CF = window.CF || {};
         var geo = buildPetal(o);
         geo.mesh = uploadPetal(gl, geo);
         petals.push({
-          id: petals.length, ring: spec.id, az: az, r0: spec.r0, y0: spec.y0,
+          id: petals.length, ring: spec.id, az: az, r0: spec.r0 + rr(-rJit, rJit), y0: spec.y0 + rr(-yJit, yJit),
           seed: rnd(), ao: spec.ao, roll: rr(-0.12, 0.12), tint: [rr(0.975, 1.018), rr(0.978, 1.014), rr(0.985, 1.025)],
           geo: geo, cent: geo.cent, gs: 0
         });
@@ -332,25 +333,25 @@ window.CF = window.CF || {};
     }
 
     /* 外轮 5 片：最大、最平展、尖端略外翻下垂；第 0 片正对镜头（后面要飞向观众） */
-    addRing({ id: 'outer', count: 5, az0: -Math.PI / 2, azJit: 0.05, r0: 0.100, y0: 0.095, ao: 1.00,
+    addRing({ id: 'outer', count: 5, az0: -Math.PI / 2, azJit: 0.085, r0: 0.100, rJit: 0.012, y0: 0.095, yJit: 0.012, ao: 1.00,
       L: [1.10, 1.24], W: [0.43, 0.48], th: [0.26, 0.36], curl: [0.78, 0.92], curlPow: 1.12,
       rec: [0.26, 0.42], ut: [0.64, 0.70], cw: [0.10, 0.15], notch: [0.005, 0.010], tip: 0.92,
       skew: 0.10, cup: [0.18, 0.28], ruffle: [0.05, 0.09], rf: [9, 13], crease: [0.10, 0.17],
       margin: [0.14, 0.24], twist: 0.10 });
     /* 中轮 5 片：错开 36°，更立、杯状更深 */
-    addRing({ id: 'mid', count: 5, az0: -Math.PI / 2 + Math.PI / 5, azJit: 0.06, r0: 0.086, y0: 0.120, ao: 0.88,
+    addRing({ id: 'mid', count: 5, az0: -Math.PI / 2 + Math.PI / 5, azJit: 0.10, r0: 0.086, rJit: 0.010, y0: 0.120, yJit: 0.010, ao: 0.88,
       L: [0.86, 0.96], W: [0.33, 0.38], th: [0.58, 0.70], curl: [0.58, 0.70], curlPow: 1.16,
       rec: [0.18, 0.32], ut: [0.64, 0.70], cw: [0.10, 0.15], notch: [0.005, 0.010], tip: 0.95,
       skew: 0.09, cup: [0.30, 0.42], ruffle: [0.04, 0.07], rf: [8, 12], crease: [0.10, 0.16],
       margin: [0.08, 0.15], twist: 0.11 });
     /* 内轮 5 片：抱心 */
-    addRing({ id: 'inner', count: 5, az0: -Math.PI / 2 + Math.PI * 0.15, azJit: 0.07, r0: 0.072, y0: 0.145, ao: 0.78,
+    addRing({ id: 'inner', count: 5, az0: -Math.PI / 2 + Math.PI * 0.15, azJit: 0.11, r0: 0.072, rJit: 0.008, y0: 0.145, yJit: 0.008, ao: 0.78,
       L: [0.66, 0.74], W: [0.235, 0.265], th: [0.88, 1.00], curl: [0.38, 0.50], curlPow: 1.20,
       rec: [0.10, 0.20], ut: [0.62, 0.68], cw: [0.09, 0.14], notch: [0.005, 0.009], tip: 0.96,
       skew: 0.10, cup: [0.34, 0.44], ruffle: [0.03, 0.06], rf: [7, 10], crease: [0.10, 0.16],
       margin: [0.05, 0.10], twist: 0.12 });
     /* 最内 3 片：小、几乎立着，把花心围住 */
-    addRing({ id: 'inner2', count: 3, az0: -Math.PI / 2 + 0.9, azJit: 0.12, r0: 0.058, y0: 0.160, ao: 0.68,
+    addRing({ id: 'inner2', count: 3, az0: -Math.PI / 2 + 0.9, azJit: 0.15, r0: 0.058, rJit: 0.006, y0: 0.160, yJit: 0.006, ao: 0.68,
       L: [0.46, 0.52], W: [0.17, 0.195], th: [1.02, 1.14], curl: [0.22, 0.32], curlPow: 1.22,
       rec: [0.06, 0.16], ut: [0.58, 0.64], cw: [0.09, 0.14], notch: [0.005, 0.009], tip: 0.96,
       skew: 0.10, cup: [0.32, 0.42], ruffle: [0.02, 0.05], rf: [7, 9], crease: [0.10, 0.16],
