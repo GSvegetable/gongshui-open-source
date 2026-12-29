@@ -56,6 +56,10 @@ for (const ring of ["id: 'outer', count: 5", "id: 'mid', count: 5", "id: 'inner'
 assert.ok(src.flower.includes('notch'), 'petals carry a notched tip');
 assert.ok(src.flower.includes('recurve'), 'petals recurve at the tip');
 assert.ok(src.engine.includes('resolveCollisions'), 'flying petals resolve collisions');
+assert.ok(src.engine.includes('U.mulberry32(20261230)'), 'motion randomness is seeded and repeatable');
+assert.ok(src.engine.includes('var schedule = [SCHEDULE[0]].concat(order)'), 'the hero petal stays first while the remaining release order is shuffled');
+assert.ok(src.engine.includes('flutterAngle'), 'free petals use damped flutter rather than continuous spinning');
+assert.ok(src.engine.includes('syncFreePetalModel(a); syncFreePetalModel(b);'), 'collision corrections refresh petal transforms before surface sampling');
 assert.ok(src.engine.includes("type: 'hero'"), 'one petal flies at the viewer and burns open in the middle');
 assert.ok(src.engine.includes('spotField'), 'the hero opening is a centre-out burn');
 assert.ok(src.fx.includes('this.MAX'), 'glow particles live in a fixed-size pool');
