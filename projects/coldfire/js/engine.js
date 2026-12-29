@@ -650,6 +650,8 @@ window.CF = window.CF || {};
     gl.uniform3f(progs.petal.u.uSpot, spot[0], spot[1], spot[2]);
     gl.uniform3f(progs.petal.u.uTint, tint[0], tint[1], tint[2]);
     bindPetal(p.geo.mesh);
+    /* 主瓣面之后绘制细侧壁；同一燃烧场会把烧穿位置连同边缘一起切开。 */
+    if (p.geo.sideMesh) bindPetal(p.geo.sideMesh);
     void p;
   }
 
