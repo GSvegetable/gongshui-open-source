@@ -368,7 +368,8 @@ window.CF = window.CF || {};
       if (!p.peelDone) { p.Rflight = M4.rot3(p.R); p.peelDone = true; }
       var freeAge = Math.max(0, p.age - peel);
       var liftFade = Math.exp(-freeAge * 1.05);
-      var sharedGust = Math.sin(time * 0.34 + 0.7) * 0.62 + Math.sin(time * 0.13 + 2.1) * 0.28;\n      var windX = 0.013 * sharedGust + 0.006 * Math.sin(p.pos[1] * 2.4 + p.airPhase);
+      var sharedGust = Math.sin(time * 0.34 + 0.7) * 0.62 + Math.sin(time * 0.13 + 2.1) * 0.28;
+      var windX = 0.013 * sharedGust + 0.006 * Math.sin(p.pos[1] * 2.4 + p.airPhase);
       var windZ = 0.010 * Math.cos(time * 0.26 + 0.9) + 0.006 * Math.sin(p.pos[0] * 2.1 - p.airPhase);
       var gravity = p.type === 'fly' ? 0.43 : 0.40;
       var buoyancy = (p.type === 'fly' ? 0.105 : 0.065) * liftFade;
