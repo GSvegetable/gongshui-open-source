@@ -153,13 +153,13 @@ window.CF = window.CF || {};
       var base = sideArr.length / 9;
       for (var e = 0; e < edge.length; e++) {
         var vi = edge[e], pk = vi * 3, uk = vi * 2;
-        var nx = NR[pk], ny = NR[pk + 1], nz = NR[pk + 2];
-        var px = P[pk], py = P[pk + 1], pz = P[pk + 2];
+        var nx = geo.NR[pk], ny = geo.NR[pk + 1], nz = geo.NR[pk + 2];
+        var px = geo.P[pk], py = geo.P[pk + 1], pz = geo.P[pk + 2];
         var ox = outward[0], oy = outward[1], oz = outward[2];
         var ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
-        sideArr.push(px, py, pz, ox, oy, oz, UV[uk], UV[uk + 1], AO[vi]);
+        sideArr.push(px, py, pz, ox, oy, oz, geo.UV[uk], geo.UV[uk + 1], geo.AO[vi]);
         sideArr.push(px - nx * 0.009, py - ny * 0.009, pz - nz * 0.009,
-          ox, oy, oz, UV[uk], UV[uk + 1], AO[vi]);
+          ox, oy, oz, geo.UV[uk], geo.UV[uk + 1], geo.AO[vi]);
         if (e > 0) {
           var a = base + (e - 1) * 2, b = a + 1, c = base + e * 2, d = c + 1;
           sideIdx.push(a, c, b, b, c, d);
