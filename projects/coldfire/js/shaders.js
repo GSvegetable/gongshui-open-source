@@ -52,7 +52,7 @@ window.CF = window.CF || {};
     '  /* 炭化前沿让薄瓣轻微失水收窄，避免整片突然消失 */',
     '  float dry = smoothstep(0.018, 0.16, bd) * (1.0 - smoothstep(0.16, 0.42, bd));',
     '  vec3 side = normalize(mat3(uModel) * vec3(0.0, 1.0, 0.0));',
-    '  w.xyz -= side * aPos.y * dry * 0.045;'
+    '  w.xyz -= side * aPos.y * dry * 0.045;',
     '  vN = n; vW = w.xyz; vUv = aUv; vAO = aAO;',
     '  gl_Position = uViewProj * w;',
     '}'
