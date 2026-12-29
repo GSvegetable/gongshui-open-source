@@ -1,15 +1,16 @@
 {
   "slug": "coldfire",
   "title": "冷焰 · Cold Kindling",
-  "delivery": "webgl2-single-file",
+  "delivery": "webgl1-multi-file",
   "entry": "index.html",
   "sources": [
     "index.html",
+    "js",
     "README.md",
     "CHANGELOG.md",
     "embed.js"
   ],
-  "notes": "只做默认展示的唯一版本。WebGL1 渲染（不是 WebGL2），单文件 46 KB，没有内嵌贴图。花瓣的逐片随机参数由固定种子 mulberry32(20261229) 给出，复刻件保持相同分布即可；SHUFFLE 用的随机数来自 Math.random，所以轨迹与顺序细节允许不同；时间线、燃烧场公式、配色与常量按提示词写死。不含宫水.com 的嵌入协议（pause-shim / embed.js）与站点壳。",
+  "notes": "只做默认展示的唯一版本。WebGL1 渲染（不是 WebGL2），入口 index.html 约 1 KB，逻辑拆在 js/ 下的 6 个经典脚本里（util/shaders/flower/fx/engine/main），零外部资源、零位图。花瓣逐片随机参数由固定种子 mulberry32(20261229) 给出；时间线、燃烧场公式、配色与常量按提示词写死。2.0.0 重做了花瓣轮廓（花爪/缺口/主脉/瓣缘后卷）、逐片主控花瓣与粒子，提示词正文与下列 constants 仍是 1.0.0 的数值，等视觉定稿后再同步。不含宫水.com 的嵌入协议（pause-shim / embed.js）与站点壳。",
   "constants": {
     "petal count": "19",
     "cycle": "24.0",

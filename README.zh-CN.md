@@ -46,7 +46,7 @@
 | 25 | **云脊滑降 Cloud Ridge Descent** — 黄金时刻的无尽下坡滑雪，只靠上下滑动操控 | [打开](https://gsvegetable.github.io/gongshui-open-source/cloud-ridge-descent/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/cloud-ridge-descent) | `1.0.0` |
 | 26 | **刀光 Blade Flash** - 划过屏幕的一道月牙流光，藏着画一个「G」的彩蛋 | [打开](https://gsvegetable.github.io/gongshui-open-source/blade-flash/versions/2.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/blade-flash) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 | 27 | **切尔诺贝利辐射走廊 Chernobyl Corridor** - 第一人称走过一条废弃混凝土走廊，阳光穿窗成体积光束，夜晚换一支手电筒 | [打开](https://gsvegetable.github.io/gongshui-open-source/chernobyl-corridor/versions/3.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/chernobyl-corridor) | `1.0.0` - 1.0 / 2.0 / 3.0 |
-| 28 | **冷焰 Cold Kindling** - 一朵由代码生成的白花：花瓣逐片从花上揭起、炭化、烧穿，碎成冷蓝色火星，烧完再开 | [打开](https://gsvegetable.github.io/gongshui-open-source/coldfire/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire) | `1.0.0` |
+| 28 | **冷焰 Cold Kindling** - 一朵由代码生成的白花：花瓣逐片从花上揭起，一片飞向镜头、从中间烧开，其余有的飞远有的原地炭化烧穿，碎成冷蓝色余烬，烧完再开 | [打开](https://gsvegetable.github.io/gongshui-open-source/coldfire/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire) | `2.0.0` |
 
 ## AI 提示词
 

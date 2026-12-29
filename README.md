@@ -47,7 +47,7 @@ GitHub Pages site. Every work below is one click from this page.
 | 25 | **Cloud Ridge Descent** — an endless golden-hour ski run, steered with swipes only | [Open](https://gsvegetable.github.io/gongshui-open-source/cloud-ridge-descent/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/cloud-ridge-descent) | `1.0.0` |
 | 26 | **Blade Flash** - a moon-shaped slash of light drawn with a swipe, with a hidden G gesture | [Open](https://gsvegetable.github.io/gongshui-open-source/blade-flash/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/blade-flash) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 | 27 | **Chernobyl Corridor** - a first-person walk through an abandoned concrete corridor, with volumetric window light and a night flashlight | [Open](https://gsvegetable.github.io/gongshui-open-source/chernobyl-corridor/versions/3.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/chernobyl-corridor) | `1.0.0` - 1.0 / 2.0 / 3.0 |
-| 28 | **Cold Kindling** - a white flower made of code: petals peel off one by one, char, burn through and break into cold-blue sparks, then it blooms again | [Open](https://gsvegetable.github.io/gongshui-open-source/coldfire/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire) | `1.0.0` |
+| 28 | **Cold Kindling** - a white flower made of code: petals peel off one by one, one flies at the viewer and burns open in the middle, the rest char, burn through and drift away as cold-blue embers, then it blooms again | [Open](https://gsvegetable.github.io/gongshui-open-source/coldfire/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire) | `2.0.0` |
 
 ## AI prompts
 

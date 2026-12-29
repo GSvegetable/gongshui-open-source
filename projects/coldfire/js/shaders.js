@@ -1,0 +1,261 @@
+/* 冷焰 · shaders.js — 所有 GLSL：花瓣（含燃烧前沿与卷边）、实体（雄蕊/花心）、背景、粒子点精灵 */
+window.CF = window.CF || {};
+(function (CF) {
+  'use strict';
+
+  var NOISE = [
+    'float hash21(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }',
+    'float vnoise(vec2 p){',
+    '  vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);',
+    '  float a = hash21(i), b = hash21(i+vec2(1.0,0.0)), c = hash21(i+vec2(0.0,1.0)), d = hash21(i+vec2(1.0,1.0));',
+    '  return mix(mix(a,b,f.x), mix(c,d,f.x), f.y);',
+    '}',
+    'float fbm(vec2 p){ float s = 0.0, a = 0.5; for(int i=0;i<3;i++){ s += a*vnoise(p); p = p*2.03 + vec2(13.1,7.7); a *= 0.5; } return s; }',
+    'float burnField(vec2 uv, float seed){',
+    '  float sgn = fract(seed*7.31)*2.0 - 1.0;',
+    '  float sd = sgn > 0.0 ? (1.0 - uv.y) : (1.0 + uv.y);',
+    '  float dEdge = min(1.0 - uv.x, sd*0.56);',
+    '  float n1 = fbm(uv*vec2(2.7,1.35) + vec2(seed*9.0));',
+    '  float n2 = fbm(uv*vec2(6.8,4.2) + vec2(seed*5.0+0.31, seed*3.0+1.7));',
+    '  float n3 = vnoise(uv*vec2(21.0,13.0) + vec2(seed*11.0));',
+    '  return dEdge + 0.30*(n1-0.5) + 0.14*(n2-0.5) + 0.045*(n3-0.5);',
+    '}',
+    'float spotField(vec2 uv, vec3 s){ vec2 d = (uv - s.xy) * vec2(1.0, 0.42); return length(d) - s.z + 0.10*(fbm(uv*7.0 + s.xy*13.0) - 0.44) + 0.05*(vnoise(uv*19.0) - 0.5); }'
+  ].join('\n');
+
+  /* ---------------- 花瓣 ---------------- */
+  var PETAL_VS = [
+    'attribute vec3 aPos; attribute vec3 aNor; attribute vec2 aUv; attribute float aAO;',
+    'uniform mat4 uModel; uniform mat4 uViewProj;',
+    'uniform float uSeed; uniform float uTh; uniform float uSpotOnly; uniform vec3 uSpot;',
+    'varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying float vAO;',
+    NOISE,
+    'float fieldAt(vec2 uv){',
+    '  float f = burnField(uv, uSeed);',
+    '  if (uSpotOnly > 0.5) f = spotField(uv, uSpot);',
+    '  else f = min(f, spotField(uv, uSpot));',
+    '  return f;',
+    '}',
+    'void main(){',
+    '  vec4 w = uModel * vec4(aPos, 1.0);',
+    '  vec3 n = normalize(mat3(uModel) * aNor);',
+    '  float bd = uTh - fieldAt(aUv);',
+    '  /* 烧过的地方沿法线卷起来：纸边受热起翘 */',
+    '  float curl = smoothstep(0.0, 0.085, bd);',
+    '  float cr = 0.5 + 0.5*sin(aUv.x*63.0 + aUv.y*19.0 + uSeed*23.0);',
+    '  float lift = curl * (0.070 + 0.030*cr) * (1.0 - 0.55*smoothstep(0.10, 0.55, bd));',
+    '  w.xyz += n * lift;',
+    '  vN = n; vW = w.xyz; vUv = aUv; vAO = aAO;',
+    '  gl_Position = uViewProj * w;',
+    '}'
+  ].join('\n');
+
+  var PETAL_FS_BODY = [
+    'precision highp float;',
+    'varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying float vAO;',
+    'uniform vec3 uEye; uniform vec3 uTint;',
+    'uniform float uSeed; uniform float uTh; uniform float uSpotOnly; uniform float uTime;',
+    'uniform vec3 uSpot;',
+    NOISE,
+    'float fieldAt(vec2 uv){',
+    '  float f = burnField(uv, uSeed);',
+    '  if (uSpotOnly > 0.5) f = spotField(uv, uSpot);',
+    '  else f = min(f, spotField(uv, uSpot));',
+    '  return f;',
+    '}',
+    'void main(){',
+    '  vec2 uv = vUv; float u = uv.x, v = uv.y; float av = abs(v);',
+    '  vec3 n = normalize(vN + vec3(0.0, 1e-6, 0.0)); if (!gl_FrontFacing) n = -n;',
+    '  vec3 V = normalize(uEye - vW);',
+    '  float seed = uSeed;',
+    '  float bd = uTh - fieldAt(uv);',
+    '  /* ---------- 瓣面：扇形脉序、主脉、花爪、斑驳 ---------- */',
+    '  float fan = v / (u + 0.17);',
+    '  float wob = 0.16*(fbm(uv*vec2(3.2,2.2) + vec2(seed*7.0)) - 0.5) + 0.05*sin(u*8.0 + seed*13.0);',
+    '  float vf = fan*1.15 + wob;',
+    '  float veinA = pow(0.5 + 0.5*cos(6.28318*vf), 11.0);',
+    '  float veinB = pow(0.5 + 0.5*cos(6.28318*(vf*2.0 + 0.40)), 8.0);',
+    '  float veinC = pow(0.5 + 0.5*cos(6.28318*(vf*4.0 + 0.80)), 5.0);',
+    '  #ifdef USE_DERIV',
+    '  float aaA = clamp(1.0 - fwidth(vf)*4.0, 0.0, 1.0);',
+    '  float aaB = clamp(1.0 - fwidth(vf*2.0)*4.0, 0.0, 1.0);',
+    '  float aaC = clamp(1.0 - fwidth(vf*4.0)*4.0, 0.0, 1.0);',
+    '  #else',
+    '  float aaA = 1.0, aaB = 1.0, aaC = 1.0;',
+    '  #endif',
+    '  float veinMask = smoothstep(0.03, 0.22, u) * (1.0 - 0.45*smoothstep(0.80, 1.0, u));',
+    '  float veins = (veinA*aaA*0.50 + veinB*aaB*0.30 + veinC*aaC*0.20) * veinMask;',
+    '  float mid = exp(-av*av/(0.0012 + 0.0030*u)) * smoothstep(0.0, 0.06, u) * (1.0 - smoothstep(0.62, 0.92, u));',
+    '  float mott = fbm(uv*vec2(6.0,4.5) + vec2(seed*13.0));',
+    '  float cell = vnoise(uv*vec2(38.0,27.0) + vec2(seed*7.0));',
+    '  float speck = smoothstep(0.72, 0.92, vnoise(uv*vec2(90.0,52.0) + vec2(seed*5.0))) * exp(-u*7.5);',
+    '  vec3 pale = vec3(0.86,0.915,0.975);',
+    '  vec3 cool = vec3(0.66,0.78,0.93);',
+    '  vec3 clawC = vec3(0.30,0.42,0.60);',
+    '  vec3 base = mix(cool, pale, smoothstep(0.03, 0.40, u));',
+    '  base = mix(clawC, base, smoothstep(0.0, 0.17, u));',
+    '  base = mix(base, base*vec3(0.82,0.88,0.97), 0.36*veins + 0.10*(mott-0.5));',
+    '  base = mix(base, base*1.09 + vec3(0.02), mid*0.55);',
+    '  base *= 0.955 + 0.07*(cell-0.5) + 0.05*(mott-0.5);',
+    '  base *= 1.0 - 0.30*speck;',
+    '  base = mix(base, base*vec3(0.94,0.97,1.02), 0.5*smoothstep(0.80, 1.0, av));',
+    '  base *= uTint;',
+    '#ifdef USE_DERIV',
+    '  float lod = clamp(1.0 - fwidth(uv.x*38.0)*3.2, 0.0, 1.0);',
+    '  float h = veins*0.55 + mid*1.10 + (cell-0.5)*0.22*lod + (mott-0.5)*0.7;',
+    '  vec3 dpdx = dFdx(vW), dpdy = dFdy(vW);',
+    '  vec3 r1 = cross(dpdy, n), r2 = cross(n, dpdx);',
+    '  float det = dot(dpdx, r1);',
+    '  vec3 grad = sign(det) * (dFdx(h)*r1 + dFdy(h)*r2);',
+    '  n = normalize(abs(det)*n - 0.010*grad + vec3(0.0, 1e-8, 0.0));',
+    '#endif',
+    '  /* ---------- 光照：主光 + 侧冷光 + 透光 + 菲涅尔 ---------- */',
+    '  vec3 L1 = normalize(vec3(-0.42,0.78,0.46));',
+    '  vec3 L2 = normalize(vec3(0.55,0.10,-0.83));',
+    '  vec3 L3 = normalize(vec3(0.10,-0.35,0.93));',
+    '  float d1 = clamp(dot(n,L1)*0.5+0.5, 0.0, 1.0);',
+    '  float d2 = clamp(dot(n,L2)*0.5+0.5, 0.0, 1.0);',
+    '  float d3 = clamp(dot(n,L3)*0.5+0.5, 0.0, 1.0);',
+    '  float ao = vAO;',
+    '  float t2 = pow(clamp(dot(-n,L2),0.0,1.0), 1.4);',
+    '  float t3 = pow(clamp(dot(-n,L3),0.0,1.0), 2.2);',
+    '  float fres = pow(1.0 - clamp(dot(n,V),0.0,1.0), 3.0);',
+    '  float trans = 0.30 + 0.70*av*av;',
+    '  vec3 col = vec3(0.0);',
+    '  col += base * vec3(0.085,0.100,0.130) * (0.55 + 0.45*n.y) * ao;',
+    '  col += base * vec3(1.0,1.0,1.02) * pow(d1,1.6) * 1.00 * ao;',
+    '  col += base * vec3(0.28,0.42,0.72) * pow(d2,1.9) * 0.26 * ao;',
+    '  col += base * vec3(0.32,0.38,0.52) * pow(d3,2.2) * 0.18 * ao;',
+    '  col += base * vec3(0.42,0.60,0.98) * (t2*0.85 + t3*0.22) * (0.45 + 0.55*ao) * trans;',
+    '  col += vec3(0.46,0.67,1.0) * fres * 0.22 * ao;',
+    '  vec3 H = normalize(L1 + V);',
+    '  col += vec3(0.85,0.93,1.0) * pow(max(dot(n,H),0.0), 52.0) * 0.26 * ao;',
+    '  col += base * vec3(0.5,0.6,0.78) * pow(max(dot(n,H),0.0), 8.0) * 0.06 * ao;',
+    '  /* ---------- 燃烧：预热 -> 炭化 -> 冷焰 -> 烧穿 ---------- */',
+    '  float nz1 = fbm(uv*vec2(9.0,6.0) + vec2(seed*3.1));',
+    '  float nz2 = vnoise(uv*vec2(15.0,9.0) + vec2(uTime*0.9 + seed*2.0, uTime*0.6));',
+    '  float nz3 = vnoise(uv*vec2(64.0,44.0) + vec2(uTime*1.7, seed*11.0));',
+    '  float charW = 0.030 + 0.016*nz1;',
+    '  float holeW = 0.046 + 0.018*nz1;',
+    '  float preW = 0.080 + 0.035*nz1;',
+    '  float pre = smoothstep(-preW, -0.002, bd) * (1.0 - step(0.0, bd));',
+    '  float charT = smoothstep(0.0, charW, bd);',
+    '  float holeT = smoothstep(holeW, holeW + 0.030, bd);',
+    '  float flk = 0.55 + 0.45*nz2;',
+    '  float flk2 = 0.45 + 0.55*vnoise(uv*vec2(48.0,30.0) + vec2(uTime*2.4, seed*31.0));',
+    '  float ember = 0.30 + 0.70*smoothstep(0.42, 0.80, nz3);',
+    '  vec3 charCol = vec3(0.011,0.012,0.017) + vec3(0.018,0.028,0.058)*nz3*nz3;',
+    '  col = mix(col, col*vec3(0.48,0.64,1.02) + vec3(0.006,0.011,0.026), pre*0.60);',
+    '  col = mix(col, charCol, charT*0.96);',
+    '  float g1 = (bd - 0.007)/0.013;',
+    '  float glow = exp(-g1*g1) * step(0.0, bd);',
+    '  float g2 = (bd - 0.004)/0.0032;',
+    '  float hot = exp(-g2*g2) * step(0.0, bd) * ember;',
+    '  col += vec3(0.09,0.27,0.80) * glow * (0.50 + 0.50*flk) * 0.48;',
+    '  col += vec3(0.56,0.82,1.26) * hot * (0.50 + 0.50*flk2) * 1.15;',
+    '  float crack = pow(vnoise(uv*vec2(52.0,34.0) + vec2(uTime*0.7, seed*5.0)), 8.0);',
+    '  col += vec3(0.18,0.42,1.0) * crack * charT * (1.0 - holeT) * 0.50;',
+    '  /* 烧穿之后剩灰：噪声化灰片，再往深处散尽 */',
+    '  float an = fbm(uv*vec2(23.0,17.0) + vec2(seed*31.0));',
+    '  float an2 = vnoise(uv*vec2(57.0,41.0) + vec2(seed*17.0));',
+    '  float ashMask = smoothstep(0.54, 0.70, an + 0.30*(an2-0.5));',
+    '  ashMask *= 1.0 - smoothstep(0.060, 0.104, bd);',
+    '  float solid = 1.0 - holeT*(1.0 - ashMask);',
+    '  col = mix(col, vec3(0.030,0.034,0.050), smoothstep(0.45, 1.0, holeT)*0.85);',
+    '  float rim = smoothstep(holeW, holeW + 0.010, bd) * (1.0 - smoothstep(holeW + 0.010, holeW + 0.030, bd));',
+    '  col += vec3(0.20,0.42,0.95) * rim * 0.12 * flk;',
+    '  if (solid < 0.5) discard;',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  function petalFS(hasDeriv){
+    return (hasDeriv ? '#extension GL_OES_standard_derivatives : enable\n#define USE_DERIV 1\n' : '') + PETAL_FS_BODY;
+  }
+
+  /* ---------------- 实体（雄蕊 / 花托 / 心皮） ---------------- */
+  var SOLID_VS = [
+    'attribute vec3 aPos; attribute vec3 aNor; attribute vec3 aCol;',
+    'uniform mat4 uModel; uniform mat4 uViewProj;',
+    'varying vec3 vN; varying vec3 vW; varying vec3 vCol;',
+    'void main(){',
+    '  vec4 w = uModel * vec4(aPos, 1.0);',
+    '  vW = w.xyz; vN = mat3(uModel) * aNor; vCol = aCol;',
+    '  gl_Position = uViewProj * w;',
+    '}'
+  ].join('\n');
+
+  var SOLID_FS = [
+    'precision highp float;',
+    'varying vec3 vN; varying vec3 vW; varying vec3 vCol;',
+    'uniform vec3 uEye; uniform float uChar; uniform float uTime;',
+    'void main(){',
+    '  vec3 n = normalize(vN); if (!gl_FrontFacing) n = -n;',
+    '  vec3 V = normalize(uEye - vW);',
+    '  vec3 L1 = normalize(vec3(-0.42,0.78,0.46));',
+    '  vec3 L2 = normalize(vec3(0.55,0.10,-0.83));',
+    '  float d1 = clamp(dot(n,L1)*0.5+0.5, 0.0, 1.0);',
+    '  float d2 = clamp(dot(n,L2)*0.5+0.5, 0.0, 1.0);',
+    '  float back = pow(clamp(dot(-n,L2),0.0,1.0), 1.5);',
+    '  vec3 col = vCol * (0.16*vec3(0.4,0.5,0.75) + 1.02*pow(d1,1.5) + 0.45*pow(d2,1.8)*vec3(0.5,0.65,1.0));',
+    '  col += vCol * vec3(0.42,0.66,1.0) * back * 0.35;',
+    '  float fres = pow(1.0 - clamp(dot(n,V),0.0,1.0), 2.6);',
+    '  col += vec3(0.30,0.48,0.85) * fres * 0.30;',
+    '  if (uChar > 0.0){',
+    '    float fl = 0.55 + 0.45*sin(uTime*13.0 + vW.y*23.0 + vW.x*17.0);',
+    '    col = mix(col, vec3(0.010,0.014,0.024), uChar*0.92);',
+    '    col += vec3(0.30,0.58,1.0) * smoothstep(0.0,0.30,uChar) * (1.0 - smoothstep(0.30,0.92,uChar)) * 0.80 * fl;',
+    '  }',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  /* ---------------- 背景 ---------------- */
+  var BG_VS = [
+    'attribute vec2 aPos; varying vec2 vV;',
+    'void main(){ vV = aPos*0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }'
+  ].join('\n');
+  var BG_FS = [
+    'precision highp float;',
+    'varying vec2 vV; uniform float uAspect;',
+    'float hh(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p, p+45.32); return fract(p.x*p.y); }',
+    'void main(){',
+    '  vec2 p = (vV - 0.5) * vec2(uAspect, 1.0);',
+    '  float d = length(p - vec2(0.0, 0.05));',
+    '  vec3 col = mix(vec3(0.040,0.062,0.112), vec3(0.008,0.012,0.024), smoothstep(0.0, 0.65, d));',
+    '  col += vec3(0.018,0.036,0.078) * (1.0 - smoothstep(0.0, 0.48, d));',
+    '  col += (hh(gl_FragCoord.xy) - 0.5) * (1.5/255.0);',
+    '  gl_FragColor = vec4(col, 1.0);',
+    '}'
+  ].join('\n');
+
+  /* ---------------- 点精灵（火星 / 冷焰） ---------------- */
+  var POINT_VS = [
+    'attribute vec3 aPos; attribute vec4 aCol; attribute float aSize;',
+    'uniform mat4 uViewProj; uniform mat4 uViewM; uniform float uScale;',
+    'varying vec4 vCol;',
+    'void main(){',
+    '  vec4 vp = uViewM * vec4(aPos, 1.0);',
+    '  gl_Position = uViewProj * vec4(aPos, 1.0);',
+    '  float d = max(-vp.z, 0.05);',
+    '  gl_PointSize = clamp(aSize * uScale / d, 1.0, 220.0);',
+    '  vCol = aCol;',
+    '}'
+  ].join('\n');
+  var POINT_FS = [
+    'precision highp float;',
+    'varying vec4 vCol;',
+    'void main(){',
+    '  vec2 c = gl_PointCoord*2.0 - 1.0;',
+    '  float r2 = dot(c,c);',
+    '  if (r2 > 1.0) discard;',
+    '  float a = exp(-r2*3.6) * (1.0 - r2*r2);',
+    '  gl_FragColor = vec4(vCol.rgb * (a * vCol.a), 1.0);',
+    '}'
+  ].join('\n');
+
+  CF.Shaders = {
+    petalVS: PETAL_VS, petalFS: petalFS, solidVS: SOLID_VS, solidFS: SOLID_FS,
+    bgVS: BG_VS, bgFS: BG_FS, pointVS: POINT_VS, pointFS: POINT_FS
+  };
+})(window.CF);

@@ -1,49 +1,69 @@
-// Zero-dependency structure checks for Cold Kindling.
+// Zero-dependency structure checks for Cold Kindling (2.0.0, multi-file).
 // Run with: node tests/smoke.mjs
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
 const base = read('../index.html');
 const embed = read('../embed.js');
+const jsFiles = ['util', 'shaders', 'flower', 'fx', 'engine', 'main'];
+const src = Object.fromEntries(jsFiles.map(name => [name, read('../js/' + name + '.js')]));
+const allCode = Object.values(src).join('\n');
 
-// 只有一个不带 src 的内联脚本，而且能通过语法检查
-const heads = base.split('<script').slice(1).map(chunk => chunk.split('>')[0]);
-const inlineHeads = heads.filter(head => !head.includes('src='));
-assert.equal(inlineHeads.length, 1, 'expected exactly one inline script');
-const start = base.indexOf('<script>');
-const end = base.indexOf('</script>', start);
-new Script(base.slice(start + 8, end), { filename: 'coldfire.js' });
+// Every classic script compiles (no ES modules: the work must run from file://)
+for (const name of jsFiles) new Script(src[name], { filename: name + '.js' });
 new Script(embed, { filename: 'coldfire-embed.js' });
 
-// 暂停协议：在 <head> 里先加载 shim
+// Entry page is a pure skeleton: two canvases and the six scripts, nothing inline
+const heads = base.split('<script').slice(1).map(chunk => chunk.split('>')[0]);
+assert.equal(heads.filter(head => !head.includes('src=')).length, 0, 'no inline script: all logic lives in js/*.js');
+for (const name of jsFiles) {
+  assert.ok(base.includes('<script src="./js/' + name + '.js"></script>'), 'index.html loads js/' + name + '.js');
+  assert.ok(existsSync(new URL('../js/' + name + '.js', import.meta.url)), 'js/' + name + '.js exists');
+}
+
+// Pause protocol: shim first in <head>
 assert.ok(base.includes('<script src="../_embed/pause-shim.js"></script>'), 'the work must load the pause shim');
 assert.ok(base.indexOf('pause-shim.js') < base.indexOf('<meta charset'), 'the pause shim must come first in <head>');
 
-// 不引任何外部资源，不内嵌位图：花瓣是几何体
-const external = [...base.matchAll(/(?:src|href)="(https?:[^"]+)"/gi)].map(m => m[1]);
-assert.deepEqual(external, [], 'the work must not pull anything from a CDN');
-assert.ok(!/data:image/.test(base), 'the work must stay texture free: every petal is geometry');
-assert.ok(base.includes("getContext('webgl'"), 'the work renders with WebGL');
+// No external assets, no embedded bitmaps anywhere
+for (const [name, text] of [['index.html', base], ['embed.js', embed], ...Object.entries(src).map(([k, v]) => ['js/' + k + '.js', v])]) {
+  const external = [...text.matchAll(/(?:src|href)="(https?:[^"]+)"/gi)].map(m => m[1]);
+  assert.deepEqual(external, [], name + ' must not pull anything from a CDN');
+  assert.ok(!/data:image/.test(text), name + ' must stay texture free: every petal is geometry');
+}
+
+// Head metadata
 assert.ok(base.includes('viewport-fit=cover'), 'the viewport must opt into safe areas');
 assert.ok(base.includes('<meta name="description"'), 'the work needs a description meta');
 assert.ok(base.includes('<meta charset'), 'the work needs a charset');
 assert.ok(/<title>冷焰 · Cold Kindling<\/title>/.test(base), 'the title must carry the work name');
 
-// 没有界面元素：页面里只有两块 canvas
-const body = base.slice(base.indexOf('<body>'), base.indexOf('<script>', base.indexOf('<body>')));
+// No chrome: only two canvases in <body>
+const body = base.slice(base.indexOf('<body>'), base.indexOf('<script', base.indexOf('<body>')));
 assert.ok(!/<(div|span|button|p|h1|a|header)\b/i.test(body), 'the page must carry no text, buttons or extra elements');
 assert.equal((body.match(/<canvas/g) || []).length, 2, 'the page has one WebGL canvas and one particle canvas');
 
-// 花是代码搭出来的：花瓣网格、96 根雄蕊、2D 粒子图层
-assert.ok(base.includes('buildPetalGeo'), 'petals are generated geometry');
-assert.ok(base.includes('ST_N = 96'), 'the flower carries 96 stamens');
-assert.ok(base.includes("getContext('2d')"), 'the particle layer is drawn with Canvas 2D');
+// Renderer facts
+assert.ok(src.main.includes("getContext('webgl'"), 'the work renders with WebGL');
+assert.ok(src.main.includes("getContext('2d')"), 'the particle layer is drawn with Canvas 2D');
+assert.ok(src.flower.includes('function buildPetal'), 'petals are generated geometry');
+assert.ok(src.flower.includes('var N_ST = 88;'), 'the flower carries 88 stamens');
+for (const ring of ["id: 'outer', count: 5", "id: 'mid', count: 5", "id: 'inner', count: 5", "id: 'inner2', count: 3"]) {
+  assert.ok(src.flower.includes(ring), 'petal whorl present: ' + ring);
+}
+assert.ok(src.flower.includes('notch'), 'petals carry a notched tip');
+assert.ok(src.flower.includes('recurve'), 'petals recurve at the tip');
+assert.ok(src.engine.includes('resolveCollisions'), 'flying petals resolve collisions');
+assert.ok(src.engine.includes("type: 'hero'"), 'one petal flies at the viewer and burns open in the middle');
+assert.ok(src.engine.includes('spotField'), 'the hero opening is a centre-out burn');
+assert.ok(src.fx.includes('this.MAX'), 'glow particles live in a fixed-size pool');
+assert.ok(src.shaders.includes('burnField'), 'the burning front lives in the petal fragment shader');
 
-// 嵌入入口
+// Embed entry
 assert.ok(embed.includes('../_embed/runtime.js'), 'embed.js must load the shared runtime');
 assert.ok(embed.includes("kind: 'coldfire'"), 'embed.js must announce its kind');
 assert.ok(embed.includes("src: './index.html'"), 'embed.js must mount the entry page');
 
-console.log('Cold Kindling smoke checks passed (geometry flower, pause protocol, no external assets, no chrome).');
+console.log('Cold Kindling smoke checks passed (6 classic scripts, geometry flower, pause protocol, no external assets, no chrome).');
