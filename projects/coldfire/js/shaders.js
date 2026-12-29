@@ -48,7 +48,11 @@ window.CF = window.CF || {};
     '  float flutter = sin(uTime*1.35 + uSeed*17.0 + aUv.x*8.0 + aUv.y*2.4);',
     '  vec3 tangent = normalize(mat3(uModel) * vec3(1.0,0.0,0.0));',
     '  w.xyz += n * (lift + edge * flutter * 0.0028);',
-    '  w.xyz += tangent * curl * 0.006 * smoothstep(0.55, 0.95, aUv.x);'
+    '  w.xyz += tangent * curl * 0.006 * smoothstep(0.55, 0.95, aUv.x);',
+    '  /* 炭化前沿让薄瓣轻微失水收窄，避免整片突然消失 */',
+    '  float dry = smoothstep(0.018, 0.16, bd) * (1.0 - smoothstep(0.16, 0.42, bd));',
+    '  vec3 side = normalize(mat3(uModel) * vec3(0.0, 1.0, 0.0));',
+    '  w.xyz -= side * aPos.y * dry * 0.045;'
     '  vN = n; vW = w.xyz; vUv = aUv; vAO = aAO;',
     '  gl_Position = uViewProj * w;',
     '}'
@@ -71,7 +75,7 @@ window.CF = window.CF || {};
     '  vec2 uv = vUv; float u = uv.x, v = uv.y; float av = abs(v);',
     '  float frontFace = gl_FrontFacing ? 1.0 : 0.0;',
     '  vec3 n = normalize(vN + vec3(0.0, 1e-6, 0.0)); if (!gl_FrontFacing) n = -n;',
-    '  vec3 V = normalize(uEye - vW);'
+    '  vec3 V = normalize(uEye - vW);',
     '  float seed = uSeed;',
     '  float bd = uTh - fieldAt(uv);',
     '  /* ---------- 瓣面：扇形脉序、主脉、花爪、斑驳 ---------- */',
