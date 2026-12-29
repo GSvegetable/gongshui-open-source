@@ -200,6 +200,8 @@ window.CF = window.CF || {};
       ctx.save();
       ctx.translate(this.sx[i], this.sy[i]);
       ctx.rotate(this.srot[i]);
+      /* 热烟不是完美圆团：用缓慢变化的椭圆轮廓打破棉球感。 */
+      ctx.scale(1.18 + this.sseed[i] * 0.48, 0.72 + this.sseed[i] * 0.30);
       ctx.drawImage(this.spr, -r, -r, r * 2, r * 2);
       ctx.restore();
     }
@@ -207,12 +209,19 @@ window.CF = window.CF || {};
     for (i = 0; i < this.fn; i++) {
       var f = this.flife[i] / this.fmlife[i];
       ctx.globalAlpha = this.fa[i] * Math.min(1, f * 3.0);
-      ctx.fillStyle = '#0a0d16';
+      ctx.fillStyle = i % 4 === 0 ? '#171d2a' : '#0a0d16';
       ctx.save();
       ctx.translate(this.fx[i], this.fy[i]);
       ctx.rotate(this.frot[i]);
-      var s = this.fsize[i];
-      ctx.fillRect(-s * 0.5, -s * 0.22, s, s * 0.44);
+      var s = this.fsize[i], phase = this.frot[i] * 0.37 + i * 1.71, sides = 5 + (i % 2);
+      /* 灰片是薄而不规则的碎屑，不再像一排旋转的小矩形。 */
+      ctx.beginPath();
+      for (var fk = 0; fk < sides; fk++) {
+        var fa = fk / sides * Math.PI * 2, fj = 0.72 + 0.28 * Math.sin(fk * 2.17 + phase);
+        var fxp = Math.cos(fa) * s * 0.56 * fj, fyp = Math.sin(fa) * s * 0.30 * fj;
+        if (fk === 0) ctx.moveTo(fxp, fyp); else ctx.lineTo(fxp, fyp);
+      }
+      ctx.closePath(); ctx.fill();
       ctx.restore();
     }
     ctx.globalAlpha = 1;
