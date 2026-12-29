@@ -9,7 +9,7 @@ const base = read('../index.html');
 const embed = read('../embed.js');
 const jsFiles = ['util', 'shaders', 'flower', 'fx', 'engine', 'main'];
 const src = Object.fromEntries(jsFiles.map(name => [name, read('../js/' + name + '.js')]));
-const allCode = Object.values(src).join('\\n');
+const allCode = Object.values(src).join('\n');
 
 // Every classic script compiles (no ES modules: the work must run from file://)
 for (const name of jsFiles) new Script(src[name], { filename: name + '.js' });
