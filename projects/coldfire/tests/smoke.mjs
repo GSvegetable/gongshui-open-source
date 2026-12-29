@@ -1,4 +1,4 @@
-// Zero-dependency structure checks for Cold Kindling (2.3.0, multi-file).
+// Zero-dependency structure checks for Cold Kindling (2.4.0, multi-file).
 // Run with: node tests/smoke.mjs
 import { existsSync, readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
@@ -50,6 +50,9 @@ assert.ok(src.main.includes("getContext('webgl'"), 'the work renders with WebGL'
 assert.ok(src.main.includes("getContext('2d')"), 'the particle layer is drawn with Canvas 2D');
 assert.ok(src.flower.includes('function buildPetal'), 'petals are generated geometry');
 assert.ok(src.flower.includes('var N_ST = 88;'), 'the flower carries 88 stamens');
+assert.ok(src.flower.includes('var st = 0; st < 3'), 'the flower has a restrained three-part central pistil');
+assert.ok(src.flower.includes('var cTop = [0.42, 0.32, 0.15]'), 'anthers carry muted pollen-gold coloration');
+assert.ok(!src.flower.includes('var NC = 64'), 'the flower center avoids the over-dense 64-carpel pinecone cluster');
 for (const ring of ["id: 'outer', count: 5", "id: 'mid', count: 5", "id: 'inner', count: 5", "id: 'inner2', count: 3"]) {
   assert.ok(src.flower.includes(ring), 'petal whorl present: ' + ring);
 }
@@ -76,4 +79,4 @@ assert.ok(embed.includes('../_embed/runtime.js'), 'embed.js must load the shared
 assert.ok(embed.includes("kind: 'coldfire'"), 'embed.js must announce its kind');
 assert.ok(embed.includes("src: './index.html'"), 'embed.js must mount the entry page');
 
-console.log('Cold Kindling 2.3.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
+console.log('Cold Kindling 2.4.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
