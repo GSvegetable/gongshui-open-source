@@ -6,7 +6,7 @@
 |---|---|
 | 在线演示 | <https://gsvegetable.github.io/gongshui-open-source/coldfire/> |
 | 源码 | <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire> |
-| 版本 | 2.4.0 |
+| 版本 | 2.4.1 |
 | 文件大小 | 入口约 1.2 KB，`js/` 六个经典脚本合计约 92 KB，零外部资源 |
 
 ## 操作
@@ -56,3 +56,5 @@ CHANGELOG.md     版本记录
 ```bash
 node tests/smoke.mjs
 ```
+
+Smoke 测试不仅检查语法与结构，还会用最小 WebGL buffer mock 实际执行整朵花的几何构建，捕获初始化阶段的运行时异常。
