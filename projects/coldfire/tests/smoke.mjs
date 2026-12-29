@@ -28,6 +28,10 @@ const mockGL = {
   bufferData() {}
 };
 const builtFlower = flowerRuntime.window.CF.Flower.build(mockGL);
+const outerPetals = builtFlower.petals.filter(p => p.ring === 'outer');
+assert.ok(new Set(outerPetals.map(p => p.az)).size > 1, 'outer petals are not locked to a perfect radial pattern');
+assert.ok(new Set(outerPetals.map(p => p.r0)).size > 1, 'outer petals have individual radial offsets');
+assert.ok(new Set(outerPetals.map(p => p.y0)).size > 1, 'outer petals have individual height offsets');
 assert.equal(builtFlower.petals.length, 18, 'all 18 petals build without runtime errors');
 assert.equal(builtFlower.sepals.length, 5, 'all five sepals build without runtime errors');
 assert.equal(builtFlower.stamens.length, 88, 'all 88 stamens build without runtime errors');
@@ -91,6 +95,8 @@ assert.ok(src.engine.includes('syncFreePetalModel(a); syncFreePetalModel(b);'), 
 assert.ok(src.engine.includes("type: 'hero'"), 'one petal flies at the viewer and burns open in the middle');
 assert.ok(src.engine.includes('spotField'), 'the hero opening is a centre-out burn');
 assert.ok(src.fx.includes('this.MAX'), 'glow particles live in a fixed-size pool');
+assert.ok(src.fx.includes('ctx.scale(1.18'), 'smoke sprites have organic, non-circular silhouettes');
+assert.ok(src.fx.includes('ctx.lineTo(fxp, fyp)'), 'ash flecks use irregular polygon silhouettes');
 assert.ok(src.shaders.includes('burnField'), 'the burning front lives in the petal fragment shader');
 
 // Embed entry
@@ -98,4 +104,4 @@ assert.ok(embed.includes('../_embed/runtime.js'), 'embed.js must load the shared
 assert.ok(embed.includes("kind: 'coldfire'"), 'embed.js must announce its kind');
 assert.ok(embed.includes("src: './index.html'"), 'embed.js must mount the entry page');
 
-console.log('Cold Kindling 2.4.1 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
+console.log('Cold Kindling 2.5.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
