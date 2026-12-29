@@ -1,4 +1,4 @@
-/* 冷焰 · flower.js — 花瓣参数化曲面、雄蕊、心皮花心、萼片：全部是运行时算出来的网格 */
+/* 冷焰 · flower.js — 花瓣参数化曲面、雄蕊、雌蕊花心、萼片：全部是运行时算出来的网格 */
 window.CF = window.CF || {};
 (function (CF) {
   'use strict';
@@ -402,7 +402,7 @@ window.CF = window.CF || {};
       var B = basisY(ty, [0, 1, 0]);
       var lat = [B[0] * 0.999, B[1], B[2]];
       var offs = 0.0058;
-      var cTop = [0.030, 0.042, 0.086], cBot = [0.048, 0.064, 0.118];
+      var cTop = [0.42, 0.32, 0.15], cBot = [0.22, 0.19, 0.12];
       for (var lo = -1; lo <= 1; lo += 2) {
         var cxp = tip[0] + lat[0] * offs * lo + ty[0] * 0.006;
         var cyp = tip[1] + lat[1] * offs * lo + ty[1] * 0.006;
@@ -413,27 +413,28 @@ window.CF = window.CF || {};
         relAt: 0, pos0: [0, 0, 0], vel: [0, 0, 0], axis: [0, 1, 0], w: 1, rot0: null, acc: 0, fallT: 0.7 });
     }
 
-    /* ---------- 花心：花托圆顶 + 64 粒心皮 + 每粒顶端的小柱头 ---------- */
+    /* ---------- 花心：低矮花托 + 单一子房 + 三裂柱头 ---------- */
     var core = (function () {
       var mb = MB();
       var I = M4.ident();
-      /* 花托 */
+      /* 花托保留圆顶轮廓，但不再铺满 64 粒像松果鳞片的突起。 */
       addEllipsoid(mb, place(I, [0, 0.048, 0]), [0.172, 0.112, 0.172], [0.085, 0.125, 0.145], [0.032, 0.048, 0.064], 20, 11);
-      /* 心皮（斐波那契螺旋） */
-      var NC = 64;
-      for (var c = 0; c < NC; c++) {
-        var ca = c * 2.39996 + 0.7;
-        var cr = 0.150 * Math.sqrt((c + 0.5) / NC);
-        var cyy = 0.048 + 0.112 * Math.sqrt(Math.max(0, 1 - Math.pow(cr / 0.172, 2)));
-        var dx = Math.cos(ca) * 0.5, dz = Math.sin(ca) * 0.5, dy = 1.0;
-        var dl = Math.hypot(dx, dy, dz); dx /= dl; dy /= dl; dz /= dl;
-        var Bc = basisY([dx, dy, dz], [0, 0, 1]);
-        var c0 = [Math.cos(ca) * cr, cyy, Math.sin(ca) * cr];
-        var bc = [c0[0] + dx * 0.016, c0[1] + dy * 0.016 - 0.004, c0[2] + dz * 0.016];
-        addEllipsoid(mb, place(Bc, bc), [0.0172, 0.033, 0.0172], [0.300, 0.385, 0.425], [0.055, 0.085, 0.108], 7, 4);
-        /* 小柱头 */
-        var sc2 = [bc[0] + dx * 0.034, bc[1] + dy * 0.034, bc[2] + dz * 0.034];
-        addEllipsoid(mb, place(Bc, sc2), [0.0075, 0.0075, 0.0075], [0.58, 0.70, 0.74], [0.36, 0.46, 0.50], 6, 3);
+      /* 中央子房：贴着花托顶端，形体收敛，避免与雄蕊抢视觉重心。 */
+      addEllipsoid(mb, place(I, [0, 0.164, 0]), [0.027, 0.026, 0.027],
+        [0.34, 0.39, 0.30], [0.13, 0.20, 0.15], 12, 8);
+      /* 三条短柱头从子房顶端分出，略微外张，末端带细小柱头。 */
+      for (var st = 0; st < 3; st++) {
+        var sa = st * Math.PI * 2 / 3 + 0.28;
+        var ca = Math.cos(sa), sn = Math.sin(sa);
+        var pts = [
+          [ca * 0.008, 0.178, sn * 0.008],
+          [ca * 0.010, 0.205, sn * 0.010],
+          [ca * 0.016, 0.232, sn * 0.016],
+          [ca * 0.021, 0.252, sn * 0.021]
+        ];
+        addTube(mb, pts, 0.0032, 0.0020, [0.48, 0.58, 0.43], [0.72, 0.73, 0.52], 5);
+        addEllipsoid(mb, place(I, [ca * 0.021, 0.254, sn * 0.021]),
+          [0.0062, 0.0080, 0.0062], [0.68, 0.72, 0.49], [0.40, 0.48, 0.31], 7, 4);
       }
       return { mesh: uploadSolid(gl, mb) };
     })();
