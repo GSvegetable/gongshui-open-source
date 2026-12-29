@@ -1,7 +1,7 @@
 # Repository guide
 
 > Repository: `GSvegetable/gongshui-open-source`  
-> Updated: 2026-12-29 (Chernobyl Corridor added; three editions; 3.0 photo level 2 is the default)
+> Updated: 2026-12-29 (Cold Kindling added)
 
 ## Scope and ownership
 
@@ -36,6 +36,7 @@ This repository is the source of truth for the independently developed works dis
 | 25 | Cloud Ridge Descent | `projects/cloud-ridge-descent/` | `/cloud-ridge-descent/` | 1.0.0 |
 | 26 | Blade Flash | `projects/blade-flash/` | `/blade-flash/`; 2.0 at `/blade-flash/versions/2.0/`, 3.0 at `/blade-flash/versions/3.0/` | 1.0.0 - 2.0 (easter egg, default) / 3.0 |
 | 27 | Chernobyl Corridor | `projects/chernobyl-corridor/` | `/chernobyl-corridor/`; 2.0 at `/chernobyl-corridor/versions/2.0/`, 3.0 at `/chernobyl-corridor/versions/3.0/` | 1.0.0 - 3.0 (photo level 2, default) |
+| 28 | Cold Kindling | `projects/coldfire/` | `/coldfire/` | 1.0.0 |
 
 The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js`, `work-commands.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
 

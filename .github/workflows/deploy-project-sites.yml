@@ -31,6 +31,7 @@ on:
       - "projects/cloud-ridge-descent/**"
       - "projects/blade-flash/**"
       - "projects/chernobyl-corridor/**"
+      - "projects/coldfire/**"
       - "projects/red/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
@@ -114,6 +115,8 @@ jobs:
           node projects/blade-flash/tests/smoke.mjs
           node --check projects/chernobyl-corridor/embed.js
           node projects/chernobyl-corridor/tests/smoke.mjs
+          node --check projects/coldfire/embed.js
+          node projects/coldfire/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -135,7 +138,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps _site/flower-bottle _site/dream-crossroad _site/cloud-ridge-descent _site/blade-flash _site/chernobyl-corridor
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps _site/flower-bottle _site/dream-crossroad _site/cloud-ridge-descent _site/blade-flash _site/chernobyl-corridor _site/coldfire
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -165,6 +168,7 @@ jobs:
           cp -a projects/cloud-ridge-descent/. _site/cloud-ridge-descent/
           cp -a projects/blade-flash/. _site/blade-flash/
           cp -a projects/chernobyl-corridor/. _site/chernobyl-corridor/
+          cp -a projects/coldfire/. _site/coldfire/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -232,6 +236,8 @@ jobs:
           test -s _site/chernobyl-corridor/index.html
           test -s _site/chernobyl-corridor/versions/2.0/index.html
           test -s _site/chernobyl-corridor/versions/3.0/index.html
+          test -s _site/coldfire/embed.js
+          test -s _site/coldfire/index.html
           test -s _site/dream-crossroad/index.html
           test -s _site/dream-crossroad/index.wasm
           test -s _site/dream-crossroad/index.pck

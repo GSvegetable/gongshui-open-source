@@ -1,0 +1,61 @@
+Build a single-file HTML work called Cold Kindling: a white flower made of code floats in the dark. It has layers of cool-white petals around a dark centre and runs a 24.0-second cycle: petal after petal is peeled off the flower and drifts away, while a burning front eats inward from the petal tip and one side edge - first charring black, then burning through into holes, breaking up into cold-blue sparks, cold flames and smoke. Once the flower is eaten away it blooms again. Nothing but the flower, its petals and the fire stays on the page.
+
+Output exactly one index.html (HTML plus inlined CSS plus inlined JS plus shaders, all in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS]
+1. One file, zero dependencies: no library, CDN or build step; render with hand-written WebGL1 (getContext('webgl')) and overlay a Canvas 2D layer for particles.
+2. Zero assets: no bitmap, font or model file; petals, stamens, centre and spark sprites are all generated at runtime, sprites drawn with Canvas radial gradients.
+3. No interface chrome at all - no text, headings, buttons, counters or cursor rings: the body holds only two full-screen canvases (#gl and #fx) on background #030408.
+4. Mobile ready: viewport-fit=cover, touch-action: none and user-select: none on body, devicePixelRatio capped at 2, recompute canvas size, camera and projection on resize.
+5. No network, no localStorage; no state on window except the debug hook window.__sim.
+
+[COORDINATES AND CAMERA]
+- World Y is up, the flower centre is the origin. The whole flower is tilted toward the camera by 0.42 radians around X (BASE_ORIENT), then swayed by three sines: X sin(t*0.31)*0.022, Y sin(t*0.19+1.3)*0.05, Z sin(t*0.23+0.7)*0.018.
+- Perspective camera fov 34 degrees, near 0.1, far 60. Position = target (0, 0.50, 0) plus direction (0, 0.50, 0.86) (normalised) times distance.
+- distance = max(fitH / (tan(fov/2) * aspect), fitV / tan(fov/2)); fitV = 1.30; landscape (aspect >= 0.9) fitH = 1.60, portrait (aspect < 0.9) fitH = 1.34.
+
+[PETALS: PARAMETRIC SURFACES, NOT A TEXTURE]
+- Every petal is a 32×14 grid (u along the length 0..1, v across -1..1); 19 petals in total: outer 6 (az base 0.35, jitter 0.07), under 4 (az base 0.35 + PI/6, tucked under the gaps with a negative lift), middle 5 (az base 0.55), inner 4 (az base 1.05). Use seeded randomness mulberry32(20261229).
+- Centreline: start at (0.055, 0.05), integrate L over 32 steps, heading theta(u) = theta0 + curl * u^curlPow.
+- Half width: hw = W * [pow(sin(PI * u^0.92), 0.72) * smoothstep(0..0.24) + 0.05 * exp(-16u)] * (1 + 0.05 sin(4.6u + seed*2.7)); zero at u = 1.
+- Vertex: z = v * hw; lift y by cup * hw * v^2 * (0.30 + 0.70u); add ruffles dy += ruffle * sin(v * ruffFreq + seed*3.3 + 2u) * env(u) * (0.25 + 0.75|v|^1.3) with env(u) = smoothstep((u-0.30)/0.45) * (1 - smoothstep((u-0.86)/0.13)) - the ruffle must vanish at the tip or the tip folds into black spikes. Then twist around the long axis by twist*u, then pull a notch at the tip centre by notch * exp(-9v^2) * u^6 * 0.055. Normals from finite differences on the grid.
+- Layer ranges: outer L 0.96-1.06, W 0.72-0.80, theta0 -0.30..-0.16, curl 0.34-0.48, curlPow 1.8, cup 0.14-0.26, ruffle 0.075-0.115, ruffFreq 2.2-3.0, twist ±0.14, notch 0-1, lift -0.02..0.08, roll ±0.09, ao 1.0; under L 0.98-1.08, W 0.52-0.60, theta0 -0.30..-0.16, curl 0.30-0.44, curlPow 1.8, cup 0.10-0.20, ruffle 0.05-0.08, ruffFreq 2.2-3.0, twist ±0.10, notch 0, lift -0.18..-0.08, ao 0.88; middle L 0.80-0.88, W 0.46-0.52, theta0 -0.10..0.02, curl 0.40-0.55, curlPow 1.7, cup 0.26-0.38, ruffle 0.06-0.09, ruffFreq 2.6-3.4, twist ±0.16, notch 0-0.7, lift 0.32-0.44, ao 0.86; inner L 0.56-0.64, W 0.34-0.38, theta0 0.05-0.18, curl 0.30-0.42, curlPow 1.6, cup 0.30-0.40, ruffle 0.04-0.065, ruffFreq 2.8-3.6, twist ±0.14, notch 0, lift 0.48-0.62, ao 0.80.
+- Parent transform of a petal: flowerM * Ry(az) * Rz(pitch) * Rx(roll) * S(scale). While blooming, pitch interpolates from 1.28 to lift and scale from 0.38 to 1, 1.35 s each, staggered (outer from 0 step 0.16, under from 0.22 step 0.18, middle from 0.50 step 0.15, inner from 0.85 step 0.14); easing 1-(1-b)^3 + 0.055 sin(PI*b), capped at 1.07.
+
+[STAMENS AND CENTRE]
+- 96 stamens on the golden angle 2.39996, base radius 0.030 + 0.075*sqrt(rand), base height 0.172; length 0.15-0.34, initial tilt 0.40-0.95 rad, bend 0.15-0.55 (growing as s^1.35), 7-segment 4-sided tubes with radius 0.0030 tapering to 0.0015; an ellipsoid anther at the tip along the tangent, radii 0.0085 * 0.021 * 0.0085, near black-blue.
+- Centre dome ellipsoid 0.062 * 0.048 (at y 0.138), receptacle 0.175 * 0.115. All dark: anther (0.032,0.042,0.086), dome (0.036,0.048,0.092), receptacle (0.026,0.036,0.070), filament (0.60,0.73,0.90).
+- All three grow during the bloom: receptacle over 0.05-0.90 s, stamens 1.30-2.35 s, dome 1.55-2.55 s.
+
+[SHADER: PETAL MATERIAL]
+- Base colour goes from (0.72,0.845,0.975) at the claw to (0.935,0.965,1.0) by smoothstep(0.04,0.5,u). Fine longitudinal veins sin(v*44 + sin(5u+17seed)*1.6 + 41seed) to the 8th power, darkening at most 5%; midrib exp(-46v^2) brightens 3%; low-frequency mottling only varies 0.955+0.075.
+- Two lights: L1 normalised (-0.55,0.74,0.40), L2 (0.62,0.18,-0.42). diff = wrap^1.45; ao = mix(0.62,1,smoothstep(0,0.32,u)) * layer AO. col = albedo * [(0.11,0.15,0.24)*0.78 + (0.90,0.955,1.0)*diff*0.96 + (0.34,0.52,0.80)*diff2*0.34] * ao; plus transmission albedo*(0.42,0.66,1.0)*back*0.66*ao, rim fresnel*0.26, sheen pow(n.h,26)*0.16. Double sided: flip the normal when gl_FrontFacing is false.
+- Edge alpha fade: 1 - smoothstep(0.965,1.0,|v|) and 1 - smoothstep(0.965,1.0,u).
+
+[THE BURN FRONT]
+- Each petal carries burn progress uBurn (0..1) and a random seed uSeed. Pick one side: sgn = fract(uSeed*7.31)*2-1; side-edge distance sd = sgn>0 ? 1-v : 1+v; dEdge = min(1-u, sd * 0.62).
+- Two noise scales: nz = fbm(u*3.4 + 11uSeed, v*1.7 + 7uSeed); nz2 = fbm(u*11 + 5uSeed, v*6 + 3uSeed). fbm has four octaves, lacunarity 2.03, offset (13.1, 7.7); value noise built on hash21(p). b = dEdge + 0.26*(nz-0.5) + 0.13*(nz2-0.5).
+- Threshold th = mix(-0.24, 1.62, pow(uBurn, 1.30)) + 0.014 sin(21t + 29uSeed)*smoothstep(0,0.15,uBurn); bd = th - b.
+- bd < 0 intact; -0.045..0 pre-glow adds (0.30,0.56,1.0)*0.26; 0..0.018 is the white-hot edge (hot = 1-smoothstep(0,0.011,bd), adds (0.86,0.95,1.0)*2.8); 0.018..0.062 chars black toward (0.012,0.018,0.032)*0.94; 0.062..0.125 burns through (alpha *= 1-smoothstep(0.062,0.125,bd)); discard below alpha 0.02. The ember band adds (0.44,0.74,1.0)*1.7*flicker with flicker = 0.70+0.55*value noise(u*9+5uSeed, 6t).
+- Mirror the same fbm and burn field in JS to sample points near the front (bd in -0.02..0.05) and emit particles there.
+
+[TIMELINE: 24.0 s CYCLE, starts at t=2.9 with the flower already open]
+- Detach order (19 petals): [15,2,10,6,16,4,11,0,17,7,3,12,18,1,8,13,5,14,9]; petal k detaches at 3.9 + k * 0.84.
+- At detach, snapshot the world pose (pivot at the vertex at u=0.55): first a 0.58 s peel - move 0.26 outward along the radial, rise 0.30 (easeOut power 2.2), rotate 0.72 rad around the horizontal axis (radial x up); then free drift: initial velocity radial 0.11-0.23 plus up 0.02-0.08 (plus a 0.07x wind), angular speed 0.6-1.4 rad/s, spinner axis blending from the peel axis to a random axis.
+- Ignite time = 0.58 + 0.15 + 0.48*rand; burn duration 2.0 + 0.6*rand. At ignition burst 24 sparks + 3 flames; above burn 0.8 burst 16 + 2 more.
+- Continuous emission: each burning petal emits 105 sparks, 18 flames and 6 smoke puffs per second; particles live in the 2D overlay (screen space) with caps of 1150 sparks, 170 flames, 70 smoke.
+- Stamens: from 12.2 s one drops every 0.036 s; once loose they fall under gravity -0.9, spin 2-6 rad/s, and shrink away after 0.5-1.05 s over 0.75 s while emitting 26 sparks per second.
+- Centre: from 21.2 s it shrinks away over 1.3 s, emitting 44 sparks per second. At 24.0 s the whole state resets and the flower blooms again with the timing above.
+
+[PARTICLES AND POINTER]
+- Spark sprites come in white-hot, bright blue and dim blue (Canvas radial gradients); plus larger softer flames and dark blue-grey smoke (normal blending). Sparks start at 18-110 px*S, live 0.5-1.7 s, feel upward buoyancy, sine turbulence and drag, and measure 1.0-3.3 px*S shrinking with age. S = clamp(min(W,H)/760, 0.62, 1.2).
+- Pointer move: sparks within 130 px*S are pushed away (force proportional to pointer velocity, falling off with distance). Click: ignite the nearest loose, unburnt petal within 150 px*S (must be detached for at least 0.45 s), otherwise burst 26 sparks at the fingertip. R restarts the cycle at once.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Double-click and it runs: the page has no text and no buttons, only the flower, petals and sparks.
+2. The flower is not a texture: no data:image anywhere; petals come from the generator above and there are 19 of them.
+3. A petal is part of the flower before it leaves and leaves a real gap behind - nothing pops in from nowhere.
+4. Burning starts at the tip and one side edge, chars before burning through, with a white-hot rim and ember glow.
+5. The cycle is 24.0 s: stamens start dropping at 12.2 s, the centre finishes at 21.2 s, then the flower reopens; R restarts instantly.
+6. In portrait on a phone the whole flower fits inside the frame, uncropped and unstretched.
+7. Console clean; sparks stay under 1150.
