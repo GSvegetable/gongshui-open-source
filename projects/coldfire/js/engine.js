@@ -8,7 +8,7 @@ window.CF = window.CF || {};
   var CYCLE = 22.6;
   var T0 = 3.4;                 /* 打开页面时：花已开好，马上开始第一片脱离 */
   var BLOOM_DUR = 1.45;
-  var DET0 = 4.30, DET_STEP = 0.60;
+  var DET0 = 4.30, DET_STEP = 0.48;
   var ST_BASE = 15.45, ST_STEP = 0.028;
   var CORE_T0 = 18.70, CORE_CHAR_DUR = 1.60, CORE_SHRINK_DUR = 0.95;
   var SEPAL_OUT_T = CORE_T0 - 0.35, SEPAL_OUT_DUR = 1.35;
@@ -129,7 +129,7 @@ window.CF = window.CF || {};
       pp.type = e.type; pp.detachAt = nextDetach;
       if (s > 0) {
         var gap = DET_STEP * (0.64 + rnd() * 0.90);
-        if (s === 5 || s === 10 || s === 15) gap += 0.16 + rnd() * 0.22;
+        if (s === 4 || s === 9 || s === 14) gap += 0.16 + rnd() * 0.22;
         nextDetach += gap;
       }
     }
