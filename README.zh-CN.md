@@ -47,6 +47,11 @@
 | 26 | **刀光 Blade Flash** - 划过屏幕的一道月牙流光，藏着画一个「G」的彩蛋 | [打开](https://gsvegetable.github.io/gongshui-open-source/blade-flash/versions/2.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/blade-flash) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 | 27 | **切尔诺贝利辐射走廊 Chernobyl Corridor** - 第一人称走过一条废弃混凝土走廊，阳光穿窗成体积光束，夜晚换一支手电筒 | [打开](https://gsvegetable.github.io/gongshui-open-source/chernobyl-corridor/versions/3.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/chernobyl-corridor) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 
+## AI 提示词
+
+作品可以附一份提示词：复制它，粘给你的 AI，它就能把作品重做一遍。第一份已经做好——
+[像素八音盒 · PROMPT.md](projects/pixel-music-box/PROMPT.md)，规格数字逐条取自原作源码。
+
 ## 画廊
 
 <table>

@@ -48,6 +48,12 @@ GitHub Pages site. Every work below is one click from this page.
 | 26 | **Blade Flash** - a moon-shaped slash of light drawn with a swipe, with a hidden G gesture | [Open](https://gsvegetable.github.io/gongshui-open-source/blade-flash/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/blade-flash) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 | 27 | **Chernobyl Corridor** - a first-person walk through an abandoned concrete corridor, with volumetric window light and a night flashlight | [Open](https://gsvegetable.github.io/gongshui-open-source/chernobyl-corridor/versions/3.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/chernobyl-corridor) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 
+## AI prompts
+
+A work can ship with a prompt: copy it, paste it into a coding AI, and the AI rebuilds the piece.
+The first one is ready — [Pixel Music Box · PROMPT.md](projects/pixel-music-box/PROMPT.md), every number
+in it taken straight from the source.
+
 ## Gallery
 
 <table>

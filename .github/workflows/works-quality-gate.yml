@@ -18,3 +18,5 @@ jobs:
           node-version: 22
       - name: Check the shared work contract
         run: node scripts/quality-gate.mjs
+      - name: Check the AI prompt still matches the work
+        run: node projects/pixel-music-box/tests/prompt.test.mjs

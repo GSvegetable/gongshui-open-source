@@ -1,0 +1,102 @@
+Build a single-file HTML page: a pixel-art paper-tape music box. The whole scene is a low-resolution Canvas scaled up by an integer factor: a paper strip travels steadily from the right, and as it passes under the comb on the left, the holes punched in the strip pluck the matching tine. You can punch holes in the strip yourself — the holes are your score.
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS — breaking any of these fails the job]
+1. One file, zero dependencies: no JS or CSS libraries, no CDN, no build step.
+2. Zero assets: load no image, font, audio or video file. Draw everything on the Canvas, synthesise every sound in real time with Web Audio.
+3. System monospace only: font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace.
+4. Pixel discipline: round every draw coordinate (Math.round), scale by an integer factor S, never leave half-pixel fringes.
+5. Works on mobile: pointer events on the canvas, CSS touch-action: none, re-layout on resize.
+6. Respect prefers-reduced-motion: reduce — do not autoplay and do not emit sparks when it matches.
+7. No network, no external data. Only localStorage, to keep the pattern.
+
+[CANVAS AND COORDINATES (logical pixels)]
+Design size: 115 wide by 58 tall logical pixels.
+- Scale S = max(1, floor(min(cssWidth / 115, cssHeight / 58))), an integer. Centre the scene in the canvas.
+- Canvas bitmap size = CSS size × devicePixelRatio (dpr capped at 3); draw with scale = S × dpr.
+- Vertical offset dy = floor((logical height - 58) × 0.4): the base plate is heavier than the headroom, so the scene sits slightly high.
+- Grid: COLS = 16 columns (4 beats × 4 sixteenth notes), ROWS = 8 rows (8 tines), CELL = 6 logical pixels per cell.
+- GX = 10 (left edge of the current column), GY = 5 (top edge of the first row), VISIBLE = 17 columns (the current column plus one full lap to the right).
+
+[SCENE STRUCTURE (top to bottom)]
+Use only these colours: paper #f5ecd9 background / body #e9dcc0 base plate / strip #fffaf0 paper strip / ink #211d15 ink / line #e6dabd ordinary grid line / beat #cbbd9c the downbeat line every 4 steps / gold #f4bd3c current column and sparks / steel #3a3630 tine / steel-hi #6a645a tine highlight.
+
+1. Comb base: a vertical steel bar 6 logical pixels wide on the far left, its top 5px above the strip, height = 8×6 + 10. A 1px #6a645a highlight down its left edge; a 2×2 gold rivet at the top and one at the bottom.
+2. Tines: 8 of them, reaching from the right edge of the base out to x = 14, 2px thick. Normally steel #3a3630 with a 1px #6a645a highlight along the top.
+3. Paper strip: spans the full width, height = 8×6 + 4 = 52px, with a 1px ink line along its top and bottom edges. It carries one column line per step (every 4th column drawn in beat colour, the rest in line colour), and each column line has a pair of 2×1 sprocket dots at the top and bottom edges of the strip. Seven row lines run the full width.
+4. Holes: each hole is a 4×4 ink square offset (1,1) inside its cell, with a 1×2 dark grey highlight #5a5145 in its lower-right corner.
+5. Current column: the column directly under the comb — 1px gold lines along the top and bottom of the strip there, plus a 1px gold line on its right edge.
+6. Keyboard cursor: a 1px ink rectangle frame with a 2×2 solid block in the middle — gold when the cell is punched, paper colour when it is not.
+7. Base plate: fill below the strip with body #e9dcc0, a 1px ink line along its top edge, and a 2×1 pale dot every 8px as texture.
+
+[SOUND — EVERYTHING SYNTHESISED LIVE]
+Scale: C major pentatonic, high to low, eight frequencies (Hz):
+1318.51, 1174.66, 1046.50, 880.00, 783.99, 659.25, 587.33, 523.25
+
+Timbre: pre-render one 1.7 second offline audio buffer per tine inside the AudioContext, computing the samples from a formula — do not sample any existing audio. Each tine stacks 5 partials; a partial is (frequency multiplier, amplitude, decay time constant tau in seconds):
+[1, 1.0, 0.85], [2, 0.16, 0.45], [3.01, 0.05, 0.28], [6.27, 0.11, 0.06], [17.5, 0.03, 0.02]
+Sample value = sum over partials of amplitude × exp(-t / tau) × sin(2π × baseFrequency × multiplier × t); skip a partial whose frequency exceeds sampleRate × 0.45.
+Add 4ms of white-noise "click" at the start (amplitude 0.22, decaying linearly to zero), and fade the last 30ms out.
+
+Mixing chain: master gain 0.42 → DynamicsCompressor (threshold -16dB, knee 12, ratio 6, attack 0.003s, release 0.2s) → destination.
+Per note: volume randomised in 0.8 to 1.0; playbackRate 1 ± 0.002; pan = -0.28 + row / 7 × 0.56 (high tines lean left, low tines lean right); if StereoPanner is unavailable, connect straight to master.
+
+Autoplay policy: create and resume the AudioContext only on the first click or key press. The strip may start moving on load, but nothing should sound before audio is unlocked.
+
+[TIMING]
+- Three speeds: 72 / 96 / 132 BPM. One step = 60000 / bpm / 4 milliseconds (a sixteenth note).
+- On every step the strip slides one whole cell to the left (CELL = 6px) over tween = min(90ms, step duration × 0.45).
+- A tine plucks tween milliseconds after the step, so visually the tine falls into the hole before it sounds.
+- Pausing freezes the transport only: keep the current step, the cursor and the pluck timing, and resume from that same step.
+- If the page was suspended and comes back (more than 4 steps elapsed), do not catch up — restart the timer on the current step.
+
+[TINE ANIMATION]
+After a tine is plucked:
+- 0–150ms: the tine turns gold #f4bd3c and extends 1px further out.
+- 150–420ms: the tine turns light steel #6a645a and jitters 1px up and down every 32ms (the ring-down).
+- Afterwards it returns to steel #3a3630.
+At the same time, 3 one-pixel gold sparks fly from the tine tip (x = 14, vertical centre of that row): vx = 6 to 20, vy = -(10 to 26) logical pixels per second, gravity 60 px/s², lifetime 380 to 560ms. Emit no sparks when prefers-reduced-motion matches.
+
+[INTERACTION]
+Pointer:
+- pointerdown on a strip cell toggles that cell (punched becomes empty, empty becomes punched). While the pointer is down the transport pauses, so a cell never slides out from under the finger.
+- While dragging (pointermove), every cell you cross gets the same toggle state as the cell you pressed on.
+- pointerup / pointercancel ends the edit and resumes the transport.
+
+Keyboard:
+- Arrow keys move a visible cursor; the transport pauses while you edit by keyboard.
+- Enter punches or unpunches at the cursor and plucks that tine immediately.
+- Space plays / pauses.
+- R randomises the pattern, C clears it, S cycles the speed.
+
+HUD: one row at the bottom, left to right: a "▶ Play / ❚❚ Pause" button, "Random", "Clear", "Speed · Slow/Mid/Fast", and a grey hint on the far right ("Tap the strip to punch · tap once for sound" before audio is unlocked, "Tap or drag to punch · Space pauses" after). Button style: 3px solid black border, 3px radius, hard shadow 3px 4px 0 #000, gold #f4bd3c fill, 12px monospace at weight 900; hover #ffd36a; on press the shadow shrinks to 1px 1px. Hide the hint below 560px.
+
+[PATTERN AND STORAGE]
+- The pattern is an 8 × 16 boolean matrix.
+- localStorage key: pixel-music-box:pattern:v1, storing only that matrix. Ignore read failures silently.
+- Starting pattern (16 characters per row, x means a hole; rows top to bottom are E6 D6 C6 A5 G5 E5 D5 C5):
+................
+...........x....
+..............x.
+....x...x.x.....
+..x...x.....x...
+....x...x.......
+x...............
+.......x...x....
+- Random pattern: pick a random starting row; the row drifts by -2 to +2 from column to column (clamped to 0..7); each column has a 70% chance of a hole in the current row and a 28% chance of a second hole two rows below; guarantee at least one hole in row 0.
+
+[READ-ONLY PUBLIC STATE (for automated checks)]
+Expose a PixelMusicBox object on window with: version (string), pattern (a copy of the matrix), holes (number of holes), playing (boolean), step (current step 0..15), speed (current BPM), audioState (locked / running / suspended), scale (integer scale factor S). All read-only.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Double-click it and it plays: the strip moves on load, one tap on the strip starts the sound.
+2. No half-pixel fringes anywhere; the scale factor is always an integer.
+3. 16 columns × 8 rows; a downbeat line every 4 columns; holes are 4×4 ink squares.
+4. Space pauses and resumes, and resuming continues from the step you paused on.
+5. R, C and S do the same things as the three buttons.
+6. The pattern survives a page reload.
+7. By ear: the eight tines are clearly different pitches and together they sound pentatonic; hammering them fast never gets harsh or clips.
+8. On a phone, dragging punches a continuous run of holes and the page does not scroll.
+9. The browser console shows no errors.
+10. The file contains no http(s) link to anything.
