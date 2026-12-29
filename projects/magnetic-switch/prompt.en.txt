@@ -1,0 +1,88 @@
+Build a single-file HTML page: six magnetised jelly cubes that pull each other together, get dented where they touch, and wobble twice before springing back. Write the soft-body physics by hand in raw WebGL: the magnets are point charges with a Coulomb law, collisions are normal impulses plus Coulomb friction, and the softness of the jelly comes from three things stacked together - specific force, contact dents and a spring-damper per axis.
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS - any violation fails]
+1. One file, zero dependencies: no JS or CSS libraries, no CDN, no build step. HTML, CSS and JS all inline.
+2. Zero assets: no image, model, font or audio file. All geometry and textures are generated at runtime.
+3. Write the renderer yourself: no 3D library, use a raw WebGL context with GLSL ES 1.00 shaders inlined as strings (a 'webgl' context is enough; if you take a 'webgl2' context instead, rewrite every shader in GLSL ES 3.00, attribute to in/out and texture2D to texture).
+4. Jelly look: translucent shell, a visible red and blue magnet inside, refraction and absorption; no cartoon outlines, no translucent cube sprite.
+5. Mobile-ready: canvas fills the viewport with touch-action: none, use pointer events, viewport with viewport-fit=cover, and keep the bottom hint clear of the safe area.
+6. Respect prefers-reduced-motion: reduce: no extra idle wobble for the jelly (deformation caused by interaction still happens).
+7. No network, no external data.
+
+[SCENE AND CAMERA]
+- The canvas fills the viewport, its bitmap size is the CSS size times min(devicePixelRatio, 2).
+- Background: radial gradient, centre #2a2d33 to edge #0d0e11.
+- Hand-written perspective camera: ca = 1/hypot(1, .45), sa = .45 * ca, focal = 1/tan(PI/12) (30 degrees vertical), eye at (0, ca * dist, sa * dist) looking down the scene; dist = max((portrait ? 2.25 : 4) * focal / aspect, (portrait ? 4.2 : 2.8) * focal).
+- Pointer rays are unprojected from NDC; picking intersects each cube's local AABB with half extent .55.
+
+[CUBES AND MAGNETS]
+- Six jelly cubes, each a rounded box: corner radius .18, the mesh cuts 5 segments along every corner; a vertex is the inner box point plus the normalised outward offset times .18.
+- Inside each cube sits a bar magnet with half extent .34: the red pole (N, local x above .5, colour (0.90, 0.19, 0.14)) and the blue pole (S, local x below -.5, colour (0.15, 0.34, 0.86)), the sides neutral grey (0.28, 0.29, 0.34). The magnet is opaque and is drawn into the scene texture first.
+- Six colours and absorptions: orange (1.00, 0.55, 0.18), strawberry (1.00, 0.34, 0.44), lime (0.52, 0.92, 0.36), blueberry (0.36, 0.66, 1.00), grape (0.74, 0.48, 1.00), lemon (1.00, 0.86, 0.34); absorb = (1 - channel) * 1.7 + 0.10.
+- Initial layout: in portrait x alternates ±1.2 and z = (floor(i/2) - 1) * 2.5; in landscape x = (i % 3 - 1) * 2.5 and z is -1.2 for the first three and 1.2 for the last three; y is .5 for all; initial orientation is [0, 0, 1, 2, 0, 3] times PI/4.
+
+[MAGNETIC CHARGES (unchanged from the metal edition)]
+- Each cube carries 9 charges on each of its ±X faces, at [s * .41, u / 3, v / 3] with s in 1 and -1 and u, v in -1, 0, 1: 18 charges.
+- Every frame the 18 charges are moved to world space, then every pair of cubes and every 18 x 18 pair of charges is summed:
+  k = -.7 * qa * qb / (r2 * sqrt(r2)) with r2 = distance squared + .0144 (a softening term so near contact does not explode); the force acts along the line and both bodies get the matching torque.
+
+[RIGID BODY AND COLLISION IMPULSES]
+- Gravity [0, -25, 0]; physics step DT = 1 / 480, a frame catches up at most 1/30 second.
+- Angular effect is folded in with inv = 1 + 6 * dot(cross(r, n), cross(r, n)), and angular impulses are multiplied by 6.
+- Cube against cube: skip when the bounding spheres are farther than 1.74; otherwise test 26 surface samples (3 x 3 x 3 without the centre) against the other cube in local space and take the axis of least penetration as the normal. Restitution .45 (only when the normal speed is below -1.5), friction .25, penetration correction factor .08.
+- Against floor, walls and ceiling: restitution .3, friction .65, penetration correction factor .15, with a slop of .002.
+- Integration: linear velocity times (1 - 0.05 * DT), angular velocity times (1 - 0.15 * DT), speed cap 30, quaternion integrated from angular velocity and normalised.
+
+[JELLY DEFORMATION: FOUR STACKED EFFECTS]
+1. Specific force: compute the acceleration each frame, subtract gravity and what is left is contact and magnetic force, stretching or squashing the cube along its local axes; the target is target = -0.015 * local specific force + accumulated collision squash, and the squash decays by (1 - 0.8 * dt) per frame.
+2. Spring-damper: one independent subsystem per local axis, stiffness 95, damping 2.7, displacement clamped to ±0.42. The deformation overshoots and rocks twice before it settles.
+3. Contact dents: the collision impulse is spread onto the vertices around the contact point with a gaussian falloff, pushing a real hollow into the surface instead of sliding the whole cube. Dent amount = min(|impulse| * 0.012, 0.40), centre at the local contact point, offset along the local normal by amount * 0.75, gaussian radius 0.34, life set to 1 on impact and decayed by 1.6 per frame.
+4. Second-order wobble: a second subsystem with stiffness 130 and damping 4.2 lags half a beat behind the body; a collision also gives the two bodies opposite initial wobble velocities (amount * 12), clamped to ±0.34.
+
+[HOW THE DEFORMATION REACHES THE VERTICES]
+- In the vertex shader q = uDef * p (uDef is the 3 x 3 deformation matrix), then add the dent offset uDent * exp(-dot(dd, dd) / uDentR^2) with dd = p - dent centre, and the wobble offset uJig * (0.5 + 0.8 * (p.y + 0.5)); the world position is R * q + T.
+- Normals use the inverse transpose: N = normalize(R * (uInvT * n)), so the highlight stays correct after squashing.
+- The matrix is composed from the three axis scales: each axis 1 + v, with 0.14 * v0 shear mixed into the first row; when the product is below 1 the difference (1 - product) / 2 is spread over the second and third axes so the volume does not shrink.
+
+[TWO PASS RENDERING]
+- Pass one renders into an offscreen texture (RGBA texture plus a DEPTH_COMPONENT16 depth buffer, sized to the canvas): the background gradient, then a contact shadow per cube (a ground quad that scales with height, its core tinted with the cube's own colour), then the opaque inner magnets.
+- Pass two renders to the default framebuffer: first blit the pass one texture over the screen, then draw the jelly back to front by distance to the camera. Each cube is drawn twice, back faces first (cull front, additive blend, the "light inside" base), then front faces (cull back, normal blend, alpha 0.88).
+
+[SHADING THE JELLY FRONT FACE]
+- Fresnel fres = 0.04 + 0.96 * pow(1 - ndv, 5).
+- Refraction: index of refraction 1.34 (use 1.0 / 1.34), fall back to reflection on total internal reflection. In local coordinates intersect the refracted ray with the box to get the exit point and the path length tExit (clamped 0.06 to 1.8), then project the exit point back to the screen and sample the scene texture.
+- Dispersion: the red, green and blue channels sample with an xy offset of 0.07 along the refracted direction plus 0.004 along the normal, uv clamped 0.01 to 0.99.
+- Absorption: Beer-Lambert, trans = exp(-absorb * tExit * 1.25), thicker reads darker and more tinted.
+- Volume scattering: wrap = max((dot(n, l1) + 0.62) / 1.62, 0), scatter = tint * (0.18 + 0.50 * wrap) + tint * 0.18 * wrap2.
+- Composite: body = refracted * 1.55 + scatter * (0.30 + 0.56 * thin) with thin = 1 - clamp(tExit, 0, 1) * 0.60, plus tint * pow(ndv, 2.2) * 0.22; then mix in the environment reflection by fres * 0.92.
+- Highlights: two lights, one giving pow(..., 170) * 2.9 plus pow(..., 22) * 0.20, the other pow(..., 90) * 0.85; add a translucent rim tint * pow(1 - ndv, 4) * 0.58 at grazing angles.
+
+[INTERACTION]
+- Drag: hold any cube and carry it. The drag is a spring: F = (target - current) * 300 - contact point velocity * 25, force capped at 600.
+- Telling drag from tap: the press becomes a drag once it moves more than 8 pixels or after 220 milliseconds; otherwise releasing is a tap.
+- Tap: give the cube an upward impulse, v += (random ±2, 11, random ±2), angular velocity = (random ±10, random ±4, random ±10), and kick the wobble system with (random ±1.4, 0.6, random ±1.4).
+- Tilt the phone: read accelerationIncludingGravity from devicemotion, rotate it by the screen orientation and turn it into a gravity direction, the acceleration scaled by 25 / 9.81; the first reading is the horizontal reference; gravity magnitude is capped at 90. Without a gyroscope (desktop) keep the default gravity.
+
+[SOUND]
+- Impacts sound only when the normal speed is below -2, and never more often than every 50 milliseconds.
+- Three sine partials: 180 Hz for .08 second, 2150 Hz for .16 second, 3420 Hz for .12 second; gain = min(power / 12, 1) * (.25 below 500 Hz, otherwise .08) + .001, decaying exponentially to 0.001.
+- Also call navigator.vibrate for min(25, round(power * 3)) milliseconds.
+- Create the AudioContext and resume it only on the first pointer down.
+
+[STATE AND STORAGE]
+- No local storage at all, no localStorage key.
+- No global state object is exposed; the work only answers host commands: on gongshui:work:command act on the id - reset (every cube returns to its initial pose and its deformation clears), gather (accelerate all cubes toward the point [0, 2.2, 0]), scatter (push them apart), poke (jab the first cube with an upward velocity and a wobble).
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Six coloured jelly cubes on a dark background attract each other and slowly pile up.
+2. Each cube is translucent, the red and blue magnet inside is visible and turns with the cube.
+3. Where two cubes touch the surface is really dented, not slid as a whole block.
+4. After release the jelly overshoots, rocks twice and stops.
+5. Dragging lifts a cube, tapping throws it up.
+6. Tilting the phone (after permission) rolls the pile toward the new down direction.
+7. Impacts play a bright metallic sound with a short vibration.
+8. On a phone one finger drag does not scroll the page and the bottom hint is clear of the safe area.
+9. The browser console shows no errors and the page never goes online.
+10. The file contains no http(s) link.

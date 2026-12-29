@@ -1,0 +1,40 @@
+Build a single-file HTML page: a procedural stone staircase with white flowers in woodland light, live-rendered in three.js. Steps cut diagonally out of the dark, flowers open along the seams, light shafts fall onto the treads, dust drifts between grass and moss. The camera breathes, wind gusts through the grass, and dragging pushes the flowers open; they spring back.
+
+Output exactly one index.html (HTML plus inlined CSS plus inlined JS) plus a local three.js r128 copy beside it, referenced relatively. No explanation, just the code.
+
+[HARD CONSTRAINTS]
+1. Zero assets: no image, font, audio or video file; every stone, petal, blade, moss grain and light pool is computed.
+2. three.js must be r128, the vendored copy, never a CDN - the 2.0 edition patches encodings_fragment, unique to r128.
+3. No build step; one page, one canvas.
+4. Mobile: touch-action: none, pointer events, re-layout on resize; honour prefers-reduced-motion: reduce.
+5. No network, no external data, no external URL in the file.
+
+[CAMERA AND CANVAS]
+Canvas CSS min(100vw, calc(100vh*16/9)), 16:9, background #030604. Bitmap width = min(1600, round(clientWidth * devicePixelRatio)), height = round(width * 9/16); the post target is 1.4 times that. Camera fov 28, near 0.1, far 60; orbit target 0.15,0.6,0.5; random seed 11.
+
+[STONES AND STEPS]
+Each stone is a BoxGeometry(w, h, d), vertex segments 56,18,40, projected onto a box inset by 0.065 and sculpted with noise. Colours rotate: #5c5b56, #505457, #625e55, roughness 0.82. The steps are 6 rows from x = -8 to 7, each 1.5-2.9 wide with a 0.1-0.2 gap. The ground is a 30x30 plane, colour #2a2317, at y = -0.2.
+
+[PLANTS, LIGHT, POST]
+230 leaves, 15 flowers of 5 petals with 6 stamens (18 in 2.0). Grass #6f9438 and #98ba52, 900 instances each; moss #3f5214, #66761f, #59491f, 5000 grains; foliage #8fae84, 1400 leaves; dust 90 points in #fff0cc. Hemisphere sky #9fbbe0 over ground #3a2e18 at 0.48; sun directional #ffedd0 at 3.6 at (-2.5, 8.5, -4.5), shadow map 4096, bias -0.0002, normalBias 0.012, radius 2. Post: 64-tap golden-angle bokeh (golden angle 2.39996), 12-tap AO, ACES tone mapping, filmic grading, vignette 0.55, grain 0.028.
+
+[INTERACTION]
+Drag orbits the target: 0.0062 rad per pixel horizontally, 0.0052 vertically, pitch clamped to 0.16-1.54. Wheel or pinch zooms, distance clamped to 2.2-16; double click restores theta 0.00746, phi 1.077, dist 7.6. Host command gust drives wind to 2.6 for 3 seconds, calm to 0.15 for 3 seconds, then eases back to 1.
+
+[SOUND]
+None - silent, and no AudioContext is ever created.
+
+[STATE]
+No localStorage. Expose window.__stoneSteps with setGust(value, hold), getGust(), getTarget(), getOrbit(), setOrbit({theta, phi, dist}).
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Steps, flowers, grass, moss and light pools render.
+2. Local three.js r128 only, no external URL.
+3. Stones are not cubes; noise carves the seams.
+4. Moss, cracks and light pools read on the stone.
+5. Drag orbits, wheel zooms, no broken pose.
+6. Double click restores the home pose.
+7. Flowers press open on drag and rebound.
+8. Bokeh, AO, ACES, vignette and grain visible.
+9. Smooth on a phone, no page scrolling.
+10. Console clean; failed shader falls back.

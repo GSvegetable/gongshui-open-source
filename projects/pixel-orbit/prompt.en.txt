@@ -1,0 +1,108 @@
+Build a single-file HTML page: a pixel-art day-and-night orbit world (Pixel Orbit). Inside a circular glass window sits a small countryside cottage - far ridges, a meadow, a path, pines, a blossoming tree, a fence, a bench, a reader and a thread of chimney smoke. Around the window sits a 24-hour dial ring, and on the ring rides one knob: a sun by day, a crescent by night. Drag the ring or the knob to move through the day; sky, light, lamplight, stars and fireflies follow along.
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS - breaking any of these fails the job]
+1. One file, zero dependencies: no JS or CSS libraries, no CDN, no build step.
+2. Zero assets: load no image, font, audio or video file. Every pixel is drawn on a Canvas.
+3. System monospace only: font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace.
+4. Pixel discipline: the picture is a 152×152 bitmap shown through image-rendering: pixelated, scaled by an integer factor, never with half-pixel fringes.
+5. Works on mobile: pointer events on the canvas, CSS touch-action: none, re-layout on resize.
+6. Respect prefers-reduced-motion: reduce - no chimney smoke, no birds, no sun rays, no twinkling stars; animations snap straight to the target.
+7. No network, no external data. Only localStorage, to keep the interface preferences.
+
+[CANVAS AND COORDINATES]
+- Bitmap N = 152, centre CX = 76 and CY = 76.
+- Ring inner edge BEZ = 62, knob orbit radius 67.75, in-window sun orbit radius 57 with centre (76, 94).
+- The countryside window has radius 61.5; the ring stays transparent beyond r > 75.6; the circular window is cropped with radius 77 and a 2.5 feather, and at most 22 pixels of sunlight or moonlight spill outside.
+- Scaling: k = max(1, floor(element width × devicePixelRatio / 152)); canvas CSS size = 152 × k ÷ dpr. A separate glow canvas is twice as large.
+- Sun angle th = ((hour - 12) / 24) × 2π; sun position = (76 + sin(th) × 57, 94 - cos(th) × 57), the moon is mirrored; knob position = (76 + sin(th) × 67.75, 76 - cos(th) × 67.75).
+
+[COLOUR: five CSS variables become five four-step ramps]
+Read only these five variables: --orbit-bg, --orbit-surface, --orbit-fg, --orbit-muted, --orbit-accent. Defaults: bg #f5ecd9, surface #8c9a62, fg #1b2146, muted #7f97b3, accent #efa02c.
+Each group derives four lightness steps in Lab space: bg 0.76, 0.85, 0.93, 0.985; surface 0.4, 0.52, 0.64, 0.76; fg 0.17, 0.25, 0.33, 0.44; muted 0.5, 0.62, 0.74, 0.86; accent 0.5, 0.66, 0.8, 0.92.
+Notation: C = bg, G = surface, I = fg, U = muted, A = accent; a suffix of 0 to 3 picks the step from dark to light inside that group.
+Four palettes (each replaces the five variables as a whole):
+Countryside bg #f5ecd9, surface #8c9a62, fg #1b2146, muted #7f97b3, accent #efa02c
+Misty Coast bg #dce9e5, surface #648f91, fg #193b50, muted #8aabb5, accent #e6b978
+Lavender Dusk bg #e9e0ef, surface #83769d, fg #302a50, muted #9a9ab9, accent #d8a0b5
+Warm Amber bg #f1dfc4, surface #a77b45, fg #402b25, muted #b18b70, accent #e3a13c
+
+[SKY: ten key moments, four bands each]
+0 -> I, I, I+1, I+2
+5 -> I, I+1, I+3, U
+6.3 -> I+2, U, A+1, A+2
+7.8 -> U+1, U+2, U+3, C+2
+12 -> U+1, U+2, U+3, C+3
+16.5 -> U+1, U+2, U+3, C+2
+18 -> I+3, U+1, A+2, A+3
+19.4 -> I+1, I+3, U, A+1
+21 -> I, I, I+1, I+2
+24 -> I, I, I+1, I+2
+Between two moments the sky crossfades through a Bayer 4×4 ordered dither; vertically it is quantised into 3 steps by (y - 14) / 82, dithered the same way.
+Sun strength tone = clamp((cos(th) + 0.35) / 0.9) × 3; night strength night = smoothstep(18.4, 20.6, hour) + (1 - smoothstep(4.6, 6.2, hour)).
+
+[SCENE: the static part is painted once]
+- Three terrain lines: far ridge 86 + noise × 9 - 3; middle 94 + noise × 5 - 2 × sin(x × 0.04); meadow 100 + sin(x × 0.045 + 0.6) × 2 + noise jitter.
+- The path: 60 steps curving from (61.5, 106) to the lower right, widening from 3 to 12.
+- Three bushes.
+- Cottage: walls from x 46 to 78, roof tapering down from y = 70, wall base y = 105; chimney 6×18 at x = 70; door 8×13 at x = 58; two 9×10 windows with 4 little flowers on each sill.
+- Fence: x = 80 to 108, step 4.
+- Big tree: the crown is 6 overlapping discs (centres 108,80 / 99,86 / 118,86 / 108,70 / 117,74 / 100,75), trunk 5×14 at x = 106.
+- Bench at x = 114; 90 little flowers and 40 grass tufts on the meadow.
+- By day a reader sits on the bench, a 7 by 5 character sprite: .hhh. / .hsh. / .ttt. / ttttt / .ttt. / .ppp. / .p.p..
+- 28 materials, each with four colour steps (night, dusk, golden hour, day), for example hillFar = I+1, I+3, U+1, U+2; wall = I+2, U+1, A+3, C+3; grass = I+1, G, G+1, G+2. A step is picked by tone plus a Bayer dither.
+
+[DAY AND NIGHT DETAIL]
+- Sun disc radius 6.2, sunlight glow radius 21; moon disc radius 5.4, moonlight glow radius 15, with 3 dark craters.
+- Night stars: a hash below 0.014 lights a star, below 0.003 uses C+3, below 0.008 uses U+3, otherwise U+2.
+- 9 fireflies; they appear only when night is above 0.45, and they blink.
+- 4 clouds at heights 36, 28, 46, 32, speeds 2.2, 1.5, 2.8, 1.9; the cloud belly is one step darker.
+- 2 birds, speeds 6 and 5.2.
+- A puff of smoke every 0.6 seconds, lifetime 3.2 seconds.
+- Lamplight strength lampAmt = clamp((1.4 - tone) / 1.4); at night a warm pool appears in front of the door and the window flickers now and then.
+- The tree and the cottage throw shadows on the grass, away from the sun.
+
+[THE DIAL RING AND THE KNOB]
+- The ring is banded by radius: beyond 74.6 is the outer edge; 71.6 to 74.6 is the bevelled face (lit from the top left, lit = -ux × 0.707 - uy × 0.707); 64.6 to 71.6 is the tick channel; 63.6 to 64.6 is the inner edge.
+- The dial has 24 divisions around the circle: a long tick every 6, a medium tick every 3.
+- The knob has radius 6.6: a sun by day (rim A, core A+2, highlight A+3), a crescent at night (a disc offset by 2.3, 1.5 bites the shape out).
+- Inside the window there is a highlight arc at r = 57 and a vignette for r > 56.
+
+[INTERACTION]
+Pointer:
+- pointerdown only responds inside radius 76; within 9 of the knob it is a knob drag, outside 62 it is a ring drag, otherwise it is a tap on the picture.
+- Dragging the ring converts the pointer angle into a time of day (12 o'clock is noon) and the follow rate is 16 while dragging.
+- Movement of more than 4 pixels counts as a drag; a press that never moved on the picture or the knob toggles between day and night (day jumps to 23, night jumps to 12).
+- pointerup and pointercancel end the drag, and the follow rate returns to 3.2.
+Keyboard:
+- Arrow keys move ±0.5 hour, with Shift they move ±3 hours, PageUp and PageDown move ±3 hours, Home jumps to noon 12, End jumps to midnight 24, space or enter toggles day and night.
+- The component is role="slider" with aria-valuemin 0, aria-valuemax 24, aria-valuenow and aria-valuetext.
+
+[INTERFACE]
+- A small kicker line and the title PIXEL ORBIT on top, then the round artwork and a control panel.
+- The panel holds: a clock output (aria-live="polite"), the phase word, a minute-exact time slider (min 0, max 1439, step 1, default 720), four preset buttons 6, 12, 18, 23 (dawn, noon, dusk, late night), three buttons for day, night and auto wander, a time-speed slider (min 12, max 180, step 6, default 48, measured in seconds per day), a colour mood dropdown, a language dropdown (简体中文 / English / 日本語), a clock format dropdown (24-hour, 12-hour), a real-time sync button, a reset button, a status line and a collapsible diagnostics block.
+- Phases: 5 to 7.5 dawn, 7.5 to 17 day, 17 to 19.5 dusk, everything else night.
+- Auto wander lets the virtual day run through in the chosen number of seconds; real-time sync follows the device clock.
+- The copy exists in Chinese, English and Japanese; switching language also updates html lang, the document title and every node carrying data-i18n.
+- The page background and text shift between #f2e8d2 and #0c1030 with --night (0 by day, 1 at night).
+
+[STATE, STORAGE AND PUBLIC API]
+- The localStorage key pixel-orbit:prefs holds speed, theme, language, clockMode, realTimeSync; read failures are ignored silently. Defaults: speed 48, theme default, language zh-CN, clockMode 24, realTimeSync false.
+- After mounting, write data-phase (dawn, day, dusk, night), aria-valuenow and aria-valuetext on the element, and set the CSS variable --night on the element and on the root, keeping 3 decimals.
+- Whenever the time changes, dispatch an orbitchange event whose detail is hour, phase, night, nightAmount, label, time.
+- The PixelOrbit object on window offers createRenderer(colors), buildPalette(colors), mount(el, opts), size, geometry {N, CX, CY, BEZ, BEAD_R} and version 1.0.0.
+- Instance methods: setHour(h, animate), toggle(), getHour(), isNight(), isRealTimeSync(), setRealTimeSync(on), setAutoplay(seconds), refreshColors(), onChange(fn), destroy().
+- Stop drawing while the page is hidden and resume on return; pause the animation when the element leaves the viewport.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Double-click it and the picture is there: a 152×152 pixel countryside in a circle with a knob on the ring.
+2. The scale factor is always an integer and there are no half-pixel fringes.
+3. Dragging the ring changes the time continuously; clock, slider and phase word stay in sync.
+4. Drag into the night: the sky darkens, stars appear, the cottage lights up, fireflies come out.
+5. Arrow keys, Shift, Home and End, and space all work.
+6. The four presets, day, night, auto wander and real-time sync all work.
+7. Palette, language and 12/24-hour format survive a reload.
+8. On a phone, dragging the ring never scrolls the page.
+9. The browser console shows no errors, and with prefers-reduced-motion no smoke or birds are produced.
+10. The file contains no external URL of any kind.

@@ -51,8 +51,7 @@ GitHub Pages site. Every work below is one click from this page.
 ## AI prompts
 
 A work can ship with a prompt: copy it, paste it into a coding AI, and the AI rebuilds the piece.
-The first one is ready — [Pixel Music Box · PROMPT.md](projects/pixel-music-box/PROMPT.md), every number
-in it taken straight from the source.
+17 works have one so far (`projects/<work>/PROMPT.md`), every number taken straight from the source.
 
 ## Gallery
 

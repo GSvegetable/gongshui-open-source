@@ -1,8 +1,7 @@
 # AI 提示词 · 像素八音盒 · Pixel Music Box
 
-复制下面这段提示词，发给任何一个会写代码的 AI（Claude、ChatGPT、Cursor、DeepSeek 都行），
-它就会给你一台**功能与手感一致的**纸带八音盒：一个单文件 HTML 网页，零素材、零依赖，
-双击就能玩。
+复制下面这段提示词，发给任何一个会写代码的 AI，它就会给你一件**规格与原作对齐**的作品：
+同一个网格、同样的音高、同样的时间常量、同样的手感。
 
 - 在线体验：<https://gsvegetable.github.io/gongshui-open-source/pixel-music-box/>
 - 源码：<https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-music-box>
@@ -11,13 +10,11 @@
 ## 怎么用
 
 1. 复制整段提示词（一个代码块就是一整段，别拆开）。
-2. 粘给你的 AI，说「按这段提示词做」——如果它还没动手，直接让它输出代码。
-3. 拿到 index.html，**双击打开**就能玩，不需要服务器、不需要联网。
+2. 粘给你的 AI。如果它还没动手，就直接说「按这段提示词做，输出完整文件」。
+3. 拿到产物自己打开跑一遍，对照提示词末尾的自查清单验收。
 
-提示词里写死了这台机器的全部规格：网格 16 列 × 8 行、每格 6 逻辑像素、
-音阶是 C 大调五声的 8 个频率、每根音齿的 5 个分音与衰减常数、走带的三档 BPM、
-拨齿动画的三段时序。数字不是估的，是从原作源码里抄出来的，所以复刻件会长得
-很像、听起来也像。
+提示词里的数字不是估的，是从原作源码里逐条抠出来的：几何尺寸、配色色号、
+音高与泛音权重、时间常量、交互键位，全部写死。只输出一个完整的 index.html（HTML + 内联 CSS + 内联 JS 全部塞进这一个文件）
 
 ## 中文提示词
 
@@ -123,7 +120,7 @@ x...............
 7. 听感：8 根音齿音高明显不同、整体是五声音阶；连续快打不刺耳、不爆音。
 8. 手机上：手指拖动能连续打孔，页面不会跟着滚动。
 9. 浏览器控制台没有任何报错。
-10. 全文搜不到任何 http(s) 外链。
+10. 全文搜不到任何外部网址或远程引用。
 ```
 
 ## English prompt
@@ -230,35 +227,28 @@ Expose a PixelMusicBox object on window with: version (string), pattern (a copy 
 7. By ear: the eight tines are clearly different pitches and together they sound pentatonic; hammering them fast never gets harsh or clips.
 8. On a phone, dragging punches a continuous run of holes and the page does not scroll.
 9. The browser console shows no errors.
-10. The file contains no http(s) link to anything.
+10. The file contains no external URL or remote reference.
 ```
 
 ## 复刻件会跟原作有哪些差别
 
-| 项目 | 原作 | 复刻件 |
-|---|---|---|
-| 画面 | 低分辨率 Canvas 整数倍放大 | 一样（提示词写死了 115×58 逻辑像素与放大规则） |
-| 声音 | Web Audio 实时合成，无音频文件 | 一样（8 个音高与 5 个分音的权重、衰减常数都写死了） |
-| 交互 | 指针打孔、方向键光标、空格播放、R/C/S | 一样 |
-| 配色 | 米纸 #f5ecd9 + 墨色 #211d15 + 马里奥金 #f4bd3c | 一样（色号全部写死） |
-| 细节 | 原作带站点嵌入协议（暂停 / 宿主按钮） | 不含——那是宫水.com 的集成层，不是作品本体 |
-
-也就是说：**声音和画面应该非常接近，但不会逐像素相同**——Canvas 的字体渲染、
-浏览器的合成器实现、AI 对「同样手感」的理解，都会有差别。
+复刻件不含宫水.com 的嵌入协议（暂停 / 宿主按钮），那是站点集成层，不是作品本体；其余按提示词规格。
 
 ## 验收清单
 
-复刻件交付前，照提示词末尾那份自查清单过一遍：整数倍放大、16×8 网格、4×4 的孔、
-空格能暂停且从原步继续、R/C/S 与按钮一致、刷新后图案还在、手机上拖动不滚页面、
-控制台无报错、文件里没有任何外链。
+照提示词末尾那份自查清单过一遍。复刻件与原作**不会逐像素相同**——渲染器、字体、
+浏览器的实现，以及 AI 对「同样手感」的理解，都会有差别；但几何、音高、时间常量
+这些硬指标应该对得上。
 
 ## 这份提示词是怎么维护的
 
 - 唯一真源：`prompt.zh.txt` 与 `prompt.en.txt`（纯文本，可直接复制）。
-- 生成物：`prompt.js`（给机器读）、本文件、宫水.com 详情面板的「复制提示词」按钮数据。
-- 改完提示词后运行 `python3 scripts/build_prompt.py` 重新生成，三处同步。
+- 规格清单：`spec.json`，列出提示词里写死的每一个常量，自动检查会拿它跟源码对账。
+- 生成物：`prompt.js`（机器可读）、本文件、宫水.com 详情面板「复制提示词」按钮用的
+  `prompts/pixel-music-box.json`。
+- 改完提示词后运行 `python3 scripts/build_prompt.py` 重新生成，再跑 `python3 scripts/check_prompts.py` 对账。
 
 ## 出处
 
 原作：像素八音盒 · Pixel Music Box，宫水.com 出品，MIT 许可。
-这份提示词由原作源码逐条反推写成，规格数字与 `index.html` 一致。
+这份提示词由原作源码反推写成，规格数字与源码一一对应。

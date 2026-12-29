@@ -1,0 +1,43 @@
+Build a single-file HTML page: a blue whale tail hanging in deep water, swinging slowly; drag it, tap it or push it with the arrow keys. One Canvas: deep sea background, particles, the tail alone.
+
+Output exactly one index.html (HTML, CSS, JS inline). No explanation.
+
+[HARD CONSTRAINTS]
+1. One file, zero dependencies, no CDN, no build step.
+2. Zero assets: no image, font, audio or video file.
+3. Do not embed or reference any brand logo path data; draw the tail with your own bezier curves. What follows are shape features and measured sizes, not a path.
+4. No network, no external data, no localStorage.
+5. Mobile: pointer events, touch-action: none, devicePixelRatio capped at 2.
+6. Respect prefers-reduced-motion: reduce.
+
+[SHAPE, self drawn; local space x right, y down toward the tips, origin at the fin root]
+- Two flukes with an upward V notch between them, apex near the root cut line; outer edges sweep out and down, blunt tips.
+- Tips x = -3.76 and x = 3.76 (span 7.52), y = 6.8; root cut line at y = 0.58; tail drawn to y = 7.7.
+- Stalk from that cut line, waist then trunk: half width 1.46 at top, waist 0.86 and 0.98. Brand blue #4D6BFE.
+- Scale = min(0.46 * W / 7.52, 0.086 * H); joint at y = 0.9 * H - 6.8 * scale, centred. Page background #05070f.
+
+[MATERIAL] Mask the shape, then clip all light into it.
+- Base gradient stops #081538 #0e2a7c #1c40bd #3659ef #4d6bfe #2b48d4.
+- Additive highlights upper left, right fluke, cyan at both tips; occlusion in notch and root; cool bounce from the tips.
+- 6 radial ridges (3 per fluke), 5 vertical skin lines, round caps, a light stroke beside each dark one.
+- Fresnel rim (bright upper left, dark lower right), outer halo #5f95ff, wet highlights on both flukes.
+
+[DEEP SEA] Gradient stops #03102a #04193c #031026 #020917 #01040c. Surface band, 16 caustic lines, 6 slanted shafts, 60 to 150 particles (some bubbles), 128 square grain tile at alpha 0.42, vignette.
+
+[SWAY] 170 horizontal strips shifted per row. Amplitude root to tip as u^1.7, root keeps 0.17 of tip amplitude, phase lag 1.15, tip amplitude 0.78, period 5.4 s. Impulse and jitter are analytic underdamped springs: omega 9.2 zeta 0.16, jitter omega 24 zeta 0.32.
+
+[INTERACTION] Drag: impulse 0.03 per pixel. Tap (under 6 px): shake, impulse 4.0, jitter 2.4, 9 white droplets per tip. Arrow keys 5 left, 5 right. Droplets: speed 70 plus random 0 to 150, gravity 420, life 0.85 per second, colour #dce9ff.
+
+[REDUCED MOTION] Sway scale 0.25, half phase speed, impulse times 0.3, no droplets or bubbles, nearly still background.
+
+[STATE] No localStorage. Canvas has an aria-label and a screen reader only paragraph. After the first frame set data-whale-tail="ready" on the root. Canvas at least 320 by 240 device pixels.
+
+[SELF-CHECK]
+1. A blue tail hangs in deep water and swings; no body, eyes, buttons.
+2. Curves only, flat root cut, no seam between fluke and stalk.
+3. Root barely moves, tip swings most.
+4. Dragging pushes it; it oscillates back and decays.
+5. A tap shakes it and throws white droplets.
+6. Arrow keys push it each way.
+7. Reduced motion shrinks the sway; no droplets or bubbles.
+8. No mobile page scroll, no console errors, no external URL.

@@ -1,0 +1,54 @@
+Build a single-file HTML page: a real-time reflective chrome cube. The cube is not a plain BoxGeometry - its surface is pushed out by a radius function built from a superellipsoid, a domain-warped Perlin noise and one flowing fold, and its normals are solved analytically by finite difference, so the mirror-like reflection is perfectly smooth with no grain. Around it sits a procedurally generated photo studio: a big overhead softbox, two strip lights, a front fill, a rear rim, black flags, a gradient backdrop and a floor disc that puts a horizon into the reflection. Below the cube there is a distance-faded floor reflection and a contact shadow.
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS - any violation fails]
+1. One file: everything inline except the 3D library, which is the repository's vendored three.js r128 loaded from a relative path such as vendor/three.min.js. No URLs, no CDN, no build step.
+2. Zero assets: no image, model, font or audio file; the environment map and the shadow map are drawn on runtime canvases. If you add page grain, use an inlined SVG feTurbulence data URI (inline, not a link).
+3. Realistic: PBR metal (metalness 1, roughness 0.025), ACES tone mapping, real environment reflections; no cartoon outlines, no fake highlight maps.
+4. Mobile-ready: pointer events on the canvas, touch-action: none, cursor grab / grabbing, viewport with viewport-fit=cover.
+5. Respect prefers-reduced-motion: reduce: no idle auto spin (zero the spin speed, keep the rest of the interaction).
+6. No network, no external data, and nothing to persist.
+
+[RENDERER AND CAMERA]
+WebGLRenderer({antialias:true, alpha:true}); setPixelRatio min(devicePixelRatio, 2); outputEncoding = sRGBEncoding; toneMapping = ACESFilmicToneMapping; toneMappingExposure = 1.05.
+PerspectiveCamera(26, 1, 0.1, 100); camera at (0, 0.7, 9 * Math.max(1, 0.9 / aspect)) looking at (0, -0.1, 0); recompute on resize.
+
+[STUDIO ENVIRONMENT - envMap built with PMREMGenerator.fromScene]
+- Backdrop: a 16 x 512 canvas with a vertical gradient, stops 0.00 #d4d7dd, 0.42 #aeb1b8, 0.50 #9a9da4, 0.56 #6e7178, 1.00 #41434a, mapped on the inside of a sphere of radius 60 (BackSide).
+- Floor: a 256 x 256 canvas with a radial gradient #8e9096 to #767980 to #5d6067 on a disc of radius 40 placed at y = -1.0, purely to create the horizon seen in the reflection.
+- Light panels (planes, DoubleSide, colour = white times a brightness factor, all lookAt the origin): overhead softbox (-3, 8, 3), 9 x 5, factor 5; left strip (-8, 2, -2), 1.2 x 9, factor 14; right strip (8, 3, -3), 1.0 x 10, factor 10; soft front fill (6, 1, 7), 3 x 6, factor 1.6; rear rim (0, 6, -8), 12 x 2, factor 3.
+- Black flags (factor 0): (7, 0, 2) 2 x 10, (4, 1, 8) 2.5 x 9, (-4, -0.5, 9) 1.5 x 8. Factors above 1 are real HDR highlights; the chrome picks up their bright bars.
+
+[SOFT CUBE GEOMETRY]
+- Start from BoxGeometry(2, 2, 2, 64, 64, 64) as the parameter domain; per vertex normalise the position to a direction w and evaluate the radius along w.
+- Base shape is a superellipsoid with n = 8: base = (x^8 + y^8 + z^8)^(-0.125).
+- Domain-warped Perlin noise: the permutation table is shuffled with a seed 1337 linear congruential generator, fade(t) = t*t*t*(t*(t*6-15)+10); sample point p = w*1.25 + (3.1, 1.7, 5.3), warp with 3 noise samples at amplitude 0.9; displacement d = 0.20*noise(p') + 0.05*noise(p'*2.1 + offset).
+- Press a shallow dish into every face centre: d -= 0.09 * (x^8*x^2 + y^8*y^2 + z^8*z^2); the rim rolls up around it.
+- One flowing fold: normal N = (-0.597, -0.697, 0.398), mask M = (-0.251, -0.251, 0.935); dn = w dot N - 0.05, mk = exp(-3 * (1 - w dot M)); d += mk * (0.075*tanh(dn/0.17) - 0.04*exp(-(dn+0.03)^2/0.0036)), a smooth shoulder with a narrow groove at its foot.
+- Normals are analytic: offset the surface point by 0.0015 along two tangents, cross the difference vectors, normalise and write back, so no face seam shows in the reflection.
+
+[MATERIAL]
+MeshStandardMaterial({color:0xf4f5f7, metalness:1, roughness:0.025, envMap:environment texture, envMapIntensity:1.15}).
+
+[FLOOR REFLECTION AND CONTACT SHADOW]
+- Reflection: clone the geometry, make the material transparent with depthWrite = false; in onBeforeCompile pass world height as vWY and in the fragment stage multiply alpha by 0.40 * exp(-dd * 1.6) * smoothstep(0, 0.05, dd) with dd = -1.0 - vWY, so it fades with distance. The group sits at y = 2 * (-1.0) with scale.y = -1, renderOrder = 1.
+- Contact shadow: a 256 x 256 canvas with a radial gradient rgba(0,0,0,0.60) to 0.34 to 0.10 to fully transparent, on a 4.4 x 4.4 plane at y = -1.0 + 0.005, renderOrder = 0.
+
+[INTERACTION AND ANIMATION]
+- Idle spin AUTO = 0.16 rad/s, initial yaw = 0.5.
+- Pointer movement only tilts on hover: tgtY = (clientX / innerWidth - 0.5) * 0.35, tgtX = (clientY / innerHeight - 0.5) * 0.3; hoverX and hoverY chase their targets with a factor of 0.06 per frame.
+- Dragging: yaw += dx * 0.01; fling speed vel = clamp(dx * 0.01 * 60, -6, 6); vertical drag adds offX += dy * 0.006.
+- Per frame: dt = min(clock delta, 0.05); when not dragging yaw += vel * dt, vel eases back to AUTO with (1 - exp(-dt * 0.8)), offX *= exp(-dt * 3); final cube.rotation = (0.14 + hoverX + offX, yaw + hoverY, 0.03), and the reflection copies that rotation.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. A chrome soft cube floats in the studio, with a floor reflection and a contact shadow.
+2. The surface is one continuous soft cube: rounded edges, a dish in every face centre, one flowing fold, no straight cube edges.
+3. The reflection shows the softbox, the strip lights, the horizon and the dark shapes cut by the flags.
+4. The reflection shows no grid seam or triangle facet crease (the normals are analytic).
+5. Dragging follows the pointer, releasing leaves inertia that settles back into the spin.
+6. Moving the pointer over the page tilts the cube slightly.
+7. Resizing the window rescales the camera distance without distortion.
+8. On a phone the cube can be dragged and the page does not scroll.
+9. The browser console shows no errors.
+10. The file contains no http(s) link.

@@ -1,0 +1,46 @@
+Build a single-file HTML page: a crescent blade flash across the screen. Dragging pulls a blue-white crescent and throws spray; releasing adds a heavier cut on the same path. The blade is a noisy triangle strip, the spray GPU-solved points, the floor and impact ring a composite shader. All sound is synthesised live.
+
+Output exactly one index.html (HTML plus inlined CSS plus inlined JS). No explanation, just the code.
+
+[HARD CONSTRAINTS]
+1. One file, zero dependencies: no library, no CDN, no build step.
+2. Zero assets: no image, font, audio or video file; graphics in WebGL, sound live.
+3. WebGL context (not WebGL2), antialiasing off; Chinese message if WebGL is missing.
+4. Mobile: touch-action: none, pointer events; honour prefers-reduced-motion: reduce.
+5. No network, no external data, no external URL in the file.
+
+[BLADE - A MESH, NOT A TEXTURE]
+Path resampled to 40 points, smoothed, resampled to 128; the resampler runs 5 smoothing passes. Width = min(175, 34 + length * 0.13); 3.0 is speed-driven: min(220, 36 + length * 0.16 + average speed * 40), speed normalised by 2500. Curvature narrowing: floor 14, ceiling the width, 24 smoothing passes. Three layers - edge 0.03 to 0.018 with speed, core 0.15 to 0.1, body falloff 1.4 to 2.0. Erosion runs tip to tail over 0.9; paths under 70 pixels make no cut.
+
+[SPRAY, IMPACT, RING]
+Pool of 14000 points (8000 in 3.0), positions solved in the vertex shader from birth time. Each move drops 14 particles; impact throws sheets and mist. Mid-blade impact triggers 35 ms vibration, a 0.22 second shake and a 1.03 zoom. The ring decays over 0.45 seconds, the hit flash over 0.3 seconds; floor below y 0.46 is stone slabs lit by the blurred texture. The 3.0 edition adds a star burst, volumetric shafts and a directional ring.
+
+[COMPOSITE]
+Half-float offscreen target, RGBA8 fallback; two separable gaussian passes at downscale factors 4 and 16. The composite does chromatic aberration, a 0.35 vignette, ACES tone mapping and grain. Background #05040c, hint text #cfc4ee.
+
+[2.0 ONLY]
+A quick G freezes time, cracks spread, space shatters into deep space and snaps shut: freeze 1.65 seconds, 46 glass hits. Recognition needs a box at least 80 wide and 80 tall, width no more than 2.2 times height; shards are cells of 0.34. The palette toggles blue-white and ink black.
+
+[3.0 ONLY]
+Dragging drives a wind layer: band-passed noise, centre frequency 400 to 3400 with speed, gain capped at 0.25. The stroke keeps up to 600 points; the live trail renders the last 0.28 seconds resampled to 32 points.
+
+[SOUND - ALL LIVE]
+Master gain 0.7, reverb 1.8 seconds at wet 0.3, noise buffer 2 seconds. Wind is band-passed noise swept 500 to 5200 and back to 300. The metal ring has a base of 1750 falling with blade length and partials 1,1.51,2.76,4.07,5.4, each shorter than the last; the cut lands 0.07 seconds in. The spray crackle starts at 8 hits and scales with blade length. A long blade ends on three low tones 55,82.6,110.4. Length is normalised as (length - 120) / 1300.
+
+[INTERACTION]
+Hold and drag to pull the flash, release to add the heavy cut. One demo arc plays 600 milliseconds after load, cancelled by any touch. No keyboard control.
+
+[STATE]
+No localStorage, no public state object.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Dragging pulls a full crescent.
+2. Release adds a brighter cut on the same path.
+3. The blade shows noise, a sharp edge, blue-white.
+4. Spray flies and lights the floor.
+5. Impact has a ring, fringe, light shake.
+6. Dragging hisses, the impact rings.
+7. The 2.0 edition recognises a G and shatters space.
+8. The 2.0 edition toggles blue-white and ink black.
+9. Smooth on a phone, no scrolling.
+10. Console clean, no external URL in the file.

@@ -99,4 +99,4 @@ Expose a PixelMusicBox object on window with: version (string), pattern (a copy 
 7. By ear: the eight tines are clearly different pitches and together they sound pentatonic; hammering them fast never gets harsh or clips.
 8. On a phone, dragging punches a continuous run of holes and the page does not scroll.
 9. The browser console shows no errors.
-10. The file contains no http(s) link to anything.
+10. The file contains no external URL or remote reference.

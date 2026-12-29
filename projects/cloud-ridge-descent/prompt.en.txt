@@ -1,0 +1,46 @@
+Build a single-file HTML work: an endless downhill run. A snowball grows as it rolls down a procedural alpine snow gully on a ridge that never stops falling, at golden hour with the sun behind. Everything - ridge, snow, sky, cloud sea, trees, light - is computed in code: no image, model or audio file. Output exactly one index.html (HTML plus inlined CSS plus inlined JS). No explanation, just the code.
+
+[HARD CONSTRAINTS]
+1. One file, zero dependencies: no library, CDN or build step.
+2. Zero assets: no image, font, model or audio file.
+3. Mobile: full-viewport canvas, touch-action: none, viewport-fit=cover, re-resolve on resize.
+4. Honour prefers-reduced-motion: reduce - no camera shake, no radial speed blur.
+5. No network, no external data, no localStorage.
+6. No buttons anywhere: gestures and keyboard only.
+
+[MODULES - merge into one file or keep the split]
+Nine modules, in this order: 00-core, 10-shaders-core, 20-shaders-scene, 30-shaders-post, 40-engine, 45-engine-fx, 50-hd, 55-physics, 60-game. They cover the maths and height field, the mirrored GLSL field plus lighting and atmosphere, the scene shaders, the post chain, the renderer with terrain LOD and shadows, the ball and particles, the quality patches, the rolling physics and HUD, and the game loop. Namespace window.CR.
+
+[TERRAIN FIELD - in JS and in GLSL, line for line]
+centre(z) = 34*sin(z/150) + 14*sin(z/57+1.7)
+width(z) = 22 + 6*sin(z/93)
+height(x,z) = -0.36*z + 5*min(dx*dx/(W*W),1) + pnoise(x*0.045,z*0.045)*0.7
+ + (dx>0 ? 1 : 0.55) * (d*0.25 + 45*smoothstep(0,55,d))
+ + smoothstep(0,45,d) * (ridged(x*0.012,z*0.012,4)*42 - 18)
+ + smoothstep(60,420,d) * ridged(x*0.0022,z*0.0022,5) * 260
+ - smoothstep(700,2600,d) * 1500
+dx = x - centre(z); d = max(|dx| - W, 0).
+
+[PIPELINE]
+Camera fov 62. Three LOD rings follow the ball, xz-only grids, height in the vertex shader: spacing 2.5 / 10.0 / 96.0, half size 76 / 420 / 7000, y bias 0.00 / 0.50 / 1.40; coarse rings discard inside the fine one. HDR HalfFloat, 4x MSAA. Post: bright threshold 5.00 knee 0.60, 5-level bloom, 16-sample god rays density 0.62, ACES exposure 0.40, chromatic split, speed blur, vignette 0.34, grain 0.006. Shadow: ortho light camera on the ball, radius 130, distance 560, map 4096, 3x3 PCF. Sun elevation 20 degrees, azimuth -20 degrees; Rayleigh/Mie sky baked once into a 512x256 equirect LUT. Cloud sea below the course, deck at -520. Fog exponential, density 0.00009, reference height ball height - 260.
+
+[GAMEPLAY]
+Radius starts 0.45, grows to 3.6 (r = min(3.6, r + speed*dt*0.0022)), centre rides 0.92 above ground. v.z = clamp(v.z + (9.8*0.36 + stick*9 - v.z*0.13)*dt, 7, 34). v.x += -steer*55*dt, damped by exp(-1.7*dt). Leaving the gully clamps back with v.x reflected to -0.3. A tree (radius 0.6 + r*0.8) bounces v.x to 13, scales v.z by 0.55, shrinks the ball to 0.72x, 1.2 s immunity. Score accumulates speed*dt*r; speed01 = clamp((speed-12)/26, 0, 1) drives fov and post. Camera trails 15 degrees down, fov 60 to 74, shake decaying as pow(0.02, dt).
+
+[INPUT]
+Hold to steer: steer = clamp((x - x0)/90, -1, 1); stick = clamp((y0 - y)/78, -1, 1), up positive. Keys: ArrowUp/W push stick at 2.2 per second, ArrowDown/S reverse, ArrowLeft/A and ArrowRight/D steer at 2.4 per second; released input decays as exp(-dt/0.55). Frame step clamped to 0.05 s.
+
+[HUD AND STATE]
+Top right: speed km/h, a 1px rule, ball diameter (2r metres, one decimal) and score; no combo row. window.__game exposes S.pos, S.vel, S.speed, S.heading, S.r, S.pts, S.dist, S.stick, S.steer, score, quality, renderScale.
+
+[SELF-CHECK]
+1. No buttons; drag steers.
+2. JS and GLSL fields agree.
+3. Rings use the given spacing, half size, y bias; coarse rings discard inside the fine one.
+4. The ball grows 0.45 to 3.6, speed 7 to 34.
+5. Tree hits bounce off with 1.2 s immunity.
+6. HUD updates, no combo row.
+7. The camera never clips the ground.
+8. One-finger drag on a phone, no page scroll.
+9. Console clean; reduced motion stops the shake.
+10. No http(s) link in the file.

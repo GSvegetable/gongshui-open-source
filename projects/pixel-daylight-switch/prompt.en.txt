@@ -1,0 +1,36 @@
+Build a zero-dependency browser component: a draggable pixel day/night switch. A refractive glass capsule holds a miniature pixel world; dragging its slider runs the world's time from noon to night.
+
+Output exactly one complete index.html (HTML, inline CSS, inline JS). No explanation, just the code.
+
+[HARD CONSTRAINTS]
+1. Zero assets, zero dependencies: no image, font, audio or video file, no library, CDN or build step; system sans-serif only, native WebGL2 plus a Canvas 2D fallback.
+2. Pixel discipline: low-resolution buffer upscaled by an integer factor, no half-pixel fringes; hard-edged blocks, 4x4 Bayer dithering; respect prefers-reduced-motion: reduce by freezing animation; pointer events with setPointerCapture and touch-action: none.
+3. Accessibility: real button, role="switch", aria-checked, aria-label; dispatch daylight:change on the root. No network, no external data, localStorage only; no http(s) link.
+
+[SPEC]
+GEOMETRY  world 192 by 112 px, horizon 82, margin 14, pill half-width ratio 1.85, aspect 1.6439, hit box top 12.121% left 7.373% width 85.253% height 75.758%, radius 9999px, motion 200ms.
+COLOURS  five CSS variables only: paper #f5ecd9, surface #8c9a62, ink #1b2146, muted #7f97b3, accent #efa02c.
+RENDER  integer upscale, redraw 30 Hz, dpr cap 2, glow on a 72-column float texture, palette 5 ramps x 4 Oklab steps.
+TIME  x 0 day to 1 night maps 12 to 21.5, rests until 23.4, creeps at rate 26; night amount smoothstep(17.4, 20.2, h) + (1 - smoothstep(4.8, 7.2, h)).
+SCENES  data-scene picks one of countryside, japanese-street, apartment, seaside, mountain-cabin (default countryside).
+GLASS  the lens is a separate sliding rounded rectangle: magnification 1.24, dispersion 0.05, border 0.046 of half-height, highlight 0.44, stretch |v| x 0.42 on a spring of 170 with damping 11, lift eased at 14.
+
+[INTERACTION]
+pointerdown records the origin and lifts the lens; movement past 3 px is a drag; on release snap to night if position + lastSpeed x 0.09 reaches 0.5 else day, initial velocity = lastSpeed x (1.6 - friction 0.6) clamped to -3..3, snap spring of frequency 9.5 and damping ratio 1; arrow keys step 0.04 of travel, a tap toggles, fast dragging startles the resident (cooldown 1500 ms); snap threshold error 0.0015, velocity 0.03.
+
+[DATA, API, PACKAGING]
+Root data attributes: data-scene, data-weather, data-start-night, data-speed, data-refraction, data-bezel, data-friction, data-bounce 3.2, data-dispersion, data-shine, data-time-speed.
+Expose window.PixelDaylightSwitch (mount, unmount, registerScene, validateScene, getScene, listScenes) and window.PixelGlassEngine.createGlass(container, options) for any canvas, image, video or callback source; throw when WebGL2 is missing. Scene manifests are JSON with id, name, author, license, canvas size, pixels matrix, palettes, timeCycle.
+App id com.gsvegetable.pixeldayswitch, web dir mobile/www, background #eef1f5; copy the renderer and mobile shell into mobile/www before packaging. Mobile preferences: localStorage key pixel-daylight-switch.mobile.preferences.v1; language: localStorage key pds-language.
+
+[SELF-CHECK]
+1. Runs on open; dragging the lens moves time.
+2. Hard pixels, integer upscale, no fringes.
+3. Day/night changes sky, sun, moon, lights, resident.
+4. All five scenes load without layout breakage.
+5. Dragging tracks the finger; release snaps cleanly.
+6. Arrow keys step the switch, ARIA matches.
+7. Reduced motion freezes the scene, keeps dragging.
+8. Touch dragging never scrolls the page.
+9. No console errors; Canvas 2D fallback engages.
+10. No http(s) link, no image or font loaded.

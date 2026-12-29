@@ -1,0 +1,91 @@
+Build a single-file HTML page: "Flower Numbers". On a dark meadow, flowers assemble the digits 0 to 9. Tap the scene to switch to the next digit, swipe a finger through the flowers to shove them aside and shake petals loose, and switch to a flower clock (hours and minutes in two columns, rearranged every minute).
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS - breaking any of these fails the job]
+1. One file, zero dependencies: no JS or CSS libraries, no CDN, no build step.
+2. Zero assets: load no image, font, audio or video file. Grass, petals and flower centres are all drawn on a Canvas at runtime.
+3. Works on mobile: pointer events on the canvas, CSS touch-action: none, re-render the grass and re-layout on resize.
+4. Respect prefers-reduced-motion: reduce - slow down or stop petal fall and wind sway when it matches.
+5. No network, no external data, and no localStorage (this work has no save state).
+6. Flowers must be drawn plants, not sprites: each kind has 4 random variants rendered on a Canvas with gradient petals, veined leaves, outward-flipped stamens and scattered pollen.
+
+[CANVAS AND LAYOUT]
+- The canvas fills the viewport, devicePixelRatio capped at 2, logical width and height = innerWidth / innerHeight.
+- The background is painted once into an offscreen canvas; the main loop only blits it.
+- Number mode: one digit on screen. Scale s = min(W/140, (H-150)/170); the skeleton's top-left lands at (W/2 - 50*s, (H-60)/2 - 74*s); 85 flowers in total.
+- Clock mode: four cells (two digits of hours, two of minutes), scale s = min(W/260, (H-110)/340), 38 flowers per cell; column pitch 120*s, left column x = W/2 - 110*s, right column x = W/2 + 10*s; top row y = (H-70)/2 - 160*s, bottom row y = (H-70)/2 + 10*s.
+- Each sampled point gets a random offset of plus or minus 9 in final screen coordinates.
+- Flower radius: 20% of the flowers take a random 5 to 7, the rest take 9 to 13.5, then multiplied by s; in clock mode the whole thing is multiplied by 1.2 again.
+- The four clock cells use different kinds: cells 0, 1, 2, 3 use kinds 0, 4, 2, 3.
+
+[DIGIT SKELETONS: the polyline definition of all ten digits]
+The skeleton lives in a local 100×150 coordinate system; oval(cx,cy,rx,ry,a,b) means 25 points on an ellipse from start angle a to end angle b in degrees, where point i sits at angle (a+(b-a)*i/24).
+- 0: oval(50,75,38,68,0,360)
+- 1: [[28,35],[55,8],[55,140]] + [[22,140],[88,140]]
+- 2: oval(50,42,36,34,180,390) + [14,140] + [88,140]
+- 3: oval(48,40,32,32,200,450) + oval(48,106,36,35,270,520)
+- 4: [[68,140],[68,8],[10,100],[92,100]]
+- 5: [[82,8],[24,8],[18,70]] + oval(48,100,38,40,225,510)
+- 6: oval(58,70,44,62,290,180) + oval(50,103,36,37,180,540)
+- 7: [[14,8],[86,8],[38,140]]
+- 8: oval(50,40,31,32,0,360) + oval(50,107,38,35,0,360)
+- 9: oval(50,45,36,37,0,360) + oval(42,78,44,62,0,110)
+Sampling: accumulate the length of every polyline segment into a total L, then take n points evenly spaced along it, where point k sits at t = (k+.5)/n × L.
+
+[THE TEN FLOWER KINDS: petal colour, centre colour, petal count]
+1: #f4f1e6 #e8b21e 11
+2: #d8202a #4a0d10 5
+3: #93c4ee #f3e58a 5
+4: #f6c318 #6b3a0c 12
+5: #f4b4cb #c9466f 5
+6: #a768d8 #f6e9a0 5
+7: #f5862a #8a2d08 9
+8: #f7f3fb #7a55c0 6
+9: #ef4f8b #ffd45a 8
+10: #5a7ff0 #fff3b0 7
+
+[HOW ONE FLOWER IS DRAWN]
+- Pre-render 4 variants per kind on 128×128 canvases, each with a random vertical scale of .72 to 1 and a random rotation of 0 to 7.
+- Petals are bezier leaves from the centre to the tip, filled with a linear gradient whose three stops are the petal colour darkened by -0.55, by -0.1 and brightened by 0 to 0.25; each petal carries 3 veins (alpha .35, line width 1).
+- Kinds with more than 8 petals get two rings, petal length randomised 46 to 56 and the outer ring multiplied by 0.82; petal width is .16 of the length (more than 8 petals), .82 (exactly 5) or .5.
+- The centre is a disc of radius 17 (more than 10 petals) or 11 with a radial gradient, ringed by 45 scattered grains of radius .8 to 2.
+
+[THE MEADOW]
+- Base colour #1c3320, then W×H/110 leaves drawn with quadratic bezier curves, then W×H/30 round-capped grass blades (hue 85 to 135), then W×H/2500 dust motes.
+- Finish with 9 pools of light and shade: radial gradients of radius 80 to 220, odd pools lighter and even pools darker.
+- Every flower stands on a clump of leaves (5 clumps of 9 leaves, leaf length 30 to 52) and the leaves cast a shadow.
+
+[FLYING TO THE NEXT DIGIT]
+- Target points are released from the bottom up: a flower starts at now + (lowest point y - target point y) / (lowest point y - highest point y) × 450, plus a random 0 to 150.
+- One flight lasts 850 milliseconds, the position interpolates with a smoothstep, and a second-order sideways term bends the path; the bend is a random plus or minus .22.
+- Past the halfway mark the flower switches to its new kind and, with 60% probability, shakes loose a few old petals; at most 200 petals live at once, each a 6×3 ellipse whose velocity is multiplied by .95 per frame, which falls .05 per frame and loses 0.012 of life per frame.
+- Old petals leave from their old position and fall along a parabola.
+
+[BREATHING WHILE STILL]
+- Each flower converges on its target with a spring: vx = (vx + (tx - x) × 0.025) × .82, and the same for vy; the radius converges by (target radius - current radius) × .1; the facing angle gains (vx + vy) × 0.012 every frame.
+- A little sine sway is layered on top when drawing.
+
+[INTERACTION]
+- A tap on the scene (movement under 10 pixels) advances to the next digit; in clock mode a tap does nothing.
+- Swiping a finger shoves flowers away: flowers within 75 pixels are pushed with a force of (75 - distance) × .08.
+- Auto mode advances every 2200 milliseconds.
+- Clock mode re-lays out every minute.
+- Keyboard: pressing a digit key jumps straight to that digit and switches to manual mode.
+
+[STATE AND STORAGE]
+- Three modes: auto (the default rotation), manual, clock.
+- A row of three buttons at the bottom: auto / next / clock, with the active mode highlighted.
+- Nothing is written to localStorage; a reload returns to auto mode with digit 0.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Double-click it and you get a meadow with one digit spelled out in flowers.
+2. A tap advances to the next digit, and the flowers fly there instead of teleporting.
+3. The flowers are gradient blooms drawn at runtime, and no two are identical.
+4. Swiping a finger shoves the flowers aside and drops petals.
+5. The clock button switches to a two-column clock face that re-lays out every minute.
+6. Auto mode advances every 2200 milliseconds and manual mode does not advance on its own.
+7. Pressing a digit key jumps to that digit.
+8. On a phone the page never scrolls under your finger.
+9. The browser console shows no errors.
+10. The file contains no external URL of any kind.

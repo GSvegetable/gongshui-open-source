@@ -1,0 +1,53 @@
+Build a single-file HTML page: a three-column court of Roman columns modelled live in code. Every column is runtime-generated geometry, no model files: a lathed base, a 24-flute shaft computed vertex by vertex, acanthus leaves and scrolls as parametric surfaces and swept tubes; a gilt vine-wound spiral column; a Trajan-style spiral relief column displaced from a canvas height map. Orbit with one finger, pinch and pan with two, or jump to a part with the bottom buttons.
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS - any violation fails]
+1. One file: everything inline except the 3D library, which is the repository's vendored three.js r128 loaded from a relative path such as vendor/three.min.js. No URLs, no CDN, no build step.
+2. Zero assets: no image, model, font or audio file; every texture is drawn on a runtime canvas.
+3. Realistic: real lights, soft shadows, PBR metalness and roughness; no cartoon outlines, no flat backdrop.
+4. Mobile-ready: pointer events on the canvas, touch-action: none, viewport with viewport-fit=cover, bottom buttons scroll sideways.
+5. Respect prefers-reduced-motion: reduce: no auto rotation exists, keep the frame static.
+6. No network, no external data.
+
+[RENDERER, CAMERA]
+WebGLRenderer({antialias:true, alpha:true}); setPixelRatio min(devicePixelRatio, 2); shadowMap enabled, type PCFSoftShadowMap. PerspectiveCamera(35, 1, .1, 100). Page background radial gradient, #d2cbbd to #7c7568 light, #38353e to #0e0d11 dark.
+
+[MARBLE]
+MeshStandardMaterial({color:0xeee8dd, roughness:.55, side:DoubleSide}). onBeforeCompile injects three octaves of value noise: hash fract(sin(dot(p, vec3(12.9,78.2,37.7))) * 43758.5); q = vn(vP*2.)*.6 + vn(vP*5.)*.3 + vn(vP*13.)*.1; vein = pow(1 - abs(sin(vP.x*2.3 + vP.y*1.1 + vP.z*1.7 + q*7.)), 14.); diffuseColor.rgb *= 1 - .15*vein - .09*q - .04*vn(vP*55.).
+
+[COLUMN ONE, MARBLE CORINTHIAN]
+Base BoxGeometry(1.76, .22, 1.76) at y = .11; above it a 128 segment LatheGeometry carries the disc moulding and cove from .22 to .68.
+Shaft: custom BufferGeometry, grid 480 x 220, t = .5 - .5*cos(PI*v), y .68 to 10.2, r = .6 - .09*t^1.7, entasis .05*exp((y0-y)/.07) low and .03*exp((y-y1)/.06) high, 24 round-headed flutes of depth .055*sqrt(k), k = 1 - x*x - e*e.
+Neck: 30 groups of 3 beads, centre radius .533, y 10.26.
+Core: bell lathe, y 10.3 to 11.55, radius .48 + .17*(i/20)^3.
+Leaves: parametric surface, grid 48 x 130, outer 8 (long 1.08, wide .205), inner 8 (.66, .215), with lobes, denticles, veins and a flipped tip.
+Scrolls: swept tube along a bezier stem plus spiral, 2.3 turns, radius .175, grooved front, ball terminal, one per quadrant.
+Abacus: ExtrudeGeometry slabs, bevelThickness .015, bevelSize .015, bevelSegments 3, curveSegments 40; two slabs .86 and .91 wide, .11 thick, at 11.55 and 11.665.
+
+[COLUMN TWO, GILT VINE SPIRAL, x = 3.1]
+Gold MeshStandardMaterial({color:0xdcae4c, metalness:.65, roughness:.32, emissive:0x2b1c04}); grape 0x6b2450. Pedestal: 4 segment LatheGeometry square profile, dentils, gold frames, laurel ring. Axis sways sinusoidally over 2.5 turns, radius .44 to .38, 16 spiral flutes from a 256 x 280 grid. Vines: TubeGeometry on a CatmullRomCurve3, radius .022, 3 turns; 26 palmate leaves; 5 bunches of 3/6/6/5/4/2/1 berries. Capital Group scaled .82: bell core, three leaf tiers, 4 large scrolls, 36 egg-and-dart motifs, three abaci (.95 / 1 / .97).
+
+[COLUMN THREE, SPIRAL RELIEF, x = 8.4]
+Paint one relief band on canvas: 200 pixels per unit, band height 1.143, unwrapped width 4.4, story in 7 stretches (soldier, rider, fort, tree, standard), blurred radius 13 into a height field. Shaft grid 560 x 840, height 2.3 to 10.3 in 7 spiral stretches, displacement = (height - 40) / 215 * .1, vertex colour .45 to 1.1. Capital reuses column one scaled 1.36; pedestal relief on four sides. Finial: gilt pine cone, 170 scales on golden angle 2.39996.
+
+[LIGHTS AND GROUND]
+HemisphereLight(0xfff5e6, 0x45413c, .5); key DirectionalLight(0xfff0d8, .72) castShadow, shadow map 2048, bias -.0004, normalBias .012; fill DirectionalLight(0xc8d6ff, .18); ground disc radius 7, ShadowMaterial opacity .3.
+
+[VIEWS]
+13 bottom buttons, each a tuple [eye y, frame height h, frame width w, elevation e, target x]: figure column / relief close-up / figure capital / figure pedestal / three / two / new column / new capital / pedestal / old column / old capital / old shaft / old base. Distance d = max(h, w / aspect) / .63; camera at (tx + d*cos(e)*sin(az), ty + d*sin(e), tz + d*cos(e)*cos(az)) looking at (tx, ty, tz). Start az = .25, elevation 0, d = 20, ty = 6.
+
+[INTERACTION]
+One finger: azimuth at .008, elevation at .005, elevation clamped -.6 to 1.2. Two finger pinch: d follows the span ratio, clamped 2 to 40. Two finger vertical drag: pan ty clamped 0 to 15, pan tx and tz along the azimuth. Wheel: d *= exp(deltaY * .001), clamped 2 to 40. Title and a one line hint on top, buttons in a scrollable row below.
+
+[SELF-CHECK]
+1. The court loads with all 13 view buttons.
+2. Each button jumps to its part; the capital close-up shows leaves and scrolls.
+3. One finger orbits, two fingers zoom and pan, wheel zooms, angles stay in range.
+4. 24 flutes exist as geometry with visible entasis.
+5. Leaves show lobes, denticles and a flipped tip.
+6. Scrolls end in a ball, the shaft has no cracks.
+7. Marble veining changes across the surface.
+8. All three columns cast shadows.
+9. On a phone the page does not scroll and the buttons scroll sideways.
+10. No http(s) link in the file, no console errors.

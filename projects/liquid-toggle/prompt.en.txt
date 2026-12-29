@@ -1,0 +1,35 @@
+Build a single-file HTML page: a liquid mercury toggle. A mercury droplet slides in a horizontal capsule track, moved by a spring, dragging and splashes. Left is off, right is on. WebGL2 metaball field, Canvas 2D fallback.
+
+Output exactly one index.html (HTML, CSS, JS inline). No explanation.
+
+[HARD CONSTRAINTS]
+1. One file, zero dependencies, no CDN, no build step.
+2. Zero assets: no image, font, audio or video file.
+3. No network, no external data, no localStorage.
+4. Mobile: pointer events, host touch-action: pan-y, devicePixelRatio capped at 2.5.
+5. Respect prefers-reduced-motion: reduce, weaker kicks and drag.
+6. Custom element tag must be mercury-switch-v4.
+
+[GEOMETRY, logical pixels]
+Scene 240 x 112, padding 40. Track: capsule, centre y 56. Base radius 43. Stops x 58 and x 182, midpoint x 120, track ends at x 11 and x 229. Barrier distance 62 (midpoint is the barrier floor). Trail segments 5, metaball limit 30, kernel 0.115.
+
+[PHYSICS] fixed step 1/120, 10 substeps max.
+u = x - 120; F = -260 * u * (u*u - 62*62) / (2*62*62). Damping linear 2.4, quadratic 0.0014; tilt 4200 * gx; a flip adds kick 640. Dragging: F = 820 * (target - x) - 44 * v. Wall hit: clamp position, normal speed times 0.22, above 170 splash, locked 0.25. Droplets: m = r*r, slug momentum M*V = (M-m)*V' + m*v, gravity 1100, capillary 420 plus contact 2200 * exp(-gap/14); mass cap 0.3, max beads 24, restitution 0.3. Trail droplets above speed 130, radius 2.3 to 6.2. Past 0.15*62 right of x 120 is on, left is off. Settled: speed under 2.5, force under 14, trail back on the slug.
+
+[RENDER] One triangle plus fragment shader: capsule SDF for the track, metaball field exp(-0.115 * (d - r)), normals from gradient. Chrome conductor: sky and floor gradients, three studio cards (soft box, strip light, dark flag), specular lobe, fresnel edge. Fallback (Canvas 2D): radial gradient per blob, stops #f8fafc #aab5c3 #303a48 #f4f7fa #171d27 #8793a2 #242c37.
+
+[PERF] after 15 warmup frames, frame time above 0.028 s drops the quality factor by 0.13 (floor 0.62) and rebuilds the canvas.
+
+[INTERACTION] pointerdown captures the pointer, sets drag and press 1; over 4 px of movement counts as a drag, target = start + delta. pointerup: after a drag the side comes from position plus velocity, else it flips with a kick. Keys: Space or Enter flip, ArrowRight or End on, ArrowLeft or Home off. Gyro: orientation to gx, divide by 35, clamp -1..1, smooth by 0.2.
+
+[STATE] role="switch", aria-checked, aria-disabled, tabIndex -1 when disabled, form value via ElementInternals. Fire input and change with checked in detail. Expose on the element: checked, disabled, value, toggle(), enableTilt(), disableTilt(); on window: gongshuiLiquidToggle with enableGyro, disableGyro, setMode.
+
+[SELF-CHECK]
+1. A tap sends the mercury across; it stays.
+2. Dragging tracks the pointer; release side decides on or off.
+3. Space, Enter and arrow keys match the tap.
+4. Flicking never pushes liquid out of the capsule.
+5. A fast wall hit throws droplets that fall back.
+6. Without WebGL2 the page still runs with the 2D fallback.
+7. On a phone dragging does not scroll.
+8. Reduced motion weakens the action; no console errors.

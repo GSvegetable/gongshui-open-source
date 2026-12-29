@@ -83,6 +83,7 @@ jobs:
           node --check projects/pixel-water-tracker/embed.js
           node projects/pixel-music-box/tests/smoke.mjs
           node projects/pixel-music-box/tests/prompt.test.mjs
+          python3 scripts/check_prompts.py
           node projects/pixel-water-tracker/tests/smoke.mjs
           node --check projects/flower-numbers/embed.js
           node --check projects/roman-columns/embed.js

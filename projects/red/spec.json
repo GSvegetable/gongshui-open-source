@@ -1,0 +1,16 @@
+{
+  "slug": "red",
+  "title": "红 / Red",
+  "delivery": "single-html",
+  "entry": "index.html",
+  "sources": [
+    "index.html"
+  ],
+  "notes": "复刻件按提示词规格重做；渲染器、字体与手感细节可能与原作有出入。",
+  "constants": {
+    "k01": "#000000",
+    "k02": "000",
+    "k03": "100",
+    "k04": "10"
+  }
+}

@@ -1,0 +1,43 @@
+Build a single-file HTML page: a thorny rose that works as a switch. A ball of rose blooms and thorny vines sits on soil; every throw advances it one step towards withering, seven steps in all - petals fall one by one, thorns punch into the ground, pits and snapped spines are left behind, until it is dead. Then a restart button brings it back.
+
+Output exactly one index.html (HTML plus inlined CSS plus inlined JS) plus a local three.js r128 copy beside it. No explanation, just the code.
+
+[HARD CONSTRAINTS]
+1. Zero assets: no image, font or audio file; every mesh, texture and colour is computed.
+2. three.js must be r128, the vendored copy, never a CDN.
+3. No network, no external data, no external URL in the file.
+4. Mobile: touch-action: none on the canvas, pointer events only.
+5. Soil sound is synthesised live, never loaded; vibration uses navigator.vibrate, skipped when unsupported.
+6. Space or Enter also throws the switch.
+
+Key switches: SOUND=true, NCANE=34, SHADOW=2048, EXPOSURE=1.15, TILT=0.3, PMAX=700.
+
+[WORLD]
+Logical world 320 by 160, fov 9 lens. The soil is a deformable height field on a 273x109 grid, half extents 136x54, at plane z 2.5. The ball has radius 37.5 and rests at z 37.5, sliding between x = -82 and x = 82. Canvas CSS width min(94vw, 640px), fixed 2:1, pixel ratio capped at 2.
+
+[SOIL AND DEFORMATION]
+Base height sums two fbm fields. The ball presses a 1.3 deep dent with 0.55 ridges beside it. A thorn punching in leaves a pit that also darkens the texture, depth clamped at 4. Soil textures are 1024x512: wet soil 36,25,18, dry soil 112,94,74, the dry layer gets cracks.
+
+[BALL]
+34 thorny canes, each a 26-point random walk resampled into 118 segments of 5 sides. Spines spiral along them, from fine hooks up to 6.5 long; 90 leaves. 22 roses, each 6 petal layers of 7,7,6,5,4,3 petals, so 32 per bloom, on a 14x14 grid, placed by the golden angle 2.39996. Colours interpolate with the wither amount d = throws / 7: petals #8e1428 to #1f1a19, canes #3d3c26 to #221d1a, spines #7a3b2b to #1b1613, leaves #2c4a2b to #26201c, rim #8c6c3c to #4e4638, background #120d0b to #0f0f0f, petal emissive #3a0510.
+
+[WHAT 2.0 ADDS]
+Soil that deforms as it is worked, snapped spines left in the ground (up to 700), withered petals fluttering down, camera tilt 0.3, a synthesised soil sound with haptics, drifting pollen and ash.
+
+[INTERACTION AND SOUND]
+Click the canvas to throw the switch; drag pulls the ball aside, and releasing on a new side counts as a throw. The soil sound runs at master gain 0.55 from a 0.5 second noise buffer, at least 0.025 between sounds; each hit decays over 0.09 seconds; puncture level 0.09, snap level 0.22. Haptics: 12 ms per throw, 8 ms per snap.
+
+[STATE]
+No localStorage. Public state fields: state,d,dT,toggles,x.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Seven throws wither the bloom completely.
+2. Restart appears and resets the scene.
+3. Petals fall layer by layer and settle.
+4. Spines punch soil, leave pits, some snap.
+5. Colour runs #8e1428 to #1f1a19.
+6. Drag to the far side and release throws.
+7. Space and Enter both throw.
+8. Soil sound and vibration on impact.
+9. Canvas is 2:1, fits a phone.
+10. Console clean, no external URL.

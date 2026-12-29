@@ -1,0 +1,43 @@
+Write a single-file HTML page whose entire content is one sheet of pure black.
+
+Output exactly one complete index.html (HTML plus inlined CSS). No explanation, just the code.
+
+[HARD CONSTRAINTS]
+1. One file, zero dependencies: no JS or CSS libraries, no CDN, no build step.
+2. Zero assets: load no image, font, audio or video file, and draw nothing on a canvas.
+3. The black must be painted by the work itself: the html element, the body element and the container that holds the picture must each declare the black background explicitly. Never let a transparent page reveal the host page colour; inside a white iframe it still has to be black.
+4. No texture, no gradient, no noise, no filter, no shadow, no highlight.
+5. No animation, no transition, no flicker; the page is completely still.
+6. No controls at all: no button, no text, no heading, no icon, no form, and not even a visible cursor change.
+7. No network, no external data, no localStorage; the page needs no script at all.
+8. It must work standalone, inside an iframe, and on a phone in both orientations.
+
+[SCREEN SPEC]
+- Exactly one colour on the whole page: pure black #000000 (writing #000 in CSS is fine).
+- The root element sets color-scheme: dark; the viewport meta reads width=device-width, initial-scale=1, viewport-fit=cover; the theme-color meta is #000000.
+- html and body are 100% wide and tall, margin 0, overflow hidden; body also sets min-height: 100svh.
+- The picture container uses position: fixed with inset: 0, 100% width and height, and an explicit #000000 background.
+- The container may carry aria-label="红 / Red：纯黑" for accessibility; it renders nothing visible.
+- The document title reads 红 / Red.
+- In a browser tab, in an iframe slot and on a phone full screen the page fills every pixel: no scrollbar, no white edge, no colour shift from the system dark theme, and nothing else showing through the notch safe area.
+
+[INTERACTION]
+No interaction. Do not register pointer, click or keydown listeners and do not place any focusable element.
+
+[SOUND]
+No sound, no AudioContext.
+
+[STATE AND STORAGE]
+No state, no storage. The file is a static page and a reload changes nothing.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. The whole screen is pure black #000000, not dark grey, not transparent.
+2. Dropped into a white iframe it is still pure black on every side, with no white edge and no scrollbar.
+3. html, body and the container each declare the background colour explicitly.
+4. Zoom into every corner: RGB is 0 0 0 everywhere, no gradient, no noise, no texture.
+5. The page is perfectly still, with no animation, transition or flicker.
+6. There is no visible text, button, icon or cursor change anywhere.
+7. On a phone, portrait and landscape both fill the screen with black and the safe area shows no other colour.
+8. The file contains no URL or remote reference.
+9. No script request and no localStorage: the page works fully offline.
+10. The console shows no errors.
