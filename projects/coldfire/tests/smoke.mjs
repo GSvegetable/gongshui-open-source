@@ -1,4 +1,4 @@
-// Zero-dependency structure checks for Cold Kindling (2.0.0, multi-file).
+// Zero-dependency structure checks for Cold Kindling (2.1.0, multi-file).
 // Run with: node tests/smoke.mjs
 import { existsSync, readFileSync } from 'node:fs';
 import { Script } from 'node:vm';
@@ -70,4 +70,4 @@ assert.ok(embed.includes('../_embed/runtime.js'), 'embed.js must load the shared
 assert.ok(embed.includes("kind: 'coldfire'"), 'embed.js must announce its kind');
 assert.ok(embed.includes("src: './index.html'"), 'embed.js must mount the entry page');
 
-console.log('Cold Kindling smoke checks passed (6 classic scripts, geometry flower, pause protocol, no external assets, no chrome).');
+console.log('Cold Kindling 2.1.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
