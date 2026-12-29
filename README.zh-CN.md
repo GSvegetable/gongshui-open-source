@@ -49,9 +49,8 @@
 
 ## AI 提示词
 
-作品可以附一份提示词：复制它，粘给你的 AI，它就能把作品重做一遍。
-目前已有 17 件作品带提示词（`projects/<作品>/PROMPT.md`），规格数字逐条取自原作源码。
-还没做的：contributors-globe、bookmark-hall、siri-glass、flower-bottle、jungle-rally、valley-year、chernobyl-corridor、dream-crossroad、3-sy、pixel-water-tracker。
+27 件作品每件都带一份提示词（`projects/<作品>/PROMPT.md`，中英双版）：复制它，粘给你的 AI，
+它就能把作品重做一遍。规格数字逐条取自原作源码，`scripts/check_prompts.py` 负责对账。
 
 ## 画廊
 

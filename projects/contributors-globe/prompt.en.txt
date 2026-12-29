@@ -1,0 +1,47 @@
+One single-file HTML page: a pixel-art 3D contributors globe. globe.gl (three.js) draws the sphere; pins are avatars or flags; the texture is painted on canvas from boundary data at 720×360.
+
+Output one index.html, runtime inlined, no explanation.
+
+[HARD CONSTRAINTS]
+1. One file, zero remote dependency: no external URL, no network. Assets are external and swappable; when missing, degrade - never a blank page.
+2. Pixel look: pixelRatio 1/3 (1/2 under 600 wide) + image-rendering: pixelated; 2×2 dither + 7.0-level quantization (0.7) after #include <dithering_fragment>; try/catch.
+3. No WebGL or load failure: canvas hidden, contributor list as text plus one line.
+4. textContent only, never innerHTML; prefers-reduced-motion: reduce - no rotation, no gyro; no localStorage.
+
+[ASSETS AND FALLBACKS]
+1. Natural Earth 1:110m admin-0 countries GeoJSON (177 features, about 820 KB) with ISO_A2_EH or ISO_A2. Missing: photo globe (5).
+2. 61 flat flag SVGs named by ISO code (900×600, 3:2, e.g. CN.svg) from an openly licensed set; a failed one shows the initial tile.
+3. Avatar: optional secure image address (default 96px GitHub avatar); on error the initial letter; none means a flag pin.
+4. A built-in table of 61 country centres; entries without lat/lng use it, others dropped.
+5. Photo globe (no GeoJSON): four 2048×1024 public-domain images - day, night lights, relief, stars.
+
+[GLOBE AND TEXTURE]
+- Radius GLOBE_R = 100; pins at htmlAltitude 0.012, on 1.01 × radius.
+- Texture 720×360: x = (lng+180)/360×W, y = (90-lat)/180×H, evenodd fill.
+- Contributor countries (ISO_A2_EH or ISO_A2) painted last, bright, stroke 1.2; others 0.7.
+- Day: sea #1b2452→#273381→#1b2452; land #eef3ec→#dde7da→#6b8a58→#7c9a4e→#a3a655→#6e9444→back; matched #f0a52c, stroke #ffd36a.
+- Night: sea #0a0e2a→#121a44; land #59648f→#1f2b55→#25326a→back; matched #ffd36a, stroke #fff2b8.
+- Stars 2048×1024 on #0b1030, seed 20261113, 520, 8% #ffd36a, 22% #8fb8ff; atmosphere #8fb8ff at 0.12 (0.18 photo).
+
+[CAMERA, PINS, INPUT]
+- Opening: lat 22, lng = mean contributor longitude (105 when empty), altitude 4, 80ms later 2.3 over 2200ms.
+- Select: altitude 1.5 in 1100ms; autoRotateSpeed 0.4, minDistance 160, maxDistance 600; rotation back 1500ms / 5000ms.
+- Pins: avatar 44×44, flag 42×30, extra 22×15 badge; 3px #080808 border, #f5ecd9 paper, shadow 3px 3px 0 #080808.
+- Far side hidden when cosine <= radius ratio + 0.015; overlaps sit on a circle, r = min(4, 1.4+count×0.35).
+- Card 56×56 avatar + name; tap empty space or Escape closes (8px move is a drag).
+- Search: fuzzy match name, github, city, note; drag collapses it, reopens after 15000ms.
+
+[DATA]
+- JSON array: required name, country (ISO two letters); optional github, avatar, city, lat, lng, pin, works, note (cut at 120).
+
+[SELF-CHECK]
+1. On open a loading line; the globe flies 4 → 2.3.
+2. Contributor countries glow amber, 1.2 stroke.
+3. Zoomed in: blocky, no half-pixel fringe.
+4. Click a pin: camera flies, card rises.
+5. Far-side pins vanish and return.
+6. One city, several contributors: a ring.
+7. Two letters typed find the author.
+8. No GeoJSON: photo globe, no error.
+9. No flag: initial tile, no broken image.
+10. No external URL; console clean.

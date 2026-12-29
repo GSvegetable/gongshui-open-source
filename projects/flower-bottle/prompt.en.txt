@@ -1,0 +1,63 @@
+Build a single-file HTML page: a still life of a glass bottle on a wooden table. The whole image is one fragment shader — every pixel shoots a ray from the camera and marches it step by step, then Halton sequences scramble the sampling and the frames accumulate until the picture settles into something as clean as a photograph.
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS — breaking any of these fails the job]
+1. One file, zero dependencies: no 3D library, no image, model or font, no network, no build tool.
+2. WebGL2 required, context { antialias: false, preserveDrawingBuffer: true }. If it is unavailable, print one line instead of a blank page.
+3. Two shaders only: the scene is #version 300 es with uniforms res, cam, tilt, jit, lens, time, amp, seed; the display pass does only vignette, tone mapping, gamma and dither. Derive the full-screen triangle from gl_VertexID.
+4. The accumulation buffer is an RGBA16F offscreen texture (fall back to RGBA8 when EXT_color_buffer_float is missing). Each frame blends blendColor(0, 0, 0, 1 / k) with CONSTANT_ALPHA for an exponential moving average of weight 1 / k, k = sample index + 1; any motion resets it to zero.
+5. Internal resolution from a pixel budget: device pixel ratio capped at 2, internal scale s = min(devicePixelRatio, sqrt(2.2e6 / (viewport width * viewport height))).
+6. Works on mobile: canvas touch-action: none, pointer events; page background #2a140c.
+7. Respect prefers-reduced-motion: reduce (no initial sway on the flower when it matches).
+
+[CAMERA]
+- Fit: scale = min(res.x / 2.3, res.y / 4.15), uv = (gl_FragCoord.xy + jit - 0.5 * res) / scale.
+- Target (0, 0.34, 0); the camera sits 9 units in front of it, orbiting by yaw and pitch; pitch starts at 0.2 and is clamped between 0.02 and 0.6.
+- Every frame adds a thin-lens offset to the ray origin: radius sqrt(halton(k, 5)), angle halton(k, 7) * 6.2832, offset scale 0.09; pixel jitter uses halton(k, 2) - 0.5 and halton(k, 3) - 0.5.
+- Key light SUN = normalize(-0.55, 0.72, 0.42), nudged each frame by 0.09 * (lens, hs - 0.5) for soft-shadow noise.
+
+[SCENE: analytic SDFs only, not one triangle]
+- Bottle outer shell: smooth union of a body cylinder (radius 0.47, centre y = -0.62, half-height 0.42) and a neck (radius 0.24, centre y = 0.42, half-height 0.55), fillets 0.26 and 0.01, flat bottom, a lip ring of radius 0.04. The cavity is the outer shell inset by 0.04 and capped below y = -1.1.
+- Water surface: y = -0.14 + dot(tilt, xz) + amp * sin(length(xz) * 24 - time * 10) * 0.03.
+- Table: plane at y = -1.32; within radius 3.1 it is vertical planks (one plank every 1.4, value-noise grain, dark seams); beyond that a dim room: noise walls, an arched window straight ahead with foliage shadow and warm window lights.
+- Flower: a Bezier stem from (-0.3, -1.04, 0.06) through (0.14, 0.2, -0.02) to the head at (0.1, 1.46, 0), radius 0.021; three long leaves, length 0.46 / 0.36 / 0.42, width 0.1 / 0.075 / 0.15, cup 0.35 / 0.7 / 0.5; into head space the point is first rotated 1.12 about yz, then 0.16 about xy.
+- 11 petals: inner petals start at index 6 (step(6, i)); each is rotated about y by f * mix(1.0472, 1.2566, inner) + inner * 0.55 + h * 0.22; length mix(0.52, 0.4, inner) + h * 0.05, width mix(0.17, 0.135, inner), cupping mix(0.22, 0.6, inner) + h * 0.25, plus a 0.06 fold.
+- Centre: an ellipsoid (radius 0.105, offset y 0.14, stretched 1.5 vertically) with 0.006 bumps from sin(q.x * 190) * sin(q.z * 190).
+- Stamens: one sector per 0.2244 radians; each filament has radius 0.0035 and its length and direction come from fract(sin(id * 17.3) * 53.1), ending in a small ball.
+- Six small bubbles in the water, radius 0.012 + 0.008 * fract(g * 0.37).
+
+[SHADING AND MARCH]
+- A hit is scene distance < 0.0008; at most 220 steps, step = max(min(scene distance, each medium distance) * 0.92, 0.0016); leave the bounding sphere of radius 4.1 and break.
+- Media: air 1.0, glass 1.5, water 1.333. On a medium change use F0 = ((n1 - n2) / (n1 + n2)) ^ 2 with Schlick Fresnel; F > 0.99 counts as total internal reflection and the ray reflects. Inside glass multiply throughput by vec3(0.975, 0.995, 0.985) each step, inside water by exp(-step * vec3(0.16, 0.04, 0.06)); crossing the water surface multiplies throughput by 0.6.
+- Normals: four-tap tetrahedron finite differences on the SDF, vertex components 0.5773, offset 0.0015; flip so the normal faces the ray.
+- Soft shadow: march from the hit point toward the key light, at most 28 steps, t from 0.02, r = min(r, 14 * d / t), step clamped between 0.012 and 0.12, stop when t passes 1.2 or r < 0.02.
+- Occlusion: ao = 0.45 + flower distance * 9; diffuse = max(dot(n, L), 0); ambient modulated by (0.65 + 0.35 * n.y); petals and leaves get back-lit transmission, glass gets a thin term; highlight pow(dot(N, H), 40) at 0.25 for flower and stamens, 0.07 for the rest.
+- Region colours: stem (0.09, 0.19, 0.055); petals blend from (0.5, 0.22, 0.42) to (0.74, 0.71, 0.68) by distance from the centre (violet to white); centre near black (0.018, 0.016, 0.045); stamens golden brown (0.55, 0.38, 0.08).
+
+[DISPLAY PASS]
+- Vignette: c *= 1 - 0.35 * pow(length(q - 0.5), 2).
+- ACES fit tone map (c * (2.51 * c + 0.03)) / (c * (2.43 * c + 0.59) + 0.14), then gamma with a 2.2 exponent, then dither with +-0.5 / 255 noise against banding.
+
+[INTERACTION AND ACCUMULATION RHYTHM]
+- Drag: yaw -= dx * 0.006, pitch += dy * 0.004; also inject v[0] += dx * 0.003 and v[1] += dy * 0.002 into the sway system.
+- Sway is a second-order spring: v += (-32 * t - 2.6 * v) * dt, t clamped to +-0.22; amp *= exp(-2 * dt) each frame; a tap (total pointer travel under 8 px) sets amp to 1.
+- Stillness: |t0| + |t1| + 0.2 * |v0| + 0.2 * |v1| <= 0.008 and amp < 0.02; when still, zero t, v and amp and clear the accumulation.
+- While moving, adapt the internal resolution factor to the average frame time: start at 0.6, clamped between 0.4 and 0.8, add 0.02 when dt < 0.022, subtract 0.03 when dt > 0.032, then quantise to 1 / 20; while moving draw 1 horizontal band per frame, while still draw 6 bands per frame.
+- Stop at 48 samples and write the sample count to window.samples.
+- Host action: listen for gongshui:work:command; when its id is reset, zero yaw, pitch, amp and the sway.
+
+[PUBLIC READ-ONLY STATE]
+window.samples is the current sample count, from 0 up to 48.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. It opens as a still life that slowly cleans itself up: noise first, then it settles.
+2. The bottle wall refracts with coloured dispersion edges; the neck and lip show inverted images.
+3. Water sloshes inside the bottle and a few small bubbles float in it.
+4. The flower is a white anemone: 11 petals, golden stamens, a dark green stem and three leaves.
+5. Dragging orbits the view; on release the accumulation restarts.
+6. A tap makes the flower sway, and the sway dies away on its own.
+7. During the sway the picture blurs and resolution drops; when it settles it sharpens again step by step.
+8. The background is a wooden table, a dim room and an arched window, not a flat colour.
+9. The browser console shows no errors; no external URL anywhere in the file.
+10. On a phone, dragging does not scroll the page and taps still work.

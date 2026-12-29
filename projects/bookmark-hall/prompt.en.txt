@@ -1,0 +1,42 @@
+One single-file HTML page: a pixel-art 3D bookmark hall. No three.js - your own 1D ray caster over line segments (walls, pillars, lintels, light gate); a gold floor line leads to your saved works.
+
+Output one index.html with inlined CSS and JS. Zero assets, zero libraries: no image, font or audio; frame art painted on canvas.
+
+[HARD CONSTRAINTS]
+1. One file, no library, no assets: imageSmoothingEnabled = false, pixels rasterised by hand. No network, no localStorage, no cookies.
+2. Downscale: internal = CSS ÷ P (P integer), 2 above 700px min side else 1, max(P, ceil(sqrt(cssW × cssH / 360000))), iw, ih >= 96.
+3. prefers-reduced-motion: reduce - no bob, no roll, no streaks, no FOV pump.
+4. pointer events, touch-action: none; dragging never scrolls.
+
+[WORLD]
+- Corridor half width HW = 6 (12 wide); eave EAVE_H = 10.8, ridge RIDGE_H = 14.15; eye EYE = 2.1; view distance VIEW_D = 13.
+- Grid CELL = 38, fillet FILLET = 3.2; fog FOG_K = 0.0185, colour 22, 15, 12; pillar gap 12; lantern 8.55 high, light radius² 58 (sum 1/(1+d²/58), cap 1.5).
+- Route: mulberry32 seed 0x51f15e, self-avoiding DFS (legs 1 to 3 cells, first 2 to 3); legs = works + 1, last ends at the light gate.
+- Frames: 10.4 wide, texture 152×105 (144×97 + 8px shadow), 10.4/144 px scale, bottom 1.7; ink #080808, gold #f4bd3c, highlight #ffd96a, shade #b58f00, paper #f5ecd9.
+- View: vertical FOV 86° at aspect 1.5+, 58° at 0.6-, linear; up to 1 + 0.22 × speedN; horizon cy = ih × 0.55 + bob.
+
+[LIGHT, MOTION]
+- Spotlight clamp(1 - (distance - 16)/60, 0.22, 1); guide glow d < 3.4, core d < 0.12, pulse 0.5 + 0.5cos((s - phase) × 0.7), phase += dt × (8 + 70 × speedN); sky #05070c→#2e1c12; bg #171512.
+- Top speed 88, acceleration 170, deceleration 140; 0.6 in corners; arrive at distance < 0.03, speed < 1.2; bob sin(distance × 0.85) × speedN × 1.6 + sin(now × 55) × 1.4; roll clamp(yawRate × 0.95, -5, 5); target clamped to [current - 2, current + 3].
+
+[INPUT]
+- Tap = under 12px and 700ms: at rest opens the frame under it (14px padding), else advances; swipe |dy| > 46, |dy| > 1.4|dx| goes back; wheel throttled 320ms, |deltaY| < 4 ignored.
+- Keys: Space/Up/Right/PageDown forward; Down/Left/PageUp/Backspace back; Enter opens at rest; Escape closes.
+- HUD: "01 / 05" chip (#ffd400 on #1b2146), #f2eee4 placard, gold button; fades while moving.
+
+[DATA]
+- No artwork assets: only the saved list comes from outside. Items: id and title required; optional en, desc, src, github, ratio (default 1.6439), folder; 300 max.
+- Signature = joined id and folder; any change rebuilds; empty array shows 2 empty slots.
+- Frame art: painted for pixel-daylight-switch and pixel-orbit, else hashed by id (FNV).
+
+[SELF-CHECK]
+1. Opens into the corridor, gold line, vermilion pillars.
+2. One tap: camera rounds the corner, stops square to the wall.
+3. One frame per corner; chip and placard agree.
+4. Walls, pillars, roof, lanterns, gate at the right heights.
+5. At speed: streaks and sway; at rest calm.
+6. Frame tap opens the viewer; Escape closes.
+7. 0 items: two empty slots; 3 items: three frames.
+8. Keyboard walks and opens; dragging never scrolls.
+9. prefers-reduced-motion: no bob, no roll.
+10. Console clean, no external URL.

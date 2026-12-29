@@ -1,0 +1,79 @@
+Build a Godot 4.8 project: the interior of an 1888 Whitechapel working-class public bar, walkable in first person. Five brass gasoliers, a mirrored bar back with bottles, a coal fire, acid-etched glass on a cold gas street lamp, sawdust on the floor. On load you walk freely; one button top right starts the guided tour (door, bar, fireplace, window, back round), and joystick or WASD takes over at any moment.
+
+Output only a Godot 4.x project (project.godot, main.tscn, main.gd, walker.gd, hud.gd, camrig.gd, nine .gdshader files, tavern.glb, textures/, fonts/hud_cjk.woff2) exportable to WebGL2. No explanation, just the project.
+
+[HARD CONSTRAINTS]
+1. Renderer Compatibility (gl_compatibility on desktop and web); the web export sets thread_support = false, so no SharedArrayBuffer is needed.
+2. Viewport 1280 by 720; stretch/mode canvas_items, stretch/aspect expand; anti_aliasing/quality/msaa_3d = 0; positional_shadow/atlas_size 4096.
+3. Geometry is script generated (bl_lib.py, bl_scene.py) into tavern.glb with two UV sets: UV for textures, UV2 for lightmaps. Textures are ambientcg CC0 scans (albedo, normal, roughness, AO); only etched glass, mirror tarnish, the fire map and sawdust are procedural.
+4. No realtime global illumination: gas lamps, fire and street lamp are baked with Cycles into two lightmaps (main atlas 2048, props atlas 1024); Godot samples them once. Realtime lights cast no shadow and only add specular.
+5. Lightmaps are log encoded: the bake writes t = log(1 + L / K) / log(1 + RANGE / K), the shader decodes L = lm_k * (exp(t * lm_log) - 1). Main atlas lm_k 0.01, lm_log 6.2626; props atlas lm_k 0.01, lm_log 5.5860; the fire bakes to a greyscale map with fire_k 0.01, fire_log 6.6859 and fire colour (1.917, 0.805, 0.230).
+6. Per material: for non-metals ALBEDO is 0 and irradiance goes through EMISSION = alb * irr * emit_mul, irr = decoded lightmap + fire * fire_flicker. Metallic diffuse is faked in the shader; specular comes from the realtime lights.
+7. No network (the web build loads .pck over HTTP(S), not file://), no save file, no user:// writes.
+
+[THE ROOM (metres; Godot y up, Blender x/y/z exports as x/-z/y)]
+Clear inside 9.2 by 7.4, ceiling 3.1 (x -4.6 to 4.6, z -3.7 to 3.7, y 0 to 3.1). Wainscot 1.06; skirting, picture rail and cornice use moulding profiles; every piece of joinery is bevelled.
+- North wall (z = -3.7): the long counter, top x from -3.5 to 2.2, front edge z = -2.10, back edge z = -2.70; behind it at z = -3.40 the mirrored bar back (mahogany frames, three shelves, bottles, dark glass); 4 brass beer pumps at x -2.7, -1.5, -0.3, 0.9, height 2.44.
+- West wall (x = -4.6): brick chimney breast and fireplace, opening z from -0.7 to 1.3, old mirror above the mantel. North end of that wall: one acid-etched window, z from -1.5 to -2.9, y from 1.10 to 2.60; outside a gas street lamp and the terrace opposite.
+- East end of the counter: frosted glass partition at x = 2.35, z from 0.6 to 3.4, topped by an eye-height swivelling glass snob screen.
+- Floor: seven wide bare boards; the public bar is sawdusted, normalising world (x, z) into room_min (-4.6, -3.7) and room_size (9.2, 7.4) for a mask, sawdust tiled 5 times, roughness towards 0.96.
+- Dressing: main table 1.9 by 0.8 at 24 degrees, window table at 90 degrees, benches for both, partition table, three chairs, three barrels, spittoon, newspapers, dartboard.
+
+[MATERIALS AND SHADERS]
+Match shaders by tavern.glb material name (atlas.key). Keys: floor, ceiling, plaster, panel, beam, mahogany, oak, slate, stone, brick, soot, brass, iron, pewter, gilt, mirror, coal, china, candle, beer, cloth, dart, dart2, paper_news, paper_notice, paper_print, glass_green, glass_amber, glass_clear.
+- baked.gdshader: roughness from texture via rough_mul / rough_add, clamped 0.03..1.0; SPECULAR killed by lightmap luminance (spec_occ 1.6, clamped 0.03..1.0); lightmap at UV2.
+- Normal-map detail: six sources (4 gas lamps, fire, street lamp) weighted 1/d squared pick a dominant direction; the lit ratio of perturbed over geometric normal multiplies the lightmap, clamped 0.35..1.8, gated by smoothstep(-0.15, 0.35, g).
+- Metals (brass, iron, pewter, gilt) add a panorama reflection: u = fract(atan(dir.z, dir.x) * 0.15915494 + 0.75), v = acos(clamp(dir.y, -1, 1)) * 0.31830989, weight 0.55 * metallic * (1 - rough) * (0.35 + 0.65 * fres), fres = pow(1 - ndv, 4).
+- floor.gdshader: baked plus sawdust blending, normal depth times (1 - 0.7 * k).
+- bottle.gdshader: liquid inside, glass outside. Green liquid (0.055, 0.105, 0.045), amber (0.170, 0.075, 0.022), clear (0.130, 0.135, 0.120); Fresnel pow(1 - ndv, 3.2), roughness 0.045, SPECULAR 0.9.
+- glass.gdshader: alpha 0.55 window, 0.30 snob screen, 0.45 frosted; backlight glow plus Fresnel panorama.
+- emis.gdshader, single sided: lamp shade (1.0, 0.72, 0.42) energy 3.6, ember (1.0, 0.30, 0.05) energy 2.0, flame (1.0, 0.78, 0.40) energy 2.6, street lamp (0.85, 0.90, 1.0) energy 8.0; flicker 0.0, 1.0, 0.8, 0.0.
+- mirror.gdshader: panes with x < -4.0 do a real planar reflection (mirrored camera into a SubViewport, sampled with x flipped from screen coordinates), refl_strength 0.9; mirror plane x = -4.145 (MIRROR_X), reflection camera fov 62.0, near 0.05, far 60.0, SubViewport half the viewport but at least 320 by 180; tarnish 0.55; other bar-back panes fall back to panorama reflection.
+
+[FIRE, DUST, SHAFTS]
+- fire.gdshader (blend_add, unshaded, depth_draw_never): two value-noise layers, base wide, top narrow and torn sideways by noise; colour mixes warm (1.0, 0.34, 0.04) with hot (1.0, 0.92, 0.62) by f to the 1.7 power; intensity 0.45 + sin(t * 9) * 0.06 + sin(t * 21) * 0.03.
+- Global fire_flicker = 1.0 + (sin(t * 11.3) * 0.5 + sin(t * 23.7) * 0.3 + sin(t * 4.1) * 0.2) * 0.07; the fire's realtime light keeps energy = 2.2 * fire_flicker.
+- Dust CPUParticles3D: 160, lifetime 14.0 s, box emission 4.2 by 1.4 by 3.2 at (0, 1.7, 0), spread 40 degrees, speed 0.02 to 0.09, colour (1.0, 0.82, 0.55, 0.20), additive, quads 0.02.
+- Embers: 50, lifetime 2.6 s, sphere radius 0.18 at (-4.30, 0.42, 0.30), spread 26 degrees, gravity (0.05, -0.6, 0), speed 0.5 to 1.5, colour (1.0, 0.45, 0.10), quads 0.03.
+- shaft.gdshader: four additive Quads 0.78 by 2.7, direction (0.94, -0.33, 0.04) normalised, anchored on the window opening, energy 0.17 + 0.03 * (i % 3); sliced across into 13 bands and turned to the eye to fake volume.
+
+[LIGHTS AND ENVIRONMENT]
+- Environment: background (0.004, 0.004, 0.005), ambient energy 0.0; AgX tonemap, exposure 4.30, white 6.0; glow on, intensity 0.55, bloom 0.12, hdr_threshold 1.1, additive; exponential fog density 0.028, colour (0.09, 0.06, 0.035); adjustment_contrast 1.06.
+- Four gas lamp OmniLight3D at (-1.6, 2.50, -2.40), (0.6, 2.50, -2.40), (-1.2, 2.50, 0.6), (2.0, 2.50, 0.4): colour (1.0, 0.72, 0.42), energy 1.4, omni_range 7.0, attenuation 1.2, no shadow.
+- Fire light (-4.30, 0.36, 0.30): colour (1.0, 0.42, 0.12), energy 2.2, range 7.5, attenuation 1.4. Window light (-4.25, 1.85, -2.2): colour (0.50, 0.66, 1.0), energy 0.9, range 4.5, attenuation 1.3.
+- post.gdshader (full-rect ColorRect on a CanvasLayer): vignette_strength 0.42 via smoothstep(1.05, 0.25, d), grain_amount 0.030 on a 1920 by 1080 grid jittered by TIME, aberration 1.5 (offset 0.0018 * d squared), saturation 0.93, tint (1.0, 0.95, 0.88); shadow lift in display space adds (0.030, 0.025, 0.021) * (1 - clamp(lum * 2, 0, 1)). With hdr_mode = 1 the lift becomes (0.0016, 0.0013, 0.0011), grain scales 0.25, 2x MSAA on.
+- Frame guard: average 150 frames once settled; if mean frame time exceeds 0.050 s, stop the mirror SubViewport, set refl_strength 0 and log one line.
+
+[WALKING AND TOUR (walker.gd)]
+- CharacterBody3D with a Camera3D: fov 55.0, near 0.03, far 60.0, KEEP_WIDTH; eye height EYE 1.62; capsule radius 0.28, height 1.76, centred y 0.88. WALK_SPEED 1.12, ACCEL 6.0, DECEL 9.0; stride STEP_LEN 0.72, gait phase = distance walked * TAU / STEP_LEN.
+- Bob: lateral 0.022, dip 0.016, roll 0.009, scaled by bob_amount; standing breath 0.004 * sin(idle_t * 0.9); look smoothing 1 - exp(-14 * delta); pitch between PITCH_MIN -1.12 and PITCH_MAX 1.02. Sensitivity TOUCH_LOOK_SENS 0.0032, MOUSE_LOOK_SENS 0.0026.
+- Touch joystick: left 0.45 of the visible width, the stick spawns where the finger lands (JOY_RADIUS 64.0); dragging the right side turns the head; WASD and arrows on desktop; left mouse held in the left half equals the stick.
+- TOUR has 11 stations, each a stand point (x, z), a look target (some also look2) and a dwell (2.6, 4.8, 5.0, 2.2, 1.4; 0 passes through). ARRIVE 0.14, BRAKE_MARGIN 0.04, speed capped by sqrt(2 * DECEL * (dist - BRAKE_MARGIN)). While dwelling the gaze eases look to look2 with k = raw * raw * (3 - 2 * raw), raw = clamp((dwell_t - 0.35) / (dwell - 0.35), 0, 1); while walking it looks ahead first (ahead at y 1.3) and mixes 0.45 towards look.
+- Station one stands south-east at (4.05, 2.60), looking at (-0.60, 1.45, -2.70). On load touring = false; the top-right button starts the tour from the nearest station without teleporting; manual input takes over and leaves the tour.
+- Collision is 22 individually named static boxes (four walls, floor, counter, fireplace, partition, two tables, five bench seats, three chairs, three barrels), the name being its identity. Key boxes: counter centred (-0.65, 0.53, -2.40) sized (5.70, 1.06, 0.60); fireplace (-4.375, 1.55, 0.30) sized (0.45, 3.10, 2.00); partition (2.35, 1.06, -2.00) sized (0.09, 2.12, 2.80).
+
+[HUD (hud.gd)]
+CanvasLayer at layer 10. Centred top line "左手按住拖动走路 · 右手拖动转头", size 15, warm white (0.92, 0.86, 0.74, 0.85), outline 4, shown 7.0 s then fading over 1.5 s. Top-right button toggles "巡览中" / "自由走动" (top 14 to 52, right -112 to -14); bottom-right "从头走" (bottom -58 to -16) restarts the route. Buttons: fill (0.05, 0.04, 0.035, 0.55), 1px border (0.78, 0.60, 0.32, 0.55), radius 3, size 15, hover (0.12, 0.09, 0.05, 0.75); Chinese glyphs from res://fonts/hud_cjk.woff2. Joystick: outer arc radius 64 alpha 0.22, knob radius 22 alpha 0.16, 2px stroke.
+
+[CAMERA AND BENCHMARK SHOTS]
+The walker owns the camera. Four benchmark shots stay: hero (4.2, 1.55, 3.0) to (-1.2, 1.15, -1.4), bar (1.6, 1.55, -0.6) to (-2.6, 1.25, -2.9), fire (-1.6, 1.45, 1.0) to (-4.2, 0.75, 0.3), window (-1.2, 1.55, -0.4) to (-4.6, 1.6, -2.2), fov 54.0 like the reference lens; the web build picks one with ?cshot=hero and prints "CMP_READY hero" on frame 10.
+
+[SOUND]
+None. This build has no audio at all; do not invent effects.
+
+[STATE AND INTERFACE]
+- Nothing saved, nothing written to user://. The only switch is ?cshot= (hero, bar, fire, window), read from window.location.search via JavaScriptBridge on the web feature only.
+- Start order is fixed: instantiate tavern.glb, reflection SubViewport, materials, environment, lights, particles, shafts, camera, post, then print("SCENE_READY").
+- Version 1.0.1; the web export's GODOT_CONFIG.fileSizes must match the real index.pck and index.wasm sizes.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Opens in free first-person walking (touring starts false); looking up shows walls, not the ceiling.
+2. The top-right button tours door, bar, fireplace, window, back round; each station stops and the gaze keeps turning.
+3. Joystick and WASD both move the body with accel, decel and bob; standing leaves a faint breath.
+4. Nothing lets you walk out: counter, fireplace, partition, tables, benches, chairs, barrels all block.
+5. No dead black (shadows lifted), highlights bloom, the picture is warm brown and hazy.
+6. The fireplace mirror really reflects the room; bar-back panes use the panorama.
+7. Fire flickers, embers rise, dust hangs, a cold shaft falls by the window.
+8. Joinery bevelled and moulded; brick, wood, brass, plaster albedo, normal and roughness maps all in use.
+9. ?cshot=hero matches the reference position and lens, prints CMP_READY hero, no errors.
+10. A phone browser holds 30 fps; when it cannot, the mirror switches itself off instead of crashing.

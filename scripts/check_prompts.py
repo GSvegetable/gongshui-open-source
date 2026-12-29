@@ -110,6 +110,9 @@ for folder in sorted(PROJECTS.iterdir()):
                 continue
             if ("%.1f" % number) in source or ("%g" % number) in source:
                 continue
+            # the source may write 0.6 as .6
+            if token.startswith("0.") and (token[1:] in source):
+                continue
             if number == int(number) and ("%d" % number) in source:
                 continue
             if (number * 100) == int(number * 100) and ("%g" % (number / 100)) in source:

@@ -4,7 +4,7 @@
   "delivery": "single-html",
   "entry": "index.html",
   "sources": [
-    "index.html"
+    "."
   ],
   "notes": "复刻件按提示词规格重做；渲染器、字体与手感细节可能与原作有出入。",
   "constants": {

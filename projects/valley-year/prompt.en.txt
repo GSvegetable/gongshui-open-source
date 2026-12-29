@@ -1,0 +1,109 @@
+Build a single-file HTML page: a pixel valley that lives through a whole year. A low-resolution Canvas draws one river, four parallax terrain layers and every living thing; day and night run, the seasons turn, weather changes, and at night the lamps come on.
+
+Output exactly one complete index.html (HTML, CSS and JS all inlined in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS — break any and the job fails]
+1. One file, zero dependencies: no JS or CSS libraries, no CDN, no build tool.
+2. Zero assets: no image, font, audio or video. Terrain, sky, water and creatures are drawn pixel by pixel; every sound is synthesised with Web Audio.
+3. Pixel discipline: round every draw coordinate (Math.round); keep the canvas at its logical resolution with image-rendering: pixelated and crisp-edges.
+4. System monospace only: font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace at 11px.
+5. Works on mobile: pointer events, CSS touch-action: none, viewport-fit=cover, re-layout on resize.
+6. Respect prefers-reduced-motion: reduce — halve the time flow, stop the automatic camera pan, no lightning.
+7. No network, no external data; no save file, do not touch localStorage.
+
+[CANVAS AND LAYOUT]
+- Logical canvas from the viewport aspect: aspect = viewport width / viewport height; W = clamp(round(270 × aspect), 240, 700); H = clamp(round(W / aspect), 270, 560).
+- Water band height 64: waterY = H - 64; horizon horizonY = max(40, waterY - 58).
+- World width 1600; camX clamped between 0 and 1600 - W. Initial state: W 480, H 270, waterY 206, horizonY 148, camX 420, tod 0.34, season 0, wind 0.15, speed 1, auto on, dayClock 0.
+- tod runs over [0,1): 0 is midnight, 0.25 is 6:00, 0.5 is noon, 0.75 is 18:00. At 1× a day lasts 100 seconds, one season is one day, a year is four days.
+- When the day crosses 0.74 sky lanterns launch by themselves: 2, 2, 5 and 2 for the four seasons.
+
+[TERRAIN: FOUR PARALLAX LAYERS, FOUR SEASONS]
+- Far to near: far / mid / near / front with parallax 0.16 / 0.32 / 0.55 / 1. Each layer is one pre-rendered offscreen canvas 1600 wide.
+- Ridge height (pixels above the water) = base + amp × pow(fbm(x / freq, 5 octaves), pow): far base 92, amp 108, freq 230, pow 1.35; mid base 56, amp 74, freq 170, pow 1.2; near base 28, amp 48, freq 200, pow 1.1; front base 7, amp 11, freq 80, pow 1.0.
+- Colour banding: quantise into bands (far and mid 4, near 3), dithering with 4×4 Bayer only in the last 40% of each band (threshold f > 0.6).
+- The front layer is the riverbank, banded by depth: depth < 2 uses grass colour 2; < 4 dithers 0.5; < 8 dithers 0.55; < 12 uses earth; deeper mixes 0.45 of (16, 22, 30).
+- Season palettes: spring accent #f4b6cf, leaf top #cdeea2; summer accent #ffd75e, leaf top #98d478; autumn accent #c8402a, leaf top #f4c04a; winter accent #e8eef8, leaf top #8a8391. Snow is always #f4f8ff. Seasonal snowLine is 150 / 168 / 152 / 118.
+- Season change: current and previous layer cross-fade over 1.6 seconds; the next season is rebuilt in the background one layer per frame at most.
+
+[FIXED THINGS IN THE SCENE]
+- Layout uses a seeded xorshift32 (seed 20261224), computed once.
+- 7 houses at x = 180, 430, 520, 760, 1010, 1180, 1390, wall width 16 + random 0-11 and height 9 + random 0-5; gabled roofs, 3×3 windows, a 3×5 door, a 2×4 chimney; walls from ['#e8dcc4','#d3c0a2','#c3cad1','#e0cfae'], roofs from ['#8c4b3a','#5b606d','#6e5039','#7c3f36'].
+- A windmill at x = 640, tower 13×24, 4 blades of radius 10 at 0.9 rad/s; a pier at x = 300, 46 wide.
+- Trees along the near ridge: big ones 13 + random 0-7, small ones 8 + random 0-4, 45% conifers; a broadleaf crown is five overlapping clumps, a conifer is layered with the y % 4 sawtooth.
+- 5 willows at x = 230, 465, 720, 1000, 1290: they bud, darken, yellow and drop all year.
+- 6 utility poles from x = 90, one every 265, tops at waterY - 122, wire sag 36 × t × (1 - t).
+- Lamps at waterY - 74 light up one by one as night passes 0.22 (each threshold 0.09 higher): radius 30, colour (255, 196, 112), strength 0.85.
+- On the bank also a fisherman at x = 575, an egret at x = 625 dipping once every 9 seconds, a kite flyer at x = 500 in spring, a snowman at x = 540 in winter.
+- Spotted doves sit on houses 1, 2 and 4 in three poses (sit / call / sleep) and call when tapped; a call is three coos gliding 450→500→480, 500→560→505, 480→470→440, another round at random every 16-34 seconds.
+
+[SKY]
+- The sky is 10 bands, neighbours joined by 4×4 Bayer dithering. Colours come from 8 time keyframes, each a top / mid / bottom triple: 0.00 is #070b24 / #101a44 / #1f2b5c, 0.50 is #2e78d4 / #6caeee / #d8effc, 0.74 is #2b2e76 / #8b5b9a / #f78b58.
+- Sun radius 6.4, moon radius 5.6 (two 2×1 craters), glow radius 74. Ambient light uses 8 keyframes and is #ffffff at 0.50.
+- 150 stars (brightness 0.35-1, 8% of them 2×1 big stars), 15 clouds (30-76 wide, 11-20 tall) drifting over a 2400-wide wrap domain at 0.4-0.8 speed.
+- One shooting-star slot every 7 seconds; half the slots draw an 11-dot streak.
+- Aurora only at night: strength 1 in winter, 0.7 in autumn, 0.3 otherwise, times (1 - cloud × 0.75); top to bottom its colours are 92,240,168, 112,176,244, 176,124,232.
+
+[LIGHT]
+- Each frame builds a light map: ambient as base, every point light added as a radial gradient; terrain is multiplied by it, so at night the valley is lit by its own lamps.
+- Weather dimming: over = clamp(cloud × 0.6 + rain × 0.35 + storm × 0.45), stormDark = clamp(storm × 0.6 + rain × 0.18); ambient mixes toward (0.72, 0.76, 0.86) by over, then multiplies by (1 - 0.34 × stormDark).
+- Light radii and strengths: window light radius 34, colour (255, 186, 104), strength 0.85 × k; boat lamp radius 26, colour (255, 196, 120); sky lantern radius 20, colour (255, 170, 90); firefly radius 6, colour (186, 255, 140). Gradient stops 0, 0.45 (strength × 0.42) and 1 (transparent).
+- Moonlight: when moonAlt > 0.05 and night > 0.3, add a radial light of radius 150, colour (150, 176, 255), strength 0.34 × night.
+
+[WATER]
+- Water starts at waterY: mirror the frame above the shoreline downward at ratio 1.75 row by row, each row offset sideways by sin(i × 0.42 + t × 2.1) × (0.6 + i × 0.05). At the lowest quality level the ratio becomes 2.4 and every second row is taken.
+- Water colour #12283e in winter, #102f44 otherwise, with a vertical gradient from rgba(8, 22, 38, 0.16) to rgba(4, 14, 28, 0.66) over it.
+- 72 glints directly under the sun or moon, spread by 6 + depth × 1.15.
+- Shoreline: a 1px line of #cfe6f2 at alpha 0.3, and every 2px where hash > 0.88 a further #eaf6fb highlight at alpha 0.75.
+
+[WEATHER AND TIME]
+- Five weathers: clear / rain / snow / fog / storm. Targets (rain, snow, fog, storm, cloud, wind):
+  clear (0, 0, 0, 0, 0.15, 0.15); rain (0.85, 0, 0.08, 0, 0.95, 0.5); snow (0, 0.95, 0.16, 0, 0.95, 0.2); fog (0, 0, 0.95, 0, 0.55, 0.1); storm (1, 0, 0.1, 1, 1, 1).
+- Each frame eases toward the target by dt × 0.9 (wind by dt × 0.6). Four speeds: 0, 1, 4, 12.
+- Lightning: while storm > 0.5 there is a dt × 0.22 chance per frame; the bolt bends every 6-16 pixels and jitters ±8; flash drops by dt × 3.4 per frame.
+- Left alone, the camera walks: camX gains dt × 2.2 × (0.4 + wind) per frame and wraps to 0 at 1600 - W.
+- Adaptive quality: 40 frames slower than 30 milliseconds step quality down (to 0), 300 frames faster than 20 milliseconds step it up (to 2).
+
+[LIFE AND PARTICLES]
+- 2 deer (x 240 right at 5.5, x 1040 left at 4.5) hiding once night > 0.6; 11 birds, 26 fireflies, 7 butterflies.
+- 240 rain drops, 170 snowflakes, 18 petals, 24 leaves: base speeds 250 / 26 / 13 / 17 times a random 0.6-1.5, wrapped to the top when they leave.
+- The fishing boat starts at x 520, moves 2.2 px/s, turns between 120 and 1600 - 160.
+- Snow depth is summed per column and clamped to 0-7: winter base 3, growing at snow × 1.5, melting at -1.2 in rain and -0.35 when clear.
+- Chimney smoke only in winter or at night: one puff every 0.45 seconds from a random chimney, at most 40 puffs.
+- At most 24 ripples; a tap on the water also makes a fish jump with 60% probability on a 1.15 second arc, 18 across and 20 up.
+- Planted trees cap at 28: 3 seconds to sapling, 10 seconds to small tree, then full size. Sky lanterns cap at 26, rising at 6 + random 0-3, drifting with the wind.
+
+[SOUND — ALL SYNTHESISED LIVE]
+- Silent by default; create the AudioContext only when Sound is pressed or M is hit.
+- Noise source is 3 seconds of white noise (plus a 0.02 one-pole lowpass); wind is a bandpass at 420 Hz with Q 0.7, gain 0.02 + wind × 0.05 + storm × 0.05, centre 320 + wind × 320; rain is a highpass 900 into a lowpass 7000, gain capped at 0.11; water is a lowpass 520 with gain 0.012.
+- Crickets are a 2.2 second buffer of five 4350 Hz pulses (starts 0.08, 0.3, 0.52, 1.2, 1.42, each 0.07 seconds), silent in winter and present by night.
+- Master gain 0.55 on, 0.0001 off, time constant 0.12.
+- A lantern rings a chime: 880 Hz (level 0.09, 0.9 seconds) and 1318.5 Hz (level 0.05, 0.7 seconds), sine, exponential decay.
+- Thunder: 2.2 seconds of noise through a lowpass sweeping in 1.8 seconds from 260 Hz to 70 Hz, gain rising to 0.5 within 0.05 seconds then decaying to 0 over 2.0 seconds.
+
+[INTERACTION AND UI]
+- Pointer: a press travelling more than 6px is a drag (panning camX one to one), less than 6px is a click. A click with y ≥ waterY is water (ripple, maybe a fish); y ≥ horizonY is the bank (plant a tree); higher (y < horizonY) is the sky (lantern and chime).
+- The wheel pans by deltaX + deltaY. Keyboard: left / right pan 40px; 1 2 3 4 season; W weather; T speed; M sound; A auto season; H hides the panel; Space toggles paused and 1×.
+- HUD bottom left: a readout line such as 春 · 08:10 · 晴 and 5 square-cornered buttons (season / weather / speed / sound / auto), at least 44×44, 11px monospace, 1px translucent border, no radius, background rgba(16, 20, 27, 0.78), inverted on press, focus-visible 2px #f4bd3c.
+- Three languages via ?lang= (zh / en / ja), defaulting to navigator.language; ?ui=0 hides the panel, ?embed only adds an is-embedded class.
+
+[THE ALMANAC]
+- 24 solar terms: year = (season + progress) / 4, index = min(23, floor(year × 24)); on a new term a vertical caption card fades in top right (Chinese writing-mode: vertical-rl) and out after 5.2 seconds (5200 milliseconds).
+- A range slider across the top, min 0, max 959, scrubs the year: value / 960 × 4 gives the season and the progress; in auto mode the weather follows the term.
+- Card typography 26px name, 13px line, letter-spacing 0.2em / 0.15em, serif (Songti SC / Noto Serif CJK SC / SimSun).
+- The term is checked every 250 milliseconds; the opening shows 山谷一年, then enters the almanac after 3600 milliseconds.
+
+[READ-ONLY PUBLIC STATE (for automated checks)]
+Expose a Valley object on window: api with setSeason(idx), setWeather(name), setSpeed(v), setAuto(on), setTod(t), setCam(x); state with W, H, waterY, horizonY, camX, tod, season, time, wind, speed, auto, dayClock, weather, w (rain / snow / fog / storm / cloud) and quality; audio.enabled for the sound switch. All read-only.
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Moving on open: clouds, water and the readout; at 1× a day is 100 seconds.
+2. In auto mode a finished day changes season, and the seasons cross-fade rather than snap.
+3. At night window lights, lamps, a boat lamp and lanterns really light their surroundings.
+4. Tap the sky for a lantern, the bank to plant a tree, the water for a ripple and the odd fish.
+5. Dragging and the wheel both pan; left alone the camera drifts and wraps at the end.
+6. The five weathers all look different, and a storm flashes.
+7. At night the water reflects what is above it and the glints follow the sun or moon.
+8. Sound is off by default; once on you hear wind, water, crickets, and thunder only in a storm.
+9. On a phone a drag pans and only a tap interacts; the panel never covers the valley.
+10. No console errors; no external URL or remote reference anywhere in the file.

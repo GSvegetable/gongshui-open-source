@@ -1,0 +1,69 @@
+Build a single-file HTML page: a card-style pixel water tracker. The card is a water tank: a yellow card sits on a cream page, and inside it is a 120 × 137 low-resolution canvas of the tank. The surface rises one notch for every 250 ml glass you drink, and the waves move one notch at a time. A huge number in the middle of the card shows how much you have drunk; where the waterline crosses the digits, the lower half of the digits turns the card's own yellow. A column of marks on the right shows how many glasses deep the water is. Once you reach 2 L the tank gains a red fish that leaps out of the water.
+
+Output exactly one complete index.html (HTML plus inlined CSS plus inlined JS in that one file). No explanation, just the code.
+
+[HARD CONSTRAINTS — breaking any of these fails the job]
+1. One file, zero dependencies: no JS or CSS library, no CDN, no build tool.
+2. Zero assets: load no external image, font, audio or video file; draw everything yourself, pixel by pixel into the Canvas. Font: the system sans stack system-ui, -apple-system, Segoe UI, sans-serif (the original inlines four weights of Poppins as base64 inside the file; this rebuild uses a system font, so the look differs a little, but it must not reference any external font address).
+3. Pixel discipline: water surface, dithering, splashes and the fish all land on the logical pixel grid; the canvas is scaled by an integer factor (CSS image-rendering: pixelated and crisp-edges); no half-pixel fringes.
+4. Works on mobile: the card size is derived from the viewport height, with safe areas above and below; every tappable thing is a real button element with an aria-label; Space and Enter also add a glass.
+5. Respect prefers-reduced-motion: reduce — when it matches, the add and undo buttons drop their transitions.
+6. No network; only localStorage, key pixel-water-tracker/v1, to keep today's litres, cleared automatically across midnight.
+7. Text in three languages: driven by the query parameter ?lang=, English by default; a value starting with zh uses Simplified Chinese, one starting with ja uses Japanese, anything else English.
+
+[GEOMETRY AND STATE CONSTANTS]
+Logical grid GW = 120 by GH = 137; the card aspect ratio is 0.876, the same as the grid.
+GOAL = 2 L, STEP = 0.25 L (one glass is 250 ml), FILL = 0.64 (the 2 L mark covers that fraction of the card height).
+BUTTON_BOTTOM = 31 (the row the pouring stream starts from), STREAM_X = 85 (the column the stream falls in), STREAM_W = 5 (how wide the stream is).
+Pixel colours: cream 0xfdfcf1, blue 0x195bcb, navy 0x0c1e50, cyan 0x6ecedc, orange 0xff6136, dark red 0xd5381a.
+Card and HUD use CSS variables: cream #f1ecd9, yellow #f3d63d, amber #e4be1d, navy #0c1e50, olive #5f5b2a; the card itself is yellow, with the canvas laid on top of it.
+State: level (the true litres), shown (the value being animated), from / to / animStart / animDur / animDir (the tween), glasses (glass count), splashes (the splash particle array), stream (the pouring stream), fish (the red fish).
+Save: key pixel-water-tracker/v1, value {"date":"YYYY-MM-DD","level":litres}; on read, a date that is not today counts as a new day; ignore storage failures silently.
+
+[WATER SURFACE AND WATER COLOUR]
+Water level as a grid row: baseTop = round(GH × (1 - shown / GOAL × FILL)); in card pixel coordinates the surface sits at cardHeight × (1 - shown / GOAL × FILL).
+Wave shape: p = x / GW, wave height = round(sin(p × 3.05 + t × 0.52) × 2.7 + sin(p × 5.7 - t × 0.34) × 1.5 + sin(p × 1.55 + t × 0.19) × 2.1 + (noise(p × 2.6 + t × 0.15, 4.7) - 0.5) × 2.6), with the surface row clamped between 1 and GH - 1; the row directly above the surface is filled cream.
+Noise: integer hash with bilinear smoothing and smoothstep — value noise; fbm = 0.54 × noise + 0.29 × noise(2.07 octave) + 0.17 × noise(4.13 octave); the depth fields are field = fbm(x × 0.055, y × 0.055) and fieldLow = fbm(x × 0.028 + 40.5, y × 0.028 + 17.25).
+Ordered dithering uses the 4×4 Bayer matrix [[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]]; the dither value is the matrix entry plus 0.5 divided by 16. Two thresholds: cyanAmt = clamp01((0.17 - depth) × 3.2 + (n - 0.5) × 1.7), navyAmt = clamp01((depth - 0.44) × 2.35 + (nLow - 0.5) × 1.45); wherever the dither value is below the threshold the pixel becomes cyan or navy, so shallow water leans cyan, deep water leans deep blue, and the very bottom closes into solid deep blue.
+Crest spray: in the 2nd and 3rd rows above the surface, wherever the random field exceeds 0.994 - k × 0.002, dot in one navy pixel.
+
+[THE RED FISH]
+One 20 × 12 pixel fish described by three characters: O is the body (orange), R the dorsal fin (dark red), W the belly fins and the white edge (cream); it is flipped left and right by swimming direction.
+Once the goal is reached, spawn one fish: start x = 14, y = GH - 18, vx = 0.42, facing right, state swim. While cruising it hugs 7 + sin(bob) × 2.4 below the surface, bob increasing by 3.2 per second; when x > GW - 26 or x < 12 it turns around and leaps out (vy = -3.6), throwing 10 splashes at the take-off point; gravity during the leap is 0.16, and it throws 12 more splashes when it drops back in.
+
+[SPLASH PARTICLES]
+Initial velocity vx = (random - 0.5) × 1.1, vy = -(0.4 + random × 1.5), life 0.3 + random × 0.35 seconds; each frame vy increases by 0.042 and life drops by 0.022; delete a particle when its life runs out or it leaves the card; half of them are cream, half cyan.
+
+[THE POURING STREAM]
+Tapping "+ 250 ml" draws a stream down from BUTTON_BOTTOM: its length grows by dt × 320 per frame, up to the water height; the sideways wobble is wob = sin(t × 9) × 0.8 plus sin((y + t × 40) × 0.35) × 0.9; STREAM_W = 5 columns wide, the leftmost column cream, the rightmost blue, the middle cyan, and the 3rd column turns cream when the random value exceeds 0.82; reaching the surface throws 14 splashes; the stream disappears after 1.6 seconds.
+
+[HUD AND ANIMATION]
+- Title (Today / 今天 / 今日) and a subtitle saying how many glasses are still to go (1 glass to go / 还差 1 杯 / あと 1 杯), turning into Goal reached / 今日达标 / 目標達成 at the goal.
+- The big number shows shown to two decimals with the unit L; digit weight 900, digit size 0.262 × card width, unit 0.118 ×, title 0.060 ×, subtitle 0.032 ×.
+- Where the waterline crosses the digits, clip them with a split gradient: upper half navy, lower half the card's own yellow, the split taken at the waterline's position inside the digit box.
+- Right-hand marks: 8 marks from 8 down to 1, one per 0.25 L; whole marks (even steps) carry a number label and the 2 L mark reads "2 L"; a mark above the waterline is olive, below it white, and navy where the waterline cuts through it.
+- Add a glass: level rises by 0.25 and is clamped to 0..GOAL, animation 620 milliseconds; undo a glass: level drops by 0.25, animation 460 milliseconds; easing is 1 - (1 - p) cubed.
+- While the number jumps, the whole readout tilts: angle = sin(p × π × 3) × (1 - p) × 3.2, multiplied by the direction (positive when adding, negative when undoing).
+- The old number fades out upward (add) or downward (undo) at 0.75 opacity, then within 30 milliseconds fades to 0 and moves 34% further.
+- The readout block floats on the water: bottom offset = cardHeight - (cardHeight × (1 - shown / GOAL × FILL)) + cardWidth × 0.0975, minus the digit baseline.
+
+[INTERFACE]
+Card width is the smaller of the viewport width and (viewport height - 24px) × 0.876; aspect ratio 0.876; corner radius 0.062 × card width; fill #f3d63d with a soft shadow. The undo button is round, fill #e4be1d, diameter 0.12 × card width, with a stroked counter-clockwise arrow inside (SVG, stroke-width 2.5, no fill), disabled when there is no glass to undo. The add button is a navy pill #0c1e50 with white text reading "+ 250 ml", font size 0.055 × card width, disabled once the goal is reached. Title and subtitle sit top left (left 7.2%, top 4.9%), the undo button top centre (left 41%, top 12.4%), the add button top right (right 6.3%, top 12.1%), and the marks bar at right 4.3% spanning 26% of the width.
+
+[KEYBOARD]
+Pressing Space or Enter on the body is the same as tapping "+ 250 ml".
+
+[PUBLIC STATE]
+Expose a pixelWaterTracker object on window: level (a read-only getter for the current litres), add() (same as tapping add), undo() (same as tapping undo).
+
+[SELF-CHECK BEFORE DELIVERY]
+1. Open it and it works: tapping "+ 250 ml" raises the water one notch and the number jumps in step.
+2. The surface is a pixel-stepped wave, not a smooth curve; no half-pixel fringes when zoomed.
+3. Shallow water leans cyan, deep water leans deep blue, the bottom closes into solid deep blue.
+4. Where the waterline crosses the big number, its lower half turns the card's yellow and the split follows the surface.
+5. The right-hand marks are olive above the water, white below it, and navy where the waterline cuts them.
+6. The undo button steps back one glass and is disabled when there is nothing to undo.
+7. Once 2 L is reached a red fish appears in the tank: it swims, leaps out of the water, and splashes where it lands.
+8. After a reload today's litres are still there; change the stored date to yesterday, reload, and the count is back to zero.
+9. On a phone the buttons are easy to hit and do not trigger stray scrolling; Space and Enter on a keyboard add a glass too.
+10. The browser console shows no errors.
