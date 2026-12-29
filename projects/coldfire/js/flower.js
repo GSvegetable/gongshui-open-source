@@ -132,7 +132,42 @@ window.CF = window.CF || {};
     }
     var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, arr, gl.STATIC_DRAW);
     var ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(idx), gl.STATIC_DRAW);
-    return { buf: buf, ib: ib, count: idx.length };
+
+    /* 花瓣不是零厚度纸片：只沿外轮廓补一圈极薄的侧壁。
+       正反瓣面仍共用同一张曲面，侧壁跟随局部法线向内收，避免出现硬塑料般的厚边。 */
+    var sideArr = [], sideIdx = [];
+    function addRim(edge, outward) {
+      var base = sideArr.length / 9;
+      for (var e = 0; e < edge.length; e++) {
+        var vi = edge[e], pk = vi * 3, uk = vi * 2;
+        var nx = NR[pk], ny = NR[pk + 1], nz = NR[pk + 2];
+        var px = P[pk], py = P[pk + 1], pz = P[pk + 2];
+        var ox = outward[0], oy = outward[1], oz = outward[2];
+        var ol = Math.hypot(ox, oy, oz) || 1; ox /= ol; oy /= ol; oz /= ol;
+        sideArr.push(px, py, pz, ox, oy, oz, UV[uk], UV[uk + 1], AO[vi]);
+        sideArr.push(px - nx * 0.006, py - ny * 0.006, pz - nz * 0.006,
+          ox, oy, oz, UV[uk], UV[uk + 1], AO[vi]);
+        if (e > 0) {
+          var a = base + (e - 1) * 2, b = a + 1, c = base + e * 2, d = c + 1;
+          sideIdx.push(a, c, b, b, c, d);
+        }
+      }
+    }
+    var row = SV + 1, edge = [];
+    for (var ei = 0; ei <= SU; ei++) edge.push(ei * row);
+    addRim(edge, [0, 0, -1]);
+    edge = []; for (var ej = 0; ej <= SU; ej++) edge.push(ej * row + SV);
+    addRim(edge, [0, 0, 1]);
+    edge = []; for (var ek = 0; ek <= SV; ek++) edge.push(ek);
+    addRim(edge, [-1, 0, 0]);
+    edge = []; for (var em = 0; em <= SV; em++) edge.push(SU * row + em);
+    addRim(edge, [1, 0, 0]);
+    var sideBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, sideBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(sideArr), gl.STATIC_DRAW);
+    var sideIb = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, sideIb);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(sideIdx), gl.STATIC_DRAW);
+    return { buf: buf, ib: ib, count: idx.length,
+      sideMesh: { buf: sideBuf, ib: sideIb, count: sideIdx.length } };
   }
 
   /* 在 uv 网格上双线性取点 / 取法线 */
@@ -276,7 +311,7 @@ window.CF = window.CF || {};
         geo.mesh = uploadPetal(gl, geo);
         petals.push({
           id: petals.length, ring: spec.id, az: az, r0: spec.r0, y0: spec.y0,
-          seed: rnd(), ao: spec.ao, roll: rr(-0.12, 0.12), tint: [1, 1, 1],
+          seed: rnd(), ao: spec.ao, roll: rr(-0.12, 0.12), tint: [rr(0.975, 1.018), rr(0.978, 1.014), rr(0.985, 1.025)],
           geo: geo, cent: geo.cent, gs: 0
         });
       }
