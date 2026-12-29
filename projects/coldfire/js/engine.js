@@ -140,7 +140,7 @@ window.CF = window.CF || {};
   function emitFromPetal(p, dt) {
     if (p.th < -0.5) return;
     var hero = p.type === 'hero';
-    var rate = hero ? 480 : (p.type === 'near' ? 420 : 640);
+    var rate = hero ? 300 : (p.type === 'near' ? 190 : 250);
     p.accE += rate * dt;
     var guard = 0;
     while (p.accE >= 1 && guard++ < 24) {
@@ -179,7 +179,7 @@ window.CF = window.CF || {};
     }
 
     /* 冷焰（柔和大光斑，更暗） */
-    p.accG += (hero ? 40 : 34) * dt;
+    p.accG += (hero ? 26 : 20) * dt;
     while (p.accG >= 1) {
       p.accG -= 1;
       var ug = 0, vg = 0, bestG = 1e9;
@@ -197,7 +197,7 @@ window.CF = window.CF || {};
     }
 
     /* 烟（2D） */
-    p.accS += (hero ? 14 : 10) * dt;
+    p.accS += (hero ? 9 : 6) * dt;
     while (p.accS >= 1) {
       p.accS -= 1;
       var us = 0, vs = 0, bds = 0, bestS = 1e9;
@@ -214,7 +214,7 @@ window.CF = window.CF || {};
       }
     }
     /* 灰片（2D） */
-    p.accF += (hero ? 12 : 8) * dt;
+    p.accF += (hero ? 8 : 5) * dt;
     while (p.accF >= 1) {
       p.accF -= 1;
       var uf = 0, vf = 0, bestF = 1e9;
@@ -278,20 +278,20 @@ window.CF = window.CF || {};
     } else {
       var rd = rnd();
       if (p.type === 'fly') {
-        var sp = 0.62 + rnd() * 0.42, up = 0.24 + rnd() * 0.22, tg2 = (rnd() - 0.5) * 0.28;
+        var sp = 0.46 + rnd() * 0.30, up = 0.10 + rnd() * 0.16, tg2 = (rnd() - 0.5) * 0.22;
         p.vel = [p.radH[0] * sp + p.tang[0] * tg2, up, p.radH[2] * sp + p.tang[2] * tg2];
         p.peel = 0.50;
         p.burnStart = 0.50 + 0.30 + rnd() * 1.05;
         p.burnDur = 1.55 + rnd() * 0.65;
       } else {
-        p.vel = [p.radH[0] * 0.30, 0.06, p.radH[2] * 0.30];
+        p.vel = [p.radH[0] * 0.22, 0.025, p.radH[2] * 0.22];
         p.peel = 0.50;
         p.burnStart = 0.50 + 0.45 + rnd() * 0.5;
         p.burnDur = 1.7 + rnd() * 0.5;
       }
       var ax = [rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1];
       p.angAxis = U.vnorm(ax);
-      p.angVel = (0.7 + rnd() * 1.1) * (rnd() < 0.5 ? 1 : -1);
+      p.angVel = (0.22 + rnd() * 0.48) * (rnd() < 0.5 ? 1 : -1);
       p.spotOn = (p.ring === 'outer' && p.type === 'fly');
       if (p.spotOn) {
         var su = 0.45 + rnd() * 0.22, sv = (rnd() * 2 - 1) * 0.35;
@@ -323,27 +323,28 @@ window.CF = window.CF || {};
     var peel = p.peel;
     if (p.age < peel) {
       var k = p.age / peel, e = 1 - Math.pow(1 - k, 2.1);
-      var radOut = p.type === 'near' ? 0.46 : 0.34, upOut = p.type === 'near' ? 0.34 : 0.30;
+      var radOut = p.type === 'near' ? 0.28 : 0.22, upOut = p.type === 'near' ? 0.18 : 0.14;
       p.pos[0] = p.pos0[0] + p.radH[0] * radOut * e;
       p.pos[1] = p.pos0[1] + upOut * e;
       p.pos[2] = p.pos0[2] + p.radH[2] * radOut * e;
-      p.R = M4.mul(M4.axisAngle(p.peelAxis[0], p.peelAxis[1], p.peelAxis[2], -0.60 * e), p.R);
+      p.R = M4.mul(M4.axisAngle(p.peelAxis[0], p.peelAxis[1], p.peelAxis[2], -0.32 * e), p.R);
     } else {
-      /* 飞行：浮力 + 阻尼；near 型很快停下原地烧 */
-      if (p.type === 'fly') {
-        p.vel[1] += (0.16 + 0.05 * Math.sin(p.age * 1.7 + p.bobPh)) * dt;
-      } else {
-        p.vel[1] += (0.05 * Math.sin(p.age * 1.9 + p.bobPh) - 0.02) * dt;
-      }
-      var drag = p.type === 'fly' ? 0.42 : 2.6;
+      /* 空气动力学简化：脱离初期保留上扬惯性，随后由重力接管；微风只轻推，不主导轨迹 */
+      var liftFade = Math.exp(-Math.max(0, p.age - peel) * 1.25);
+      var gravity = p.type === 'fly' ? 0.58 : 0.46;
+      var buoyancy = (p.type === 'fly' ? 0.16 : 0.08) * liftFade;
+      p.vel[1] += (buoyancy - gravity + 0.018 * Math.sin(time * 0.72 + p.bobPh)) * dt;
+      p.vel[0] += 0.018 * Math.sin(time * 0.43 + p.bobPh) * dt;
+      p.vel[2] += 0.014 * Math.cos(time * 0.37 + p.bobPh * 1.3) * dt;
+      var drag = p.type === 'fly' ? 0.78 : 1.75;
       var dr = Math.exp(-drag * dt);
-      p.vel[0] *= dr; p.vel[1] *= dr; p.vel[2] *= dr;
+      p.vel[0] *= dr; p.vel[1] *= Math.exp(-0.16 * dt); p.vel[2] *= dr;
       p.pos[0] += p.vel[0] * dt; p.pos[1] += p.vel[1] * dt; p.pos[2] += p.vel[2] * dt;
-      /* 翻滚：越过剥离阶段后逐渐换轴 */
-      var kk = Math.min((p.age - peel) / 1.1, 1);
+      /* 轻微翻面：自转随空气阻力逐渐衰减，避免像陀螺一样连续滚动 */
       var axv = p.angAxis;
-      var w = p.angVel * (0.45 + 0.55 * kk);
-      p.R = M4.mul(M4.axisAngle(axv[0], axv[1], axv[2], w * dt), p.R);
+      var wobble = 0.82 + 0.18 * Math.sin(p.age * 2.1 + p.bobPh);
+      p.R = M4.mul(M4.axisAngle(axv[0], axv[1], axv[2], p.angVel * wobble * dt), p.R);
+      p.angVel *= Math.exp(-1.05 * dt);
     }
     p.m = M4.mul(M4.translate(p.pos[0], p.pos[1], p.pos[2]), M4.mul(p.R, M4.translate(-p.cent[0], -p.cent[1], -p.cent[2])));
   }
@@ -480,7 +481,8 @@ window.CF = window.CF || {};
           var rl = Math.hypot(rx, ry, rz) || 1; rx /= rl; ry /= rl; rz /= rl;
           s.vel = [rx * 0.06 + (rnd() - 0.5) * 0.05, -0.05 - rnd() * 0.05, rz * 0.06 + (rnd() - 0.5) * 0.05];
           s.axis = U.vnorm([rnd() * 2 - 1, rnd() * 2 - 1, rnd() * 2 - 1]);
-          s.w = 1.5 + rnd() * 3.0;
+          s.w = 0.45 + rnd() * 0.75;
+          s.rotAngle = 0;
           s.fallT = 0.35 + rnd() * 0.45;
           s.acc = 0;
         } else {
@@ -495,7 +497,9 @@ window.CF = window.CF || {};
         s.vel[1] -= 0.42 * dt;
         var k = clamp((s.age - s.fallT) / 0.72, 0, 1);
         s.sc = 1 - smooth01(k);
-        var Rm = M4.mul(M4.axisAngle(s.axis[0], s.axis[1], s.axis[2], s.w * t), s.rot0);
+        s.rotAngle += s.w * dt;
+        s.w *= Math.exp(-1.35 * dt);
+        var Rm = M4.mul(M4.axisAngle(s.axis[0], s.axis[1], s.axis[2], s.rotAngle), s.rot0);
         s.m = M4.mul(M4.translate(s.pos0[0], s.pos0[1], s.pos0[2]),
           M4.mul(Rm, M4.mul(M4.scale(Math.max(s.sc, 0.001)), M4.translate(-s.base[0], -s.base[1], -s.base[2]))));
         if (k > 0.1) {
