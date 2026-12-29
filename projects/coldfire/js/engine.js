@@ -108,7 +108,7 @@ window.CF = window.CF || {};
       p.accE = 0; p.accG = 0; p.accS = 0; p.accF = 0; p.burstA = false; p.burstB = false;
       p.angAxis = [0, 1, 0]; p.angVel = 0; p.spinAngle = 0; p.spinRate = 0;
       p.flutterAxis = [1, 0, 0]; p.flutterPhase = 0; p.flutterAmp = 0; p.flutterRate = 0;
-      p.airPhase = rnd() * 6.283; p.peelDone = false; p.Rflight = null;
+      p.airPhase = rnd() * 6.283; p.peelDone = false; p.Rflight = null; p.peelR0 = null;
       p.bobPh = rnd() * 6.283; p.nearT = 0;
     }
     var order = SCHEDULE.slice(1);
@@ -137,7 +137,7 @@ window.CF = window.CF || {};
       var p = petals[i];
       p.state = 0; p.age = 0; p.burn = 0; p.th = -9; p.spot[2] = -1; p.spotOnly = 0;
       p.burstA = false; p.burstB = false; p.accE = p.accG = p.accS = p.accF = 0;
-      p.peelDone = false; p.Rflight = null; p.spinAngle = 0;
+      p.peelDone = false; p.Rflight = null; p.peelR0 = null; p.spinAngle = 0;
       p.burnStart = 1e9;
     }
     for (var j = 0; j < stamens.length; j++) { stamens[j].state = 0; stamens[j].age = 0; stamens[j].sc = 1; }
@@ -315,6 +315,7 @@ window.CF = window.CF || {};
       p.airPhase = rnd() * 6.283;
       p.peelDone = false;
       p.Rflight = null;
+      p.peelR0 = M4.rot3(p.R);
       p.spotOn = (p.ring === 'outer' && p.type === 'fly');
       if (p.spotOn) {
         var su = 0.45 + rnd() * 0.22, sv = (rnd() * 2 - 1) * 0.35;
@@ -350,7 +351,7 @@ window.CF = window.CF || {};
       p.pos[0] = p.pos0[0] + p.radH[0] * radOut * e;
       p.pos[1] = p.pos0[1] + upOut * e;
       p.pos[2] = p.pos0[2] + p.radH[2] * radOut * e;
-      p.R = M4.mul(M4.axisAngle(p.peelAxis[0], p.peelAxis[1], p.peelAxis[2], -0.18 * e), p.R);
+      p.R = M4.mul(M4.axisAngle(p.peelAxis[0], p.peelAxis[1], p.peelAxis[2], -0.18 * e), p.peelR0);
     } else {
       /* 薄花瓣的低惯性飞行：弱风持续改变方向，阻力让速度逐渐收敛，重力最终接管。 */
       if (!p.peelDone) { p.Rflight = M4.rot3(p.R); p.peelDone = true; }
