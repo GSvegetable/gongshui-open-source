@@ -8,7 +8,7 @@ window.CF = window.CF || {};
   var CYCLE = 22.6;
   var T0 = 3.4;                 /* 打开页面时：花已开好，马上开始第一片脱离 */
   var BLOOM_DUR = 1.45;
-  var DET0 = 4.30, DET_STEP = 0.60;
+  var DET0 = 4.30, DET_STEP = 0.48;
   var ST_BASE = 15.45, ST_STEP = 0.028;
   var CORE_T0 = 18.70, CORE_CHAR_DUR = 1.60, CORE_SHRINK_DUR = 0.95;
   var SEPAL_OUT_T = CORE_T0 - 0.35, SEPAL_OUT_DUR = 1.35;
@@ -111,16 +111,27 @@ window.CF = window.CF || {};
       p.airPhase = rnd() * 6.283; p.peelDone = false; p.Rflight = null; p.peelR0 = null;
       p.bobPh = rnd() * 6.283; p.nearT = 0;
     }
-    var order = SCHEDULE.slice(1);
-    for (var oi = order.length - 1; oi > 0; oi--) {
-      var oj = Math.floor(rnd() * (oi + 1)), swap = order[oi];
-      order[oi] = order[oj]; order[oj] = swap;
+    /* 脱落按花朵真实层次由外向内推进；每一轮内部仍随机，避免全花同时散开。 */
+    var typeById = {};
+    for (var ti = 0; ti < SCHEDULE.length; ti++) typeById[SCHEDULE[ti].i] = SCHEDULE[ti].type;
+    var releaseGroups = [[1, 2, 3, 4], [5, 6, 7, 8, 9], [10, 11, 12, 13, 14], [15, 16, 17]];
+    var schedule = [SCHEDULE[0]], nextDetach = DET0;
+    for (var gi = 0; gi < releaseGroups.length; gi++) {
+      var group = releaseGroups[gi].slice();
+      for (var oi = group.length - 1; oi > 0; oi--) {
+        var oj = Math.floor(rnd() * (oi + 1)), swap = group[oi];
+        group[oi] = group[oj]; group[oj] = swap;
+      }
+      for (var gj = 0; gj < group.length; gj++) schedule.push({ i: group[gj], type: typeById[group[gj]] || 'fly' });
     }
-    var schedule = [SCHEDULE[0]].concat(order), nextDetach = DET0;
     for (var s = 0; s < schedule.length; s++) {
       var e = schedule[s], pp = petals[e.i];
       pp.type = e.type; pp.detachAt = nextDetach;
-      if (s > 0) nextDetach += DET_STEP * (0.82 + rnd() * 0.36);
+      if (s > 0) {
+        var gap = DET_STEP * (0.64 + rnd() * 0.90);
+        if (s === 4 || s === 9 || s === 14) gap += 0.16 + rnd() * 0.22;
+        nextDetach += gap;
+      }
     }
     for (var j = 0; j < stamens.length; j++) {
       stamens[j].relAt = ST_BASE + j * ST_STEP + (rnd() - 0.5) * 0.05;
@@ -357,8 +368,9 @@ window.CF = window.CF || {};
       if (!p.peelDone) { p.Rflight = M4.rot3(p.R); p.peelDone = true; }
       var freeAge = Math.max(0, p.age - peel);
       var liftFade = Math.exp(-freeAge * 1.05);
-      var windX = 0.020 * Math.sin(time * 0.47 + p.airPhase) + 0.009 * Math.sin(p.pos[1] * 2.4 + p.airPhase);
-      var windZ = 0.017 * Math.cos(time * 0.39 + p.airPhase * 1.31) + 0.007 * Math.sin(p.pos[0] * 2.1 - p.airPhase);
+      var sharedGust = Math.sin(time * 0.34 + 0.7) * 0.62 + Math.sin(time * 0.13 + 2.1) * 0.28;
+      var windX = 0.013 * sharedGust + 0.006 * Math.sin(p.pos[1] * 2.4 + p.airPhase);
+      var windZ = 0.010 * Math.cos(time * 0.26 + 0.9) + 0.006 * Math.sin(p.pos[0] * 2.1 - p.airPhase);
       var gravity = p.type === 'fly' ? 0.43 : 0.40;
       var buoyancy = (p.type === 'fly' ? 0.105 : 0.065) * liftFade;
       var flutterLift = Math.max(0, Math.sin(freeAge * p.flutterRate + p.flutterPhase)) * p.flutterAmp * 0.10;
