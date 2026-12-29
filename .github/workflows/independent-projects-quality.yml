@@ -19,6 +19,7 @@ on:
       - "projects/cloud-ridge-descent/**"
       - "projects/blade-flash/**"
       - "projects/chernobyl-corridor/**"
+      - "projects/coldfire/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -91,6 +92,13 @@ jobs:
           node --check projects/cloud-ridge-descent/embed.js
           node --check projects/blade-flash/embed.js
           node --check projects/chernobyl-corridor/embed.js
+          node --check projects/coldfire/embed.js
+          node --check projects/coldfire/js/util.js
+          node --check projects/coldfire/js/shaders.js
+          node --check projects/coldfire/js/flower.js
+          node --check projects/coldfire/js/fx.js
+          node --check projects/coldfire/js/engine.js
+          node --check projects/coldfire/js/main.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -199,3 +207,9 @@ jobs:
           grep -q 'pause-shim.js' projects/chernobyl-corridor/index.html
           grep -q 'chernobyl-corridor' projects/chernobyl-corridor/embed.js
           node projects/chernobyl-corridor/tests/smoke.mjs
+          test -s projects/coldfire/index.html
+          test -s projects/coldfire/README.md
+          test -s projects/coldfire/CHANGELOG.md
+          grep -q "pause-shim.js" projects/coldfire/index.html
+          grep -q "coldfire" projects/coldfire/embed.js
+          node projects/coldfire/tests/smoke.mjs
