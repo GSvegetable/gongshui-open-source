@@ -1,7 +1,7 @@
 // Zero-dependency structure checks for Cold Kindling (2.4.0, multi-file).
 // Run with: node tests/smoke.mjs
 import { existsSync, readFileSync } from 'node:fs';
-import { Script } from 'node:vm';
+import { Script, runInNewContext } from 'node:vm';
 import assert from 'node:assert/strict';
 
 const read = file => readFileSync(new URL(file, import.meta.url), 'utf8');
@@ -14,6 +14,25 @@ const allCode = Object.values(src).join('\n');
 // Every classic script compiles (no ES modules: the work must run from file://)
 for (const name of jsFiles) new Script(src[name], { filename: name + '.js' });
 new Script(embed, { filename: 'coldfire-embed.js' });
+
+// Execute the geometry builder with a minimal WebGL buffer mock.
+// Syntax-only checks missed a runtime ReferenceError in uploadPetal/addRim.
+const flowerRuntime = { window: {} };
+runInNewContext(src.util, flowerRuntime, { filename: 'util.js' });
+runInNewContext(src.flower, flowerRuntime, { filename: 'flower.js' });
+let mockBufferId = 0;
+const mockGL = {
+  ARRAY_BUFFER: 0x8892, ELEMENT_ARRAY_BUFFER: 0x8893, STATIC_DRAW: 0x88E4,
+  createBuffer() { return { id: ++mockBufferId }; },
+  bindBuffer() {},
+  bufferData() {}
+};
+const builtFlower = flowerRuntime.window.CF.Flower.build(mockGL);
+assert.equal(builtFlower.petals.length, 18, 'all 18 petals build without runtime errors');
+assert.equal(builtFlower.sepals.length, 5, 'all five sepals build without runtime errors');
+assert.equal(builtFlower.stamens.length, 88, 'all 88 stamens build without runtime errors');
+assert.ok(builtFlower.core.mesh.count > 0, 'the flower center produces drawable geometry');
+assert.ok(mockBufferId > 0, 'the geometry builder uploads WebGL buffers');
 
 // Entry page is a pure skeleton: two canvases and the six scripts, nothing inline
 const heads = base.split('<script').slice(1).map(chunk => chunk.split('>')[0]);
@@ -79,4 +98,4 @@ assert.ok(embed.includes('../_embed/runtime.js'), 'embed.js must load the shared
 assert.ok(embed.includes("kind: 'coldfire'"), 'embed.js must announce its kind');
 assert.ok(embed.includes("src: './index.html'"), 'embed.js must mount the entry page');
 
-console.log('Cold Kindling 2.4.0 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
+console.log('Cold Kindling 2.4.1 smoke checks passed (6 classic scripts, deterministic petal motion, geometry flower, pause protocol, no external assets, no chrome).');
