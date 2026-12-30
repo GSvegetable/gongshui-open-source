@@ -20,6 +20,7 @@ on:
       - "projects/blade-flash/**"
       - "projects/chernobyl-corridor/**"
       - "projects/coldfire/**"
+      - "projects/gaze-eye/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -41,6 +42,7 @@ on:
       - "projects/blade-flash/**"
       - "projects/chernobyl-corridor/**"
       - "projects/coldfire/**"
+      - "projects/gaze-eye/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -100,6 +102,7 @@ jobs:
           node --check projects/coldfire/js/fx.js
           node --check projects/coldfire/js/engine.js
           node --check projects/coldfire/js/main.js
+          node --check projects/gaze-eye/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -214,3 +217,9 @@ jobs:
           grep -q "pause-shim.js" projects/coldfire/index.html
           grep -q "coldfire" projects/coldfire/embed.js
           node projects/coldfire/tests/smoke.mjs
+          test -s projects/gaze-eye/index.html
+          test -s projects/gaze-eye/README.md
+          test -s projects/gaze-eye/CHANGELOG.md
+          grep -q "pause-shim.js" projects/gaze-eye/index.html
+          grep -q "gaze-eye" projects/gaze-eye/embed.js
+          node projects/gaze-eye/tests/smoke.mjs

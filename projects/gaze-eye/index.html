@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>凝视 · 字符之眼 · Gaze · Eye of Characters</title>
+<meta name="description" content="黑色背景上一只由红白字符拼成的眼睛。字符图集在运行时现画，眼球会追着手指转、走神时自己左右看，瞳孔随注视缩放，每隔几秒眨一次眼，偶尔整行字符错位闪一下。单文件 WebGL，无外部资源。">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#000}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;-webkit-user-select:none;cursor:crosshair}
+#tip{position:fixed;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 18px);text-align:center;color:#8a7074;font:13px/1.6 monospace;letter-spacing:.25em;pointer-events:none;transition:opacity 1s}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="跟随手指转动的字符眼睛"></canvas>
+<div id="tip">按住拖动，它偶尔会瞥你一眼</div>
+<script id="fs" type="x-shader/x-fragment">
+precision highp float;
+uniform vec2 res,cs,gaze;
+uniform float S,blink,pup,t,cnt,gli;
+uniform sampler2D atlas;
+float h(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
+float n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+1.),f.x),f.y);}
+float fbm(vec2 p){return .55*n(p)+.3*n(p*2.1+7.)+.15*n(p*4.3+3.);}
+float blob(vec2 p,vec2 c,vec2 r,float a){
+ vec2 d=p-c;float k=cos(a),s=sin(a);d=vec2(k*d.x+s*d.y,k*d.y-s*d.x);
+ return 1.-smoothstep(.45,1.25,length(d/r));}
+float top(float x){float k=max(1.-x*x,0.);return -.47*pow(k,.78)*(1.-.14*x)+.04*x+.01;}
+float bot(float x){float k=max(1.-x*x,0.);return .43*pow(k,.9)*(1.+.1*x)+.04*x+.01;}
+void main(){
+ vec2 fc=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y), o=floor(res*.5);
+ vec2 px=(fc-o)/S;
+ float row=floor((fc.y-o.y)/cs.y), tk=floor(t*16.), bd=floor(row/3.);
+ if(gli>0. && h(vec2(bd,tk))>.68) fc.x+=floor((h(vec2(tk,bd))-.5)*S*.18/cs.x)*cs.x;
+ vec2 id=floor((fc-o)/cs), uv=fract((fc-o)/cs), p=(id+.5)*cs/S;
+ float x=p.x,y=p.y;
+ float u0=top(x)+gaze.y*.35, l0=bot(x)+gaze.y*.18, meet=mix(top(x),bot(x),.6);
+ float up=mix(u0,meet,blink), low=mix(l0,meet,blink);
+ float gr=h(id*1.37+floor(t*(1.+5.*h(id.yx))+h(id)*9.));
+ vec3 red=vec3(.84,.07,.11), white=vec3(.93,.89,.89), col=red;
+ float L=0., R=1.06;
+ vec3 f=vec3(sin(gaze.x)*cos(gaze.y),sin(gaze.y),cos(gaze.x)*cos(gaze.y));
+ bool vis=abs(x)<1. && y>up && y<low;
+ if(vis){
+  vec3 nm=vec3(p,sqrt(max(R*R-dot(p,p),0.)))/R;
+  vec3 r=normalize(cross(vec3(0,1,0),f)), v=cross(f,r);
+  vec3 q=vec3(dot(nm,r),dot(nm,v),dot(nm,f));
+  float a=acos(clamp(q.z,-1.,1.))/.55;
+  vec2 d=normalize(q.xy+1e-5);
+  if(a<pup){L=0.;}
+  else if(a<1.){
+   float spoke=n(d*17.+a*.6+vec2(0.,sin(t*.4)*.15))*.75+.34*n(d*43.-a);
+   float isRed=smoothstep(.53,.66,spoke+(n(d*1.8+4.)-.5)*.5+(1.-a)*.12);
+   col=mix(white*.84,red,isRed);
+   L=mix(.76,.62,isRed)+(gr-.5)*.22+.07*sin(a*15.-t*2.2);
+   L*=smoothstep(pup,pup+.06,a)*(1.-.22*smoothstep(.85,1.,a));
+  }
+  else if(a<1.09){L=0.;}
+  else{
+   float far=smoothstep(1.15,2.1,a);
+   L=(.6-.4*far)*(.6+.8*fbm(q.xy*vec2(24.,9.)+vec2(0.,t*.2)));
+   col=mix(white*.66,red*.85,smoothstep(.45,.7,far*.65+fbm(q.xy*vec2(7.,16.))*.6));
+   L*=1.-.55*smoothstep(.6,1.,abs(x));
+  }
+  L*=.08+.92*smoothstep(0.,.15,y-up);
+  L*=.3+.7*smoothstep(0.,.06,low-y);
+ } else {
+  vec2 sp=p;
+  if(y<up) sp.y-=(up-u0)*exp(-(up-y)*3.);
+  else if(y>low) sp.y-=(low-l0)*exp(-(y-low)*3.);
+  sp-=gaze*vec2(.18,.16)*exp(-dot(p,p)*.7);
+  vec2 wp=sp+(vec2(n(sp*3.+vec2(t*.4,0.)),n(sp*3.+vec2(7.,t*.33)))-.5)*.08;
+  float m=1.-smoothstep(.6,1.15,length((p-vec2(0.,.02))/vec2(1.72,1.04)));
+  L=smoothstep(.25,.8,fbm(wp*vec2(10.,16.)+vec2(t*.2,-t*.12)))*.36;
+  L+=.16*smoothstep(.2,.9,sin((p.x+p.y)*75.-t*3.))*smoothstep(.75,1.15,length(p*vec2(.8,1.15)));
+  L+=smoothstep(.48,.8,n(vec2(abs(wp.x)*5.-t*1.3,wp.y*44.)))*.34*smoothstep(.8,1.15,abs(x));
+  L+=smoothstep(.48,.8,n(vec2(wp.x*40.,wp.y*4.-t*1.4)))*.34*smoothstep(.55,.8,wp.y);
+  L*=m*(.45+.65*gr);
+  col=red*.78;
+  float w=blob(wp,vec2(-.93,.45),vec2(.31,.25),-.5)+blob(wp,vec2(-.99,.5),vec2(.46,.08),0.)
+   +blob(wp,vec2(-.54,.63),vec2(.4,.15),-.15)+blob(wp,vec2(-.26,.49),vec2(.3,.09),.1)
+   +blob(wp,vec2(.18,.8),vec2(.38,.12),0.)+blob(wp,vec2(1.11,-.16),vec2(.4,.16),.78)
+   +blob(wp,vec2(-1.1,-.36),vec2(.4,.1),.05)+blob(wp,vec2(-.84,-.54),vec2(.26,.07),-.55)
+   +blob(wp,vec2(-.62,-.66),vec2(.16,.08),-.3)+blob(wp,vec2(-.22,-.74),vec2(.15,.05),0.)
+   +.55*blob(wp,vec2(.42,.62),vec2(.5,.22),0.);
+  w=min(w,1.);
+  float sx=(x<-.65&&y<0.)?8.:20.;
+  float flow=mix(fbm(vec2(abs(wp.x)*sx-t*.8,wp.y*32.+t*.35)),n(wp*vec2(24.,80.)+vec2(-t*.7,0.)),.52)*w;
+  if(flow>.43&&gr>.15){L=.42+.45*gr;col=white*(.5+.34*w);}
+  else if(flow>.28&&gr>.68){L=.4;col=white*.45;}
+  if(m>.15&&h(id+floor(t*2.2+h(id.yx)*7.))>.996){L=.45+.4*gr;col=white*.7;}
+  if(blink>0. && y>u0 && y<l0 && abs(x)<1.){
+   if(n(p*vec2(28.,46.)+vec2(t*.5,0.))>.56 && gr>.3){L=.4+.35*gr;col=white*.6;} else L=max(L,.24*gr);
+  }
+  if(abs(x)<1.12) L*=smoothstep(.02,.09,abs(y-(top(x)*1.38-.09+gaze.y*.14+blink*.07)));
+  if(abs(x)<1.08){
+   float e=y<up?up-y:y-low;
+   L*=mix(.04,1.,smoothstep(.015,y<up?.17:.11,e));
+   if(abs(x)<.95 && y>low && e>.012 && e<.032){L=.2+.3*gr;col=mix(red,white,.4);}
+  }
+  if(gli>0. && h(vec2(row,tk+3.))>.975 && n(vec2(x*3.,row))>.52 && m>.1){L=.22+.25*gr;col=red;}
+ }
+ if(abs(x)<1.04){
+  float sway=.12*sin(t*1.3+x*9.), d=y-low;
+  if(d>.05){
+   float k=(x-x*d*.75)*30.+sway*d*3., i=floor(k);
+   float len=(.18+.34*h(vec2(i,3.)))*(1.-.5*x*x);
+   if(d<len && abs(fract(k)-.5)<.22){L*=.3;}
+  }
+  float e=up-y;
+  if(e>-.12 && e<.3){
+   float k=(x-x*max(e,0.)*1.1+e*e*1.6)*25.+sway*max(e,0.)*3., i=floor(k);
+   float len=.08+.2*h(vec2(i,9.));
+   if(e<len && e>-len*.5 && abs(fract(k)-.5)<.24){L*=.12;}
+  }
+ }
+ if(blink>.6 && abs(x)<1.){
+  float e=y-meet, k=(x+x*max(e,0.)*1.2)*34.;
+  if(abs(e)<.014){L=.3+.3*gr;col=mix(red,white,.4);}
+  else if(e>0. && e<(.06+.12*h(vec2(floor(k),5.)))*(1.-.6*x*x) && abs(fract(k)-.5)<.24){L*=.15;}
+ }
+ L=clamp(L,0.,1.);
+ float k=floor(clamp(L+(gr-.5)*.3*step(.05,L),0.,1.)*(cnt-1.));
+ vec2 at=(vec2(mod(k,16.),floor(k/16.))+uv)/vec2(16.,5.);
+ float g=texture2D(atlas,at).r;
+ vec3 c=col*(g*(.28+1.12*L)+.13*L*L);
+ if(vis){
+  vec2 pc=f.xy*R;
+  c+=white*(.75*(1.-smoothstep(.006,.048,length(px-pc-vec2(-.082,-.07))))
+          +.6*(1.-smoothstep(.005,.015,length(px-pc-vec2(.075,.072)))));
+ }
+ gl_FragColor=vec4(c,1.);
+}
+</script>
+<script>
+const cv=document.getElementById('c'),tip=document.getElementById('tip');
+const gl=cv.getContext('webgl',{antialias:false,alpha:false});
+if(!gl){tip.textContent='这个浏览器不支持 WebGL';throw new Error('no webgl');}
+const RAMP=" .'^\",:;Il!i><~+_-?][}{1)(|\\/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$";
+
+const prog=gl.createProgram();
+function add(type,src){
+  const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) tip.textContent=gl.getShaderInfoLog(s);
+  gl.attachShader(prog,s);
+}
+add(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');
+add(gl.FRAGMENT_SHADER,document.getElementById('fs').textContent);
+gl.linkProgram(prog);gl.useProgram(prog);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());
+gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+const loc=gl.getAttribLocation(prog,'a');
+gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+const U={};['res','cs','gaze','S','blink','pup','t','cnt','gli'].forEach(k=>U[k]=gl.getUniformLocation(prog,k));
+gl.bindTexture(gl.TEXTURE_2D,gl.createTexture());
+for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D,k,v);
+
+let W=1,H=1,S=1;
+function resize(){
+  const d=Math.min(devicePixelRatio||1,2);
+  W=cv.width=Math.max(1,Math.round(cv.clientWidth*d));
+  H=cv.height=Math.max(1,Math.round(cv.clientHeight*d));
+  S=Math.max(1,Math.min(W/3.4,H/1.95));
+  const cw=Math.max(5,Math.round(S/92)),ch=Math.round(cw*1.15);
+  const a=document.createElement('canvas');a.width=cw*16;a.height=ch*5;
+  const x=a.getContext('2d');
+  x.fillStyle='#000';x.fillRect(0,0,a.width,a.height);
+  x.fillStyle='#fff';x.font=`bold ${Math.round(ch*1.12)}px ui-monospace,Menlo,Consolas,monospace`;
+  x.textAlign='center';x.textBaseline='middle';
+  [...RAMP].forEach((c,i)=>x.fillText(c,(i%16+.5)*cw,(Math.floor(i/16)+.5)*ch,cw));
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,a);
+  gl.viewport(0,0,W,H);
+  gl.uniform2f(U.res,W,H);gl.uniform2f(U.cs,cw,ch);
+  gl.uniform1f(U.S,S);gl.uniform1f(U.cnt,RAMP.length);
+}
+addEventListener('resize',resize);resize();
+
+let tx=0,ty=0,gx=0,gy=0,vx=0,vy=0,pu=.37;
+let finger=null,seen=null,alerted=false,nextFix=1.2,prev=0,nextBlink=2.5,blinkAt=-9,nextG=2,gEnd=0;
+function aim(e){
+  const r=cv.getBoundingClientRect();
+  finger={x:((e.clientX-r.left)/r.width-.5)*W/S, y:((e.clientY-r.top)/r.height-.5)*H/S};
+  /* 手指挪远了才会引起注意，而且要反应一会儿 */
+  if(!seen||Math.hypot(finger.x-seen.x,finger.y-seen.y)>.5){
+    seen=finger;alerted=true;
+    nextFix=Math.min(nextFix,prev+.35+Math.random()*.4);
+  }
+}
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);seen=null;aim(e);tip.style.opacity=0;});
+cv.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='mouse')aim(e);});
+['pointerup','pointercancel','pointerleave'].forEach(n=>cv.addEventListener(n,e=>{
+  if(n!=='pointerup'||e.pointerType!=='mouse'){finger=seen=null;alerted=false;}
+}));
+
+/* 决定下一眼看哪儿：有时看手指，有时走神 */
+function look(t){
+  const r=Math.random;
+  if(finger&&(alerted||r()<.4)){
+    const k=.65+r()*.35;
+    tx=.23*Math.tanh(finger.x*.85)*k+(r()-.5)*.04;
+    ty=.115*Math.tanh(finger.y*1.3)*k+(r()-.5)*.025;
+    nextFix=t+.6+r()*1.3;seen=finger;
+  }else{
+    const front=r()<.3;
+    tx=front?0:(r()-.5)*.38;
+    ty=front?0:(r()-.5)*.16;
+    nextFix=t+.5+r()*1.8;
+  }
+  alerted=false;
+}
+
+const ease=x=>x*x*(3-2*x);
+function frame(ms){
+  const t=ms/1000,dt=Math.min(Math.max(t-prev,0),.033);prev=t;
+  if(t>nextFix) look(t);
+  /* 软一点的弹簧，加一点点眼球自带的微颤 */
+  const ax=tx+.006*Math.sin(t*1.9)+.003*Math.sin(t*13.7);
+  const ay=ty+.004*Math.sin(t*2.3)+.002*Math.sin(t*11.1);
+  vx+=((ax-gx)*80-vx*17)*dt;vy+=((ay-gy)*80-vy*17)*dt;
+  gx+=vx*dt;gy+=vy*dt;
+  if(t>nextBlink){blinkAt=t;nextBlink=t+(Math.random()<.12?1.2:3+Math.random()*4);}
+  /* 合 0.28s，停 0.1s，睁 0.44s */
+  const b=t-blinkAt;
+  const blink=b<0?0:b<.28?ease(b/.28):b<.38?1:b<.82?1-ease((b-.38)/.44):0;
+  const want=.37+.035*Math.sin(t*.8)+.015*Math.sin(t*2.9)-(finger?.05:0);
+  pu+=(want-pu)*Math.min(1,dt*4);
+  gl.uniform2f(U.gaze,gx,gy);gl.uniform1f(U.blink,blink);
+  gl.uniform1f(U.pup,pu);gl.uniform1f(U.t,t%1000);
+  if(t>nextG){gEnd=t+.12+Math.random()*.2;nextG=t+2.5+Math.random()*4;}
+  gl.uniform1f(U.gli,t<gEnd?1:0);
+  gl.drawArrays(gl.TRIANGLES,0,3);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

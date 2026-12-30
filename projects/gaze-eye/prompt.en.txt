@@ -1,0 +1,88 @@
+Write a single-file HTML page called Gaze · Eye of Characters: one eye made of red and white ASCII characters on a pure black field. The frame is a close-up — upper lid, lower lid, lashes, lid creases, eyebrow, skin grain — every cell looked up at runtime from a glyph atlas drawn on a 2D canvas, all in one fragment shader. No image, font file or model: only WebGL1 and one inline script.
+
+Output one complete index.html (HTML, inline CSS, inline JS in that one file). No explanation, just code.
+
+[Hard constraints — breaking any one fails the work]
+1. Single file, zero dependencies: no JS or CSS library, no CDN, no build tool.
+2. Zero assets: load no image, font, audio or video; draw the glyph atlas on a 2D canvas at runtime.
+3. One WebGL1 context: getContext('webgl', {antialias:false, alpha:false}); if null, put WebGL-unsupported text in the hint; if a shader fails, show its info log in the hint, never a blank page.
+4. Fill the viewport: html and body margin 0, height 100%, overflow hidden, background #000; the canvas is fixed full-screen (position fixed, inset 0, width and height 100%), touch-action: none, user-select: none, cursor crosshair.
+5. Input uses pointer events only; no network, no localStorage; do not include the site's embed scripts (pause-shim, work-commands) — those are the integration layer, not part of the work.
+6. No buttons. The only text is one centred hint at the bottom: 按住拖动，它偶尔会瞥你一眼 — colour #8a7074, font 13px/1.6 monospace, letter-spacing 0.25em, bottom safe-area + 18px, pointer-events: none, opacity transition 1s, opacity 0 on the first pointerdown.
+
+[Glyph atlas]
+The glyph ramp has 69 characters, from darkest (first) to brightest (last), in this order:
+(the first one is a space) . ' ^ " , : ; I l ! i > < ~ + _ - ? ] [ } { 1 ) ( | \ / t f j r x n u v c z X Y U J C L Q 0 O Z m w q p d b k h a o * # M W & 8 % B @ $
+Paint the ramp onto an offscreen 2D canvas as 16 columns × 5 rows: cell width cw = max(5, round(S / 92)), cell height ch = round(cw × 1.15); atlas cw × 16 wide, ch × 5 tall, filled black #000. Each glyph is centred at ((column + 0.5)*cw, (row + 0.5)*ch), bold monospace (ui-monospace, Menlo, Consolas, monospace), glyph height ch × 1.12, fillText's third argument cw squeezes it horizontally. Upload as an RGB texture, NEAREST min and mag, CLAMP_TO_EDGE both axes. Uniform cnt is 69.
+
+[Coordinates and scale]
+devicePixelRatio caps at 2. Canvas pixel size W, H = clientWidth / clientHeight times that ratio, at least 1. Scene scale S = max(1, min(W / 3.4, H / 1.95)). Each resize rebuilds the atlas, resets the viewport and updates res = (W, H), cs = (cw, ch), S, cnt.
+In the shader: fc = (gl_FragCoord.x, res.y - gl_FragCoord.y) (origin top-left); screen centre o = floor(res × 0.5); cell size cs; id = floor((fc - o) / cs), uv = fract((fc - o) / cs), cell centre p = (id + 0.5) × cs / S. Below, x = p.x, y = p.y.
+
+[Per-cell brightness flicker]
+gr = h(id*1.37 + floor(t*(1 + 5*h(id.yx)) + h(id)*9)): each cell flickers 1 to 6 times a second. h(p) is a fract hash: p = fract(p*vec2(.1031,.1030)); p += dot(p, p.yx+33.33); return fract((p.x+p.y)*p.x). n is value noise (cubic smoothstep); fbm(p) = .55*n(p) + .3*n(p*2.1+7.) + .15*n(p*4.3+3.). blob(p,c,r,a) rotates d = p-c by a and returns 1 - smoothstep(.45, 1.25, length(d/r)).
+
+[Eye geometry]
+Upper lid: top(x) = -0.47 * pow(max(1 - x², 0), 0.78) * (1 - 0.14x) + 0.04x + 0.01.
+Lower lid: bot(x) = 0.43 * pow(max(1 - x², 0), 0.9) * (1 + 0.1x) + 0.04x + 0.01.
+Opening edges: u0 = top(x) + gaze.y × 0.35, l0 = bot(x) + gaze.y × 0.18; closing line meet = mix(top(x), bot(x), 0.6); up = mix(u0, meet, blink), low = mix(l0, meet, blink).
+The eyeball shows where vis = abs(x) < 1 and y > up and y < low. Only two colours exist: red = (0.84, 0.07, 0.11), white = (0.93, 0.89, 0.89).
+
+[Eyeball: pupil, iris, sclera]
+Eyeball radius R = 1.06. Sphere normal nm = vec3(p, sqrt(max(R*R - dot(p,p), 0)))/R.
+Gaze direction f = (sin(gaze.x)*cos(gaze.y), sin(gaze.y), cos(gaze.x)*cos(gaze.y)).
+Build a basis around f: r = normalize(cross((0,1,0), f)), v = cross(f, r); q = (dot(nm,r), dot(nm,v), dot(nm,f)); normalise the angle with a = acos(clamp(q.z, -1, 1)) / 0.55 (0 is the centre of the pupil). d = normalize(q.xy + 1e-5).
+- a < pup: the pupil, L = 0 (black).
+- a < 1: the iris. spoke = n(d*17 + a*0.6 + (0, sin(t*0.4)*0.15))*0.75 + 0.34*n(d*43 - a); isRed = smoothstep(0.53, 0.66, spoke + (n(d*1.8 + 4) - 0.5)*0.5 + (1 - a)*0.12); col = mix(white*0.84, red, isRed); L = mix(0.76, 0.62, isRed) + (gr - 0.5)*0.22 + 0.07*sin(a*15 - t*2.2), times smoothstep(pup, pup + 0.06, a) and (1 - 0.22*smoothstep(0.85, 1, a)).
+- 1 ≤ a < 1.09: the limbal ring, L = 0.
+- a ≥ 1.09: the sclera. far = smoothstep(1.15, 2.1, a); L = (0.6 - 0.4*far) * (0.6 + 0.8*fbm(q.xy*vec2(24, 9) + vec2(0, t*0.2))); col = mix(white*0.66, red*0.85, smoothstep(0.45, 0.7, far*0.65 + fbm(q.xy*vec2(7, 16))*0.6)); then multiply L by (1 - 0.55*smoothstep(0.6, 1, abs(x))).
+- Lid shadow on the eyeball: L times 0.08 + 0.92*smoothstep(0, 0.15, y - up); L times 0.3 + 0.7*smoothstep(0, 0.06, low - y).
+- Two catchlights, added only when vis: pc = f.xy * R; c += white × (0.75 × (1 - smoothstep(0.006, 0.048, |px - pc - (-0.082, -0.07)|)) + 0.6 × (1 - smoothstep(0.005, 0.015, |px - pc - (0.075, 0.072)|))), where px = (fc - o)/S.
+
+[Outside the eye: lids, skin, brow, hair, lashes]
+Cells outside the opening take the other branch, on a red base:
+1) Crease: if y < up, sp.y -= (up - u0)*exp(-(up - y)*3); if y > low, sp.y -= (low - l0)*exp(-(y - low)*3); then sp -= gaze*(0.18, 0.16)*exp(-dot(p,p)*0.7); wp = sp + (vec2(n(sp*3 + (t*0.4, 0)), n(sp*3 + (7, t*0.33))) - 0.5)*0.08.
+2) Face mask: m = 1 - smoothstep(0.6, 1.15, length((p - (0, 0.02)) / (1.72, 1.04))).
+3) Skin grain: L = smoothstep(0.25, 0.8, fbm(wp*(10, 16) + (t*0.2, -t*0.12))) * 0.36; plus 0.16 * sin((p.x + p.y)*75 - t*3) * smoothstep(0.75, 1.15, length(p*(0.8, 1.15))); plus two wrinkle lines: smoothstep(0.48, 0.8, n((|wp.x|*5 - t*1.3, wp.y*44))) * 0.34 * smoothstep(0.8, 1.15, |x|) and smoothstep(0.48, 0.8, n((wp.x*40, wp.y*4 - t*1.4))) * 0.34 * smoothstep(0.55, 0.8, wp.y); finally L *= m * (0.45 + 0.65*gr) and col = red × 0.78.
+4) Eyebrow: sum 11 blobs, then min with 1 — (-0.93, 0.45) radii (0.31, 0.25) rotated -0.5; (-0.99, 0.5) (0.46, 0.08) 0; (-0.54, 0.63) (0.4, 0.15) -0.15; (-0.26, 0.49) (0.3, 0.09) 0.1; (0.18, 0.8) (0.38, 0.12) 0; (1.11, -0.16) (0.4, 0.16) 0.78; (-1.1, -0.36) (0.4, 0.1) 0.05; (-0.84, -0.54) (0.26, 0.07) -0.55; (-0.62, -0.66) (0.16, 0.08) -0.3; (-0.22, -0.74) (0.15, 0.05) 0; plus 0.55 × blob((0.42, 0.62), (0.5, 0.22), 0). Call the clamped sum w.
+5) Hair flow: sx = (x < -0.65 and y < 0) ? 8 : 20; flow = mix(fbm((|wp.x|*sx - t*0.8, wp.y*32 + t*0.35)), n(wp*(24, 80) + (-t*0.7, 0)), 0.52) * w. If flow > 0.43 and gr > 0.15, L = 0.42 + 0.45*gr and col = white*(0.5 + 0.34*w); else if flow > 0.28 and gr > 0.68, L = 0.4 and col = white*0.45.
+6) Sparkles: m > 0.15 and h(id + floor(t*2.2 + h(id.yx)*7)) > 0.996, then L = 0.45 + 0.4*gr and col = white*0.7.
+7) While closing (blink > 0, y between u0 and l0, |x| < 1): if n(p*(28, 46) + (t*0.5, 0)) > 0.56 and gr > 0.3, L = 0.4 + 0.35*gr and col = white*0.6; otherwise L = max(L, 0.24*gr).
+8) Double-eyelid highlight line: for |x| < 1.12, L *= smoothstep(0.02, 0.09, |y - (top(x)*1.38 - 0.09 + gaze.y*0.14 + blink*0.07)|).
+9) Eye-socket edge: for |x| < 1.08, e = y < up ? up - y : y - low; L *= mix(0.04, 1, smoothstep(0.015, y < up ? 0.17 : 0.11, e)); if |x| < 0.95 and y > low and 0.012 < e < 0.032, L = 0.2 + 0.3*gr and col = mix(red, white, 0.4).
+10) Inside a glitch block: gli > 0 and h((row, tk + 3)) > 0.975 and n((x*3, row)) > 0.52 and m > 0.1 gives L = 0.22 + 0.25*gr and col = red.
+
+[Lashes and the closing seam]
+- Lower lashes: sway = 0.12*sin(t*1.3 + x*9); d = y - low; if d > 0.05: k = (x - x*d*0.75)*30 + sway*d*3, i = floor(k), len = (0.18 + 0.34*h((i, 3))) * (1 - 0.5*x*x); if d < len and |fract(k) - 0.5| < 0.22, L *= 0.3.
+- Upper lashes: e = up - y; if e > -0.12 and e < 0.3: k = (x - x*max(e, 0)*1.1 + e*e*1.6)*25 + sway*max(e, 0)*3, i = floor(k), len = 0.08 + 0.2*h((i, 9)); if e < len and e > -len*0.5 and |fract(k) - 0.5| < 0.24, L *= 0.12.
+- Closing seam (blink > 0.6 and |x| < 1): e = y - meet, k = (x + x*max(e, 0)*1.2)*34; if |e| < 0.014, L = 0.3 + 0.3*gr and col = mix(red, white, 0.4); else if e > 0 and e < (0.06 + 0.12*h((floor(k), 5)))*(1 - 0.6*x*x) and |fract(k) - 0.5| < 0.24, L *= 0.15.
+
+[Turning brightness into a character]
+L = clamp(L, 0, 1); k = floor(clamp(L + (gr - 0.5)*0.3*step(0.05, L), 0, 1) * (cnt - 1)); atlas coordinate = ((k mod 16, floor(k / 16)) + uv) / (16, 5); sample the red channel as g; final colour c = col * (g * (0.28 + 1.12*L) + 0.13*L*L), alpha 1.
+
+[Glitch]
+Keeper row = floor((fc.y - o.y) / cs.y), time step tk = floor(t*16), block bd = floor(row / 3). When gli > 0 and h((bd, tk)) > 0.68 the block of 3 rows shifts sideways: fc.x += floor((h((tk, bd)) - 0.5)*S*0.18/cs.x)*cs.x — whole cell widths, at most 0.18 scene units. gli is a 0/1 uniform.
+
+[State machine, input and timing]
+Initial values: gaze target tx = ty = 0, current gx = gy = 0, velocity vx = vy = 0, pupil pu = 0.37, finger = null, seen = null, alerted = false, nextFix = 1.2, prev = 0, nextBlink = 2.5, blinkAt = -9, nextG = 2, gEnd = 0.
+Pointer:
+- aim(e): finger = ((clientX - left)/width - 0.5, (clientY - top)/height - 0.5), scaled by W/S and H/S; if seen is null or |finger - seen| > 0.5, the eye notices: seen = finger, alerted = true, nextFix = min(nextFix, prev + 0.35 + rand*0.4).
+- pointerdown: setPointerCapture, seen = null, aim(e), set the hint opacity to 0.
+- pointermove: if e.buttons is truthy or e.pointerType === 'mouse', call aim(e).
+- pointerup / pointercancel / pointerleave: except for pointerup with pointerType === 'mouse', clear finger and seen and set alerted = false.
+- look(t): if finger exists and (alerted or rand < 0.4): k = 0.65 + rand*0.35; tx = 0.23*tanh(finger.x*0.85)*k + (rand - 0.5)*0.04; ty = 0.115*tanh(finger.y*1.3)*k + (rand - 0.5)*0.025; nextFix = t + 0.6 + rand*1.3; seen = finger. Otherwise it drifts: probability 0.3 straight ahead (0, 0), else tx = (rand - 0.5)*0.38, ty = (rand - 0.5)*0.16; nextFix = t + 0.5 + rand*1.8. Either way alerted = false.
+Each frame frame(ms): t = ms/1000; dt = clamp(t - prev, 0, 0.033); prev = t.
+1) If t > nextFix call look(t).
+2) Add a tremor to the target: ax = tx + 0.006*sin(t*1.9) + 0.003*sin(t*13.7), ay = ty + 0.004*sin(t*2.3) + 0.002*sin(t*11.1).
+3) Spring integration: vx += ((ax - gx)*80 - vx*17)*dt; vy += ((ay - gy)*80 - vy*17)*dt; gx += vx*dt; gy += vy*dt.
+4) Blink: if t > nextBlink, blinkAt = t and nextBlink = t + (rand < 0.12 ? 1.2 : 3 + rand*4). b = t - blinkAt: b < 0 → 0; b < 0.28 → ease(b / 0.28); b < 0.38 → 1; b < 0.82 → 1 - ease((b - 0.38) / 0.44); else 0. ease is smoothstep (x*x*(3 - 2x)).
+5) Pupil: want = 0.37 + 0.035*sin(t*0.8) + 0.015*sin(t*2.9) - (finger ? 0.05 : 0); pu += (want - pu) * min(1, dt*4).
+6) Glitch: if t > nextG, gEnd = t + 0.12 + rand*0.2 and nextG = t + 2.5 + rand*4; uniform gli = (t < gEnd ? 1 : 0).
+7) Upload the uniforms: gaze = (gx, gy), blink, pup = pu, t = t % 1000, gli, then drawArrays the full-screen triangle and requestAnimationFrame(frame).
+The vertex shader is one line: attribute vec2 a; void main(){ gl_Position = vec4(a, 0., 1.); } with the triangle (-1,-1), (3,-1), (-1,3).
+
+[Self-check list]
+- Pure black field, one eye made of red and white characters; each cell is one character in an even monospace grid, not a pixel block.
+- Hold and drag (or move the mouse): after about half a second it glances at the pointer; left alone it looks ahead or aside, blinks, the pupil breathes; every 2.5–6.5 seconds a 0.12–0.32 second row shift passes through.
+- Both catchlights, the black limbal ring, the black pupil, the closing seam and lid wrinkles are present.
+- Only the one bottom hint line, fading on the first press; no button; nothing external loaded.
