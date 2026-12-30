@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#080c16">
+<meta name="color-scheme" content="dark">
+<title>糸守湖 · Itomori Lake</title>
+<meta name="description" content="新海诚《你的名字》里的糸守湖：一圈火山口内壁、湖心小岛、东侧缺口外的镇子与稻田。numpy 程序化地形与天空，Blender 4.2 Cycles 渲染出黄昏、白昼与正交俯瞰三张图版；拖动画面对比黄昏与白昼。">
+<style>
+:root{
+  --paper:#f3ede2; --muted:rgba(243,237,226,.64); --line:rgba(243,237,226,.26);
+  --gold:#f0bf6c; --ink:#080c16;
+  --pad:clamp(12px,2.5vw,30px);
+  --mono:ui-monospace,"SFMono-Regular",Menlo,Consolas,"Liberation Mono",monospace;
+  --serif:"Songti SC","STSong","SimSun","Noto Serif CJK SC","Source Han Serif SC","Hiragino Mincho ProN","Yu Mincho",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--ink);color:var(--paper);overflow:hidden}
+body{font-family:var(--serif);-webkit-font-smoothing:antialiased;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+
+/* 作品画面：三层图版叠在一起，用「位置」pos(0..2) 做连续交叉淡化 */
+#stage{position:fixed;inset:0;overflow:hidden;cursor:ew-resize;touch-action:pan-y}
+#stage.is-grabbing{cursor:grabbing}
+.plate{position:absolute;inset:0;visibility:hidden}
+.plate img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transform-origin:50% 56%;
+  will-change:transform,opacity;pointer-events:none;-webkit-user-drag:none}
+.plate[data-plate="map"]{background:radial-gradient(120% 120% at 50% 46%,#101a2e 0%,#080c16 68%)}
+/* 俯瞰图幅大，左边缘让开标题、下边缘让开图版标签 */
+.plate[data-plate="map"] img{object-fit:contain;padding:8% 6% 15% 14%;transform-origin:50% 50%}
+
+.scrim{position:absolute;inset:0;pointer-events:none}
+.scrim.top{background:linear-gradient(180deg,rgba(5,8,16,.66) 0%,rgba(5,8,16,.24) 22%,rgba(5,8,16,0) 46%)}
+.scrim.bottom{background:linear-gradient(0deg,rgba(5,8,16,.84) 0%,rgba(5,8,16,.42) 16%,rgba(5,8,16,0) 40%)}
+
+/* 标题 */
+.head{position:absolute;left:var(--pad);top:var(--pad);max-width:min(60%,520px);pointer-events:none}
+.kicker{margin:0 0 1.05em;font:600 clamp(8px,1.02vmin,11px)/1.35 var(--mono);letter-spacing:.34em;color:var(--muted);text-transform:uppercase}
+.kicker i{font-style:normal;color:var(--gold)}
+h1{margin:0;font-weight:500;font-size:clamp(30px,min(9.6vmin,7.4vw),88px);line-height:.98;letter-spacing:.09em;color:#f8f3e8;
+  text-shadow:0 2px 26px rgba(4,7,14,.55)}
+.sub{margin:.95em 0 0;font-size:clamp(10px,1.55vmin,15px);letter-spacing:.16em;line-height:1.7;color:var(--muted);
+  text-shadow:0 1px 12px rgba(4,7,14,.6)}
+
+/* 右上：实测数据 + 制作口径 */
+.facts{position:absolute;right:var(--pad);top:var(--pad);display:grid;gap:.6em;justify-items:end;pointer-events:none;
+  font:500 clamp(8px,1.05vmin,11px)/1.3 var(--mono);letter-spacing:.14em;color:var(--muted)}
+.facts div{display:flex;gap:1.1em;align-items:baseline}
+.facts dt{opacity:.72}
+.facts dd{margin:0;color:var(--paper);font-variant-numeric:tabular-nums}
+.facts .rule{height:1px;width:100%;background:var(--line)}
+.facts .credit{color:var(--muted);opacity:.78;font-size:.9em;letter-spacing:.18em}
+
+/* 左下：图版切换（三枚下划线标签，不是胶囊按钮） */
+.tabs{position:absolute;left:var(--pad);bottom:calc(var(--pad) - 2px);display:flex;gap:clamp(13px,2.2vw,30px);align-items:flex-end}
+.tab{appearance:none;-webkit-appearance:none;border:0;background:none;margin:0;padding:0 0 .52em;cursor:pointer;font-family:var(--serif);
+  font-size:clamp(12px,1.72vmin,15px);letter-spacing:.24em;color:var(--muted);display:inline-flex;align-items:baseline;gap:.62em;
+  position:relative;transition:color .4s ease}
+.tab .n{font:600 clamp(8px,.98vmin,10px)/1 var(--mono);letter-spacing:.1em;color:var(--muted);transition:color .4s ease}
+.tab::after{content:"";position:absolute;left:0;right:.24em;bottom:0;height:1px;background:var(--gold);transform:scaleX(0);transform-origin:left center;
+  transition:transform .5s cubic-bezier(.22,.8,.2,1)}
+.tab:hover{color:var(--paper)}
+.tab.is-on{color:var(--paper)}
+.tab.is-on .n{color:var(--gold)}
+.tab.is-on::after{transform:scaleX(1)}
+.tab:focus-visible{outline:1px solid var(--gold);outline-offset:5px}
+
+/* 右下：当前图版的说明 */
+.caption{position:absolute;right:var(--pad);bottom:calc(var(--pad) - 1px);text-align:right;pointer-events:none;max-width:44%;line-height:1.62}
+.cap{position:absolute;right:0;bottom:0;white-space:nowrap;opacity:0;transform:translateY(4px);transition:opacity .5s ease,transform .5s ease}
+.cap.is-on{opacity:1;transform:none}
+.cap b{display:block;font-weight:500;font-size:clamp(11px,1.55vmin,14px);letter-spacing:.16em;color:var(--paper);text-shadow:0 1px 12px rgba(4,7,14,.7)}
+.cap span{display:block;margin-top:.35em;font-size:clamp(9px,1.25vmin,12px);letter-spacing:.08em;color:var(--muted);text-shadow:0 1px 10px rgba(4,7,14,.8)}
+.cap em{display:block;margin-top:.5em;font:500 .82em/1 var(--mono);font-style:normal;letter-spacing:.22em;color:var(--gold);opacity:.85}
+
+/* 顶部中央：第一次进来的一句提示，第一次拖动后就淡出 */
+.hint{position:absolute;left:50%;top:calc(var(--pad) + 3px);transform:translateX(-50%);margin:0;pointer-events:none;
+  font:500 clamp(8px,1.02vmin,11px)/1 var(--mono);letter-spacing:.24em;color:var(--muted);white-space:nowrap;
+  transition:opacity .9s ease}
+.hint b{color:var(--gold);font-weight:600;letter-spacing:.1em}
+body.gestured .hint{opacity:0}
+
+/* 入场：画面先亮，界面后到 */
+.head,.facts,.tabs,.caption,.hint{opacity:0;transition:opacity 1.4s ease .25s}
+body.ready .head,body.ready .facts,body.ready .tabs,body.ready .caption{opacity:1}
+body.ready .hint{opacity:1;transition-delay:1.1s}
+body.ready.gestured .hint{opacity:0}
+/* 切到俯瞰图版时收起副标题和右上参数表，把整块留白让给图 */
+.sub,.facts{transition:opacity .7s ease}
+body.ready[data-plate="map"] .sub,body.ready[data-plate="map"] .facts{opacity:0;transition:opacity .45s ease}
+
+@media (max-width:560px), (max-height:300px){
+  .facts,.caption{display:none}
+  .hint{display:none}
+  .sub{font-size:11px;letter-spacing:.1em}
+  /* 小尺寸下俯瞰图排到标题下面，底边让开图版标签 */
+  .plate[data-plate="map"] img{padding:26% 5% 19%}
+}
+@media (prefers-reduced-motion:reduce){
+  .cap,.tab::after,.hint,.head,.facts,.tabs,.caption{transition-duration:1ms!important;transition-delay:0s!important}
+}
+</style>
+</head>
+<body data-plate="dusk">
+<main id="stage" aria-label="糸守湖图版：拖动或点击切换 黄昏 / 白昼 / 俯瞰">
+  <div class="plate" data-plate="dusk" aria-hidden="false">
+    <img src="assets/dusk.webp" alt="黄昏的糸守湖：火山口内壁的森林围着深蓝色的湖面，湖心一座小岛，东侧缺口外是镇子与稻田，天上有积云和彗星。" width="1280" height="720" decoding="async" draggable="false">
+  </div>
+  <div class="plate" data-plate="day" aria-hidden="true">
+    <img src="assets/day.webp" alt="白昼的糸守湖：同一机位，蓝天积云下火山口内壁、湖心岛与东侧镇子。" width="1280" height="720" decoding="async" draggable="false">
+  </div>
+  <div class="plate" data-plate="map" aria-hidden="true">
+    <img src="assets/map.webp" alt="糸守湖的正交俯瞰图：完整的一圈火山口轮廓，湖心小岛，东侧缺口处的镇子与稻田，南侧流出的河道。" width="1280" height="1280" decoding="async" draggable="false">
+  </div>
+
+  <div class="scrim top" aria-hidden="true"></div>
+  <div class="scrim bottom" aria-hidden="true"></div>
+
+  <header class="head">
+    <p class="kicker"><i>糸守</i> — ITOMORI LAKE · GIFU</p>
+    <h1>糸守湖</h1>
+    <p class="sub">《你的名字》里的那个陨石坑湖，从地形与天空开始重新算了一遍。</p>
+  </header>
+
+  <aside class="facts" aria-label="湖的参数">
+    <div><dt>湖面</dt><dd>1.19 km²</dd></div>
+    <div><dt>最深</dt><dd>−92 m</dd></div>
+    <div><dt>火山口</dt><dd>约 1.3 km</dd></div>
+    <div><dt>高度场</dt><dd>960 × 960</dd></div>
+    <span class="rule"></span>
+    <p class="credit">NUMPY · BLENDER 4.2 CYCLES</p>
+  </aside>
+
+  <nav class="tabs" aria-label="切换图版">
+    <button class="tab is-on" type="button" data-go="0" aria-pressed="true"><span class="n">01</span><span class="t">黄昏</span></button>
+    <button class="tab" type="button" data-go="1" aria-pressed="false"><span class="n">02</span><span class="t">白昼</span></button>
+    <button class="tab" type="button" data-go="2" aria-pressed="false"><span class="n">03</span><span class="t">俯瞰</span></button>
+  </nav>
+
+  <div class="caption" aria-live="polite">
+    <p class="cap is-on" data-cap="0"><b>黄昏</b><span>彗星掠过之前，湖面上最后一片晚霞</span><em>17:42</em></p>
+    <p class="cap" data-cap="1"><b>白昼</b><span>火山口内壁的森林、东侧的镇子与稻田</span><em>12:10</em></p>
+    <p class="cap" data-cap="2"><b>俯瞰</b><span>正交投影下的火山口轮廓与南流的河</span><em>ORTHO</em></p>
+  </div>
+
+  <p class="hint" id="hint"><b>← →</b> 拖动画面，或点一下</p>
+</main>
+
+<script>
+(() => {
+  'use strict';
+  const PLATES = ['dusk', 'day', 'map'];
+  const N = PLATES.length;
+  const reduce = !!window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const stage = document.getElementById('stage');
+  const plates = PLATES.map(name => stage.querySelector('.plate[data-plate="' + name + '"]'));
+  const imgs = plates.map(plate => plate.querySelector('img'));
+  const tabs = [...stage.parentNode.querySelectorAll('.tab')];
+  const caps = [...stage.parentNode.querySelectorAll('.cap')];
+  const hint = document.getElementById('hint');
+
+  let target = 0, pos = 0, index = 0;
+  let dragging = false, dragStartX = 0, dragStartPos = 0, dragMoved = 0, dragAt = 0, dragPointer = null;
+  let last = 0, clock = 0, ready = false;
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const ease = t => 1 - Math.pow(1 - t, 3);
+
+  const markGesture = () => { if (!document.body.classList.contains('gestured')) document.body.classList.add('gestured'); };
+
+  const paintUi = next => {
+    if (next === index) return;
+    index = next;
+    tabs.forEach((tab, i) => {
+      const on = i === index;
+      tab.classList.toggle('is-on', on);
+      tab.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    caps.forEach((cap, i) => cap.classList.toggle('is-on', i === index));
+    plates.forEach((plate, i) => plate.setAttribute('aria-hidden', i === index ? 'false' : 'true'));
+    document.body.dataset.plate = PLATES[index];
+  };
+
+  const go = (i, opts) => {
+    target = clamp(i, 0, N - 1);
+    if (opts && opts.instant) { pos = target; paintUi(target); }
+    markGesture();
+  };
+
+  /* ---- 指针：横向拖动按位置连续交叉淡化，轻点一下切到下一张；竖向让给页面滚动 ---- */
+  stage.addEventListener('pointerdown', event => {
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    if (event.target.closest && event.target.closest('button')) return;
+    dragging = true;
+    dragPointer = event.pointerId;
+    dragStartX = event.clientX;
+    dragStartPos = pos;
+    dragMoved = 0;
+    dragAt = performance.now();
+    stage.classList.add('is-grabbing');
+    try { stage.setPointerCapture(event.pointerId); } catch (_) {}
+  });
+
+  stage.addEventListener('pointermove', event => {
+    if (!dragging || event.pointerId !== dragPointer) return;
+    const dx = event.clientX - dragStartX;
+    if (Math.abs(dx) > dragMoved) dragMoved = Math.abs(dx);
+    let p = dragStartPos - dx / (Math.max(1, stage.clientWidth) * 0.62);
+    if (p < 0) p *= 0.32; else if (p > N - 1) p = (N - 1) + (p - (N - 1)) * 0.32;
+    pos = p;
+    markGesture();
+  });
+
+  const endDrag = event => {
+    if (!dragging || (event && event.pointerId != null && event.pointerId !== dragPointer)) return;
+    dragging = false;
+    dragPointer = null;
+    stage.classList.remove('is-grabbing');
+    markGesture();
+    if (dragMoved < 7 && performance.now() - dragAt < 420) {
+      target = (clamp(Math.round(dragStartPos), 0, N - 1) + 1) % N;   // 轻点：下一张图版
+    } else {
+      target = clamp(Math.round(pos), 0, N - 1);                       // 松手：吸附到最近的一张
+    }
+  };
+  stage.addEventListener('pointerup', endDrag);
+  // 手指竖着滑（交给页面滚动）时浏览器会取消指针：只是吸附回去，不算轻点
+  stage.addEventListener('pointercancel', event => {
+    if (!dragging || event.pointerId !== dragPointer) return;
+    dragging = false;
+    dragPointer = null;
+    stage.classList.remove('is-grabbing');
+    target = clamp(Math.round(pos), 0, N - 1);
+  });
+
+  tabs.forEach(tab => tab.addEventListener('click', () => go(Number(tab.dataset.go))));
+
+  window.addEventListener('keydown', event => {
+    if (event.key === 'ArrowLeft') { go(clamp(Math.round(target) - 1, 0, N - 1)); event.preventDefault(); }
+    else if (event.key === 'ArrowRight') { go(clamp(Math.round(target) + 1, 0, N - 1)); event.preventDefault(); }
+    else if (event.key === '1' || event.key === '2' || event.key === '3') go(Number(event.key) - 1);
+  });
+
+  /* ---- 每一帧：pos 追 target，三张图版按 |pos - i| 交叉淡化，各带一点慢漂移 ---- */
+  const frame = now => {
+    const dt = Math.min(64, Math.max(0, now - (last || now)));
+    last = now;
+    clock += dt / 1000;
+    if (!dragging) {
+      if (reduce) pos = target;
+      else {
+        const k = 1 - Math.pow(0.002, dt / 1000 * 3.4);
+        pos += (target - pos) * k;
+        if (Math.abs(target - pos) < 0.0008) pos = target;
+      }
+      paintUi(clamp(Math.round(pos), 0, N - 1));
+    } else {
+      paintUi(clamp(Math.round(pos), 0, N - 1));
+    }
+    for (let i = 0; i < N; i++) {
+      const d = pos - i;
+      const a = Math.max(0, 1 - Math.abs(d));
+      const plate = plates[i];
+      const on = a > 0.002;
+      plate.style.visibility = on ? 'visible' : 'hidden';
+      if (!on) { imgs[i].style.opacity = '0'; continue; }
+      const base = i === 2 ? 1.02 : 1.078;
+      const drift = reduce ? 0 : (i === 2 ? 0.016 : 0.03) * (0.5 - 0.5 * Math.cos(clock * (i === 2 ? 0.085 : 0.12) + i * 1.7));
+      const scale = base + drift;
+      const dx = -d * 3.2;
+      imgs[i].style.opacity = a.toFixed(3);
+      imgs[i].style.transform = 'translate3d(' + dx.toFixed(2) + '%,0,0) scale(' + scale.toFixed(4) + ')';
+    }
+    requestAnimationFrame(frame);
+  };
+
+  /* ---- 就绪：第一张图解码完成后再把界面淡进来 ---- */
+  const reveal = () => {
+    if (ready) return;
+    ready = true;
+    document.body.classList.add('ready');
+  };
+  const first = imgs[0];
+  if (first.complete && first.naturalWidth) reveal();
+  else {
+    first.addEventListener('load', reveal, { once: true });
+    first.addEventListener('error', reveal, { once: true });
+    setTimeout(reveal, 2500);
+  }
+  // 其余两张图版后台解码，切过去时不再卡一下
+  imgs.slice(1).forEach(img => { if (img.decode) img.decode().catch(() => {}); });
+
+  requestAnimationFrame(frame);
+
+  window.Itomori = {
+    go: i => go(Number(i)),
+    next: () => go((Math.round(target) + 1) % N),
+    prev: () => go((Math.round(target) + N - 1) % N),
+    state: () => ({ pos, target, index, plate: PLATES[index], ready })
+  };
+})();
+</script>
+</body>
+</html>

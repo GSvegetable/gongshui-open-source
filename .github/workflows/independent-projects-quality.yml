@@ -21,6 +21,7 @@ on:
       - "projects/chernobyl-corridor/**"
       - "projects/coldfire/**"
       - "projects/gaze-eye/**"
+      - "projects/itomori-lake/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -43,6 +44,7 @@ on:
       - "projects/chernobyl-corridor/**"
       - "projects/coldfire/**"
       - "projects/gaze-eye/**"
+      - "projects/itomori-lake/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -103,6 +105,7 @@ jobs:
           node --check projects/coldfire/js/engine.js
           node --check projects/coldfire/js/main.js
           node --check projects/gaze-eye/embed.js
+          node --check projects/itomori-lake/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -223,3 +226,12 @@ jobs:
           grep -q "pause-shim.js" projects/gaze-eye/index.html
           grep -q "gaze-eye" projects/gaze-eye/embed.js
           node projects/gaze-eye/tests/smoke.mjs
+          test -s projects/itomori-lake/index.html
+          test -s projects/itomori-lake/README.md
+          test -s projects/itomori-lake/CHANGELOG.md
+          test -s projects/itomori-lake/assets/dusk.webp
+          test -s projects/itomori-lake/assets/day.webp
+          test -s projects/itomori-lake/assets/map.webp
+          grep -q "pause-shim.js" projects/itomori-lake/index.html
+          grep -q "itomori-lake" projects/itomori-lake/embed.js
+          node projects/itomori-lake/tests/smoke.mjs
