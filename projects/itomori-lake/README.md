@@ -2,28 +2,32 @@
 
 **English** · [简体中文](#中文)
 
-The crater lake from Makoto Shinkai's *Your Name*, rebuilt from real data and real geomorphology:
-a ring of volcanic walls around a deep lake, a wooded island at its centre, and the town, school and
-rice paddies that spill out through the breach on the east side. The terrain is a 1024 × 1024 height
-field that is then *eroded* — stream-power incision, hillslope diffusion and thermal collapse — so the
-walls are dissected by gullies instead of being drawn by hand. The sky is a photographed 4K HDRI, the
-ground is covered by CC0 PBR photographs, the forest is real scanned geometry, and Blender 4.2 Cycles
-ray-traces the whole thing into three plates: dusk, day and an orthographic survey from straight above.
+The lake from Makoto Shinkai's *Your Name* is a fictional crater lake in Gifu. The place it was
+modelled on is real: **Lake Suwa (諏訪湖)** in Nagano Prefecture, Japan — a long, shallow, glacial
+lake in a basin ringed by mountains, with the towns of Suwa and Okaya pressed against its shore.
+
+Version 3 stops drawing the lake and rebuilds the real one. Every surface in the three plates comes
+from measured data: the height field is a public-domain terrain model, the ground is an aerial
+photograph of the actual basin, the shoreline is the boundary the water actually floods, the
+43,188 buildings are footprints detected in that photograph, and the mountain ranges behind the lake
+are the real skyline of the Japanese Alps, 90 km out. The plates are then rendered in real time —
+three.js on WebGL2 — with a procedural dusk sky, a sky-reflecting water surface, window light that
+switches on across the towns, and the sun's glitter path lying on the lake.
 
 | | |
 |---|---|
 | Live demo | <https://gsvegetable.github.io/gongshui-open-source/itomori-lake/> |
 | Source | <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/itomori-lake> |
-| Version | 2.0.0 |
+| Version | 3.0.0 |
 | License | [MIT](LICENSE) |
 
 ## Plates
 
 | # | Plate | What it is | File |
 |---|---|---|---|
-| 01 | 黄昏 Dusk | The town on the breach side at last light: the sun sits 6° above the rim behind the far wall, the lake and the town fall into shadow, window and street-lamp light takes over, and a comet hangs in the north-west sky | `assets/dusk.webp` 1280 × 720 |
-| 02 | 白昼 Day | The same camera under a partly cloudy sky, sun 48° high in the south-east: the forested crater wall, its rock ledges, the lake, the town, the paddies and the river leaving the breach | `assets/day.webp` 1280 × 720 |
-| 03 | 俯瞰 Survey | Orthographic camera (4.2 km across) from straight above, day lighting: the whole crater rim, the lake, the island, the town, the paddies and the river valley | `assets/map.webp` 1024 × 1024 |
+| 01 | 黄昏 Dusk | The real Lake Suwa at blue hour from the eastern slope above Okaya. The sun is 1.6° above the ridge to the west-north-west — over the Yatsugatake massif — and lays a glitter path across the water. Window lights come up along both shores; the far ranges fall away into layered blue haze | `assets/dusk.webp` 1600 × 900 |
+| 02 | 白昼 Day | The same camera under a summer afternoon sun: the true shoreline, the town blocks of Okaya and Suwa, the paddy fields on the eastern shore and the mountains behind | `assets/day.webp` 1600 × 900 |
+| 03 | 俯瞰 Survey | Straight down from 8 km up, north up: the real lake outline, the dense town on the west shore, the fields and forest on the east | `assets/map.webp` 1024 × 1024 |
 
 ## Play
 
@@ -41,128 +45,119 @@ for tests.
 
 ## How it was made
 
-- **Terrain** — `src/v2/gen_terrain2.py` (numpy + numba). A 1024 × 1024 grid, 6.4 km on a side, +x east /
-  +y north / +z up, water level z = 0. An analytic crater (mean lake radius 620 m, wall 360 m wide, rim
-  195–274 m, a cliff band that fades in and out around the rim), a wooded island at azimuth 305°, and a
-  breach at azimuth 55° where the lake drains into a river valley with a town shelf and rice paddies on
-  the terraces beside it. The height field is then run through a landscape-evolution model: 16 steps of
-  implicit stream-power incision (m = 0.5, spatially varying erodibility), hillslope diffusion and thermal
-  collapse, with priority-flood depression filling between steps. Lake area ≈ 1.54 km², deepest point
-  −92.4 m, highest land 422.6 m, median slope 13.3°, 90th percentile 34.4°.
-- **Ground layers** — `src/v2/gen_masks.py` bakes 4096² masks (forest, meadow, rock, town ground, paddies,
-  river bed, roads, shore, streams, field colour, road verge) that the shader blends by.
-- **Town** — `src/v2/town_layout.py` lays the settlement out in a river-relative frame (s = distance
-  across the valley, t = distance along the river): 11 roads, 193 lots, 67 paddies, 59 utility poles,
-  20 street lamps, 159 garden trees, a school, a shrine, a torii standing in the lake and three bridges.
-- **Sky** — `src/v2/sky_prep.py` prepares two photographed 4K HDRIs from Poly Haven
-  (`qwantani_sunset_puresky` for dusk, `kloofendal_48d_partly_cloudy_puresky` for day). The sun's own
-  peak is clamped out of the file and re-added as a Sun lamp aligned with the sun that is actually in
-  the photograph, so the shadows and the sky agree.
-- **Ground material** — `src/v2/bl_terrain.py` blends twelve Poly Haven PBR sets (CC0) through the
-  masks: forest floor, leaf litter, grass, mud, sand, asphalt, gravel, bare soil, river rock, farm
-  furrows. The rock of the crater wall is projected triplanar (a top-down projection would smear it on
-  a 60° face) and broken up with strata, water streaks, lichen and shrub patches on the ledges. Ground
-  cover is shaded as a rough volume — high macro roughness, almost no specular — because a sheet-like
-  specular turns the whole valley into a pale mirror at grazing angles.
-- **Forest** — `src/v2/bl_trees.py` instances the scanned Poly Haven `fir_sapling` trees (three
-  variants, 433k triangles) over the near field and procedural low-poly conifers and broadleaf trees
-  over the rest — about 44,000 scanned and 229,000 procedural instances, scattered with geometry nodes
-  from point attributes (scale, rotation, variant). Trees thin out and shrink on the cliff band.
-- **Water** — a Glass BSDF sheet (IOR 1.333) with a wind-driven bump over a lake bed that darkens with
-  depth; the river is a separate ribbon that follows the bed out of the breach.
-- **Atmosphere** — the compositor: exponential height fog whose density falls off with altitude,
-  integrated analytically along the view ray from the Z and Position passes, with a forward-scattering
-  phase function that makes the haze glow around the sun; a noise-driven cloud-shadow sheet for the
-  day plate; AgX view transform and a FOG_GLOW glare.
-- **Renders** — Cycles on CPU, 1280 × 720 at 40 samples (adaptive 0.05) for dusk and day, 1024 × 1024 at
-  28 samples for the survey.
+### Data
+
+- **Height field** — AWS *Mapzen Terrain Tiles* (Terrarium encoding), z14 over
+  lon 137.944 – 138.472 / lat 35.960 – 36.333: 504 tiles stitched into a **5376 × 6144** float32 grid at
+  **7.72 m/px**. A second, coarser download (z12, 375 tiles, 30.9 m/px) covers a 197 × 118 km window so
+  the real skyline out to 90 km is available.
+- **Ground** — Bing aerial imagery at z13, z15 and z16, composited into one **8192 × 8192** texture over
+  the 22.5 × 20 km region of interest (2.7 m/px), with the higher-zoom level taking priority inside its
+  own footprint.
+- **Lake** — the water surface in the terrain model is a perfectly flat plateau, so the lake boundary is
+  found by flooding the height field below 757 m and keeping the connected component that contains the
+  lake centre. It measures **12.19 km²** against the published 12.2 km², with its centroid at
+  **36.0490 °N, 138.0850 °E** against the published 36.04917 °N, 138.08528 °E. The 179-point shoreline
+  polygon that the water surface is built from is derived from that same flood.
+- **Buildings** — every roof in the aerial photograph, found by separating vegetation (green dominant),
+  water (blue dominant) and built structure (neutral or red-brown, low saturation) in hue space, then
+  labelling the remaining pixels into rectangles and splitting elongated blobs into individual blocks:
+  **43,188 footprints** with their true median roof colour, placed on the terrain and given a height
+  from their real footprint area.
+
+### Rendering
+
+- **three.js r160 on WebGL2**, headless through Playwright + Chromium with the SwiftShader backend, so the
+  whole pipeline runs on a CPU with no GPU.
+- **Sky** — a procedural dome: a blue-hour gradient whose warm band is keyed to the azimuth of the sun
+  (not the whole horizon), two layers of fbm cirrus and altostratus on a perspective-projected plane, a
+  tight solar glow and a small solar disc. The same function is called from the water shader, so the
+  lake reflects the same sky — clouds included.
+- **Water** — the lake polygon triangulated into a flat mesh at 757 m, shaded with a Fresnel blend
+  between deep water and the reflected sky, plus a specular glitter path toward the sun.
+- **Far ranges** — for each of 720 azimuths, the maximum elevation angle found in the z12 height field
+  inside four distance bands (7–16, 16–32, 32–56, 56–90 km). Each band becomes a ridge line, tinted
+  progressively lighter and bluer with distance for aerial perspective.
+- **Town** — one instanced draw call for all 43,188 buildings. The fragment shader derives a window
+  grid from the instance size, decides per window whether it is lit from a per-building hash, and adds
+  a flickering warm light to the dusk plate.
+- **Grade** — ACES filmic tone mapping, a bloom pass for the window lights and the sun, and a final pass
+  with a vignette, a cool shadow tint and a small black lift.
 
 ## Rebuild
 
-Requires Python 3 with numpy, scipy, numba, OpenCV and Pillow, plus Blender 4.2 (any LTS build).
+Needs Python 3 with numpy, scipy and Pillow, Node 18+ with `three` installed, and Playwright with a
+Chromium build. All downloads are public; the aerial imagery is the only licensed input.
 
 ```bash
-cd projects/itomori-lake/src/v2
-python3 fetch_assets.py            # → ../../assets/ph: Poly Haven HDRIs, PBR sets and tree scans (CC0, ~500 MB)
-python3 gen_terrain2.py            # → work/terrain.npz, work/preview_*.png
-python3 town_layout.py             # → work/town.json
-python3 gen_masks.py               # → work/mask_*.png, work/fields.png
-python3 tex1k.py                   # → 1k copies of the PBR sets
-python3 sky_prep.py                # → work/sky.json, work/hdri/*.hdr
-python3 gen_comet.py               # → work/comet.hdr
-blender -b --factory-startup -noaudio -P build_scene2.py -- final both
-blender -b --factory-startup -noaudio -P build_scene2.py -- final map
-```
+cd projects/itomori-lake/src/v3
 
-`final both` renders `renders/itomori_dusk.png` and `renders/itomori_day.png`, `final map` renders
-`renders/itomori_map.png` with the uniform forest used by the survey. `preview both` renders small
-previews in about a minute. The .blend, the height field, the downloaded assets and the renders are
-build artifacts and are not committed.
+# 1. terrain model (AWS Mapzen Terrarium, public domain)
+python3 data/scan.py 14                                   # → data/h14.npy, data/h14.json
+python3 data/far_dem.py                                  # → data/far12.npy, data/far12.json
+
+# 2. aerial imagery (Bing) and its mosaics
+python3 data/fetch_bing.py
+python3 data/fetch_bing2.py 16 35.99579 36.09350 137.98828 138.16406
+python3 data/fetch_bing2.py 15 35.98690 36.13787 137.96631 138.20801
+python3 data/fetch_bing2.py 13 35.96022 36.35053 138.03223 138.47168
+
+# 3. scene bundle
+python3 data/prep_scene.py                               # → ground.jpg, grid, buildings
+python3 data/detect2.py                                  # → 43,188 building footprints
+python3 data/fix_scene.py                                # → grid.f32 + filled lake mask
+python3 data/lake_poly.py                                # → lake_poly.json (179-point shoreline)
+python3 data/far_ridge.py                                # → far_ridge.json (4 skyline bands)
+python3 data/tex8k.py                                    # → 8192² ground texture
+
+# 4. render the three plates
+cd web && npm install three
+python3 shoot2.py dusk 1600 900 renders/final_dusk.png
+python3 shoot2.py day  1600 900 renders/final_day.png
+python3 shoot2.py map  1024 1024 renders/final_map_sq.png
+python3 data/to_webp.py                                  # → assets/*.webp
+```
 
 ## Credits
 
-- [Poly Haven](https://polyhaven.com/) — HDRIs, PBR texture sets and tree scans, all CC0.
-- The height field, the settlement and the scene are generated by the scripts in `src/v2/`.
+- [AWS Terrain Tiles (Mapzen)](https://registry.opendata.aws/terrain-tiles/) — Terrarium-encoded height
+  field, public domain.
+- Bing aerial imagery — © Microsoft. Used here for a non-commercial reconstruction; replace it with
+  imagery you have the rights to before publishing anything derived from it commercially.
+- The height field, the detected buildings and the scene are produced by the scripts in `src/v3/`.
 
 ## 中文
 
-新海诚《你的名字》里的糸守湖，用真实素材和地貌模型重做了一遍：一圈火山口内壁围着深色的湖面，
-湖心一座长满树的小岛，东侧被冲开的缺口外是镇子、学校和稻田，夕阳正落在对面的火山口边缘上方。
+新海诚《你的名字》里的糸守湖是岐阜县一个虚构的火山口湖。它原型的地方是真的：**长野县諏訪湖**——
+一个被群山环抱的狭长冰蚀湖，诹访市和冈谷市就贴着湖岸住。
+
+3.0 版不再「画」这个湖，而是把真的那个重建出来。三张图版里的每一层都来自实测数据：高程场是
+AWS Mapzen Terrarium 公共地形瓦片（z14，5376 × 6144，7.72 米/像素）；地表是真实盆地的航拍影像，
+合成成 8192 × 8192 的贴图（2.7 米/像素）；岸线是按水位淹没高程场后取连通域得到的边界，
+量出 **12.19 平方公里**（官方 12.2），湖心在 **36.0490°N, 138.0850°E**（官方 36.04917°N, 138.08528°E）；
+**43,188 栋建筑**是直接从这张航拍影像里按色相分离、再做矩形连通域切分出来的真实屋顶轮廓；
+湖背后 90 公里的山脊线则来自另一份覆盖 197 × 118 公里的 z12 高程场——也就是日本阿尔卑斯真正的天际线。
+
+渲染换成 **three.js r160 + WebGL2**，用 Playwright + Chromium 的 SwiftShader 后端在纯 CPU 上跑：
+天空是程序化的蓝调渐变，暖色带只贴着太阳的方位角展开，两层 fbm 卷云铺在透视投影的平面上——
+同一段着色器函数也被水面调用，所以湖里连云一起反射；水面是按真实岸线三角化出来的平面，
+菲涅耳混合深水与天空，外加一条朝阳的粼光带；远山按四个距离带各自求出 720 个方位角上的最大仰角，
+逐层做空气透视；镇子是 43,188 栋楼的一次实例化绘制，窗格由实例尺寸推导、逐窗按哈希决定亮不亮；
+最后是 ACES 色调映射、窗灯与太阳的辉光，以及带暗角和冷色阴影的收尾调色。
 
 三张图版：
 
 | # | 图版 | 内容 | 文件 |
 |---|---|---|---|
-| 01 | 黄昏 | 缺口这一侧的镇子入夜：太阳在对面山脊后 6°，湖面和镇子落进阴影，窗灯和路灯亮起来，西北天空挂着彗星 | `assets/dusk.webp` 1280 × 720 |
-| 02 | 白昼 | 同一机位，东南方向 48° 高的太阳和积云：长满树的火山口内壁、岩石台阶、湖、镇子、稻田以及从缺口流出的河 | `assets/day.webp` 1280 × 720 |
-| 03 | 俯瞰 | 正上方正交相机（宽 4.2 公里），白昼光照：完整一圈火山口、湖、湖心岛、镇子、稻田和河谷 | `assets/map.webp` 1024 × 1024 |
+| 01 | 黄昏 | 东岸山腰俯瞰真实的諏訪湖：太阳在西偏北八ヶ岳方向的山脊后 1.6°，湖面拖出一条粼光带，两岸町屋的窗灯陆续亮起，远山退成一层层蓝调剪影 | `assets/dusk.webp` 1600 × 900 |
+| 02 | 白昼 | 同一机位的夏日午后：真实岸线、冈谷与诹访的町屋、东岸的水田与背后的山脉 | `assets/day.webp` 1600 × 900 |
+| 03 | 俯瞰 | 8 公里高空正下方、正北朝上：真实的湖岸线、西岸密排的町屋、东岸的水田与南面的森林 | `assets/map.webp` 1024 × 1024 |
 
 交互：左右拖动画面，三张图版会按手指位置连续交叉淡化、松手吸附到最近的一张（上下拖动仍然交给页面滚动）；
 轻点画面切到下一张；左下角三个标签可直接跳转；键盘 ← → 或 1 2 3 也可以。画面有极慢的漂移，
 系统开了「减少动态效果」时会关掉。页面暴露 `window.Itomori`（`go` / `next` / `prev` / `state`）供测试用。
 
-制作方法：
+重建步骤与数据出处见上面的 Rebuild 一节。源码在 `src/v3/`。
 
-- **地形** `src/v2/gen_terrain2.py`（numpy + numba）：1024 × 1024 网格，边长 6.4 公里；+x 东、+y 北、+z 上，水面 z = 0。
-  先用解析式搭出火山口（平均湖半径 620 米、内壁宽 360 米、湖缘 195–274 米、一圈忽隐忽现的岩石台阶）、
-  方位 305° 的湖心岛、方位 55° 的缺口与河谷、谷底的镇子台地和稻田；再用**地貌演化模型**跑 16 步：
-  隐式流量侵蚀（m = 0.5、渗透性随空间变化）、坡面扩散和热崩塌，每步之间用优先洪泛填洼。
-  湖面约 1.54 平方公里，最深 −92.4 米，最高处 422.6 米；坡度中位数 13.3°、90 分位 34.4°。
-- **地表分层** `src/v2/gen_masks.py` 烘焙 4096² 的遮罩（森林、草甸、岩石、镇地、稻田、河床、道路、岸滩、溪流、田块颜色、路肩），
-  着色器按遮罩混合。
-- **城镇** `src/v2/town_layout.py` 用河道相对坐标（s = 离河谷横向距离，t = 沿河距离）布置：11 条路、193 块地、
-  67 块稻田、59 根电线杆、20 盏路灯、159 棵庭院树，以及学校、神社、湖中鸟居和三座桥。
-- **天空** `src/v2/sky_prep.py` 处理两张 Poly Haven 4K 实拍 HDRI（黄昏 `qwantani_sunset_puresky`，
-  白昼 `kloofendal_48d_partly_cloudy_puresky`）：把照片里太阳的峰值裁掉，再用一盏与照片中太阳方位一致的太阳灯补回去，
-  于是天空、阴影和大气始终对得上。HDR 按线性数据读取，不当作 sRGB。
-- **地表材质** `src/v2/bl_terrain.py` 用十二套 Poly Haven PBR 贴图（CC0）按遮罩混合；火山口内壁的岩石用三平面投影
-  （俯视投影会把 60° 的崖面拉花），再叠上层理、水渍流痕、地衣和岩台上的灌木斑。地表按粗糙体处理——
-  高宏观粗糙度、几乎没有镜面反射，否则整条山谷在掠射角会变成一面惨白的镜子。
-- **森林** `src/v2/bl_trees.py`：近景用 Poly Haven 扫描的 `fir_sapling`（三个变体，43.3 万三角面），
-  远景用程序化低模针叶与阔叶树；几何节点按点属性（缩放 / 旋转 / 变体）实例化，约 4.4 万个扫描树 +
-  22.9 万个程序化实例；陡崖上树更矮更稀。
-- **水** 玻璃 BSDF（IOR 1.333）加风纹凹凸，湖底随深度变暗；河道是从缺口沿河床流出的独立条带。
-- **大气** 合成器里做指数高度雾：雾密度随高度衰减，用 Z 与 Position pass 沿视线解析积分，
-  再加一个朝太阳方向的前向散射相函数，让日落时雾在太阳周围发亮；白昼版另加一层噪声云影板；
-  AgX 视图变换加 FOG_GLOW 辉光。
-- **渲染**：Cycles CPU；黄昏与白昼 1280 × 720、40 采样（自适应 0.05），俯瞰 1024 × 1024、28 采样。
-
-重建：
-
-```bash
-cd projects/itomori-lake/src/v2
-python3 fetch_assets.py
-python3 gen_terrain2.py
-python3 town_layout.py
-python3 gen_masks.py
-python3 tex1k.py
-python3 sky_prep.py
-python3 gen_comet.py
-blender -b --factory-startup -noaudio -P build_scene2.py -- final both
-blender -b --factory-startup -noaudio -P build_scene2.py -- final map
-```
-
-需要 Python 3（numpy、scipy、numba、OpenCV、Pillow）和 Blender 4.2。素材来自 Poly Haven（CC0），
-不入库；`.blend`、高度场与渲染原图都是构建产物，也不入库。
-
-素材出处：[Poly Haven](https://polyhaven.com/)（HDRI、PBR 贴图与树木扫描，全部 CC0）。
+素材出处：[AWS Terrain Tiles (Mapzen)](https://registry.opendata.aws/terrain-tiles/)（公共领域）；
+Bing 航拍影像 © Microsoft，此处用于非商业重建，商业发布前请替换成有权使用的影像。

@@ -48,7 +48,7 @@
 | 27 | **切尔诺贝利辐射走廊 Chernobyl Corridor** - 第一人称走过一条废弃混凝土走廊，阳光穿窗成体积光束，夜晚换一支手电筒 | [打开](https://gsvegetable.github.io/gongshui-open-source/chernobyl-corridor/versions/3.0/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/chernobyl-corridor) | `1.0.0` - 1.0 / 2.0 / 3.0 |
 | 28 | **冷焰 Cold Kindling** - 一朵由代码生成的白花：花瓣逐片从花上揭起，一片飞向镜头、从中间烧开，其余有的飞远有的原地炭化烧穿，碎成冷蓝色余烬，烧完再开 | [打开](https://gsvegetable.github.io/gongshui-open-source/coldfire/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire) | `2.0.0` |
 | 29 | **凝视 · 字符之眼 Gaze · Eye of Characters** - 黑底上一只由红白字符拼成的眼睛：69 个字形、眨眼、注视弹簧与故障行 | [打开](https://gsvegetable.github.io/gongshui-open-source/gaze-eye/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/gaze-eye) | `1.0.0` |
-| 30 | **糸守湖 Itomori Lake** - 新海诚《你的名字》里的陨石坑湖：numpy 高度场与手绘天空，Blender Cycles 渲染出黄昏、白昼与俯瞰三张图版 | [打开](https://gsvegetable.github.io/gongshui-open-source/itomori-lake/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/itomori-lake) | `1.0.0` |
+| 30 | **糸守湖 Itomori Lake** - 《你的名字》原型所在的真实諏訪湖：公共地形瓦片 + 真实航拍影像 + 43,188 栋影像识别建筑，three.js/WebGL2 实时渲染出黄昏、白昼与俯瞰三张图版 | [打开](https://gsvegetable.github.io/gongshui-open-source/itomori-lake/) | [源码](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/itomori-lake) | `3.0.0` |
 
 ## AI 提示词
 

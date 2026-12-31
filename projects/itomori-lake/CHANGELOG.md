@@ -1,53 +1,38 @@
 # Changelog
 
-## 2.0.0 — 2026-12-30
+## 3.0.0 — 2026-12-31
 
 ### Changed
-- **Photoreal rebuild of the whole scene.** The plates are no longer a hand-painted numpy sky and a
-  procedural ground texture: they are built from real data and a real geomorphology model.
-- **Terrain is now eroded, not drawn.** `src/v2/gen_terrain2.py` keeps the analytic crater but runs the
-  height field through 16 steps of landscape evolution — implicit stream-power incision (m = 0.5,
-  spatially varying erodibility), hillslope diffusion and thermal collapse, with priority-flood
-  depression filling in between — so the crater wall is dissected by gullies. The inner wall was
-  widened from 250 m to 360 m and given a cliff band that fades in and out around the rim, so the wall
-  reads as a forested slope with rock ledges instead of a quarry face.
-  Lake area ≈ 1.54 km², deepest point −92.4 m, highest land 422.6 m, slope p50 13.3° / p90 34.4°.
-- **Ground layers.** `src/v2/gen_masks.py` bakes 4096² masks (forest, meadow, rock, town, paddies,
-  river bed, roads, shore, streams, field colour, verge); `src/v2/bl_terrain.py` blends twelve Poly
-  Haven PBR sets through them. The crater rock is projected triplanar and broken up with strata, water
-  streaks, lichen and shrub patches on the ledges. Ground cover is shaded as a rough volume (high
-  macro roughness, near-zero specular) — a sheet-like specular had turned the valley into a pale
-  mirror at grazing angles.
-- **Real sky.** `src/v2/sky_prep.py` prepares two photographed 4K Poly Haven HDRIs (dusk
-  `qwantani_sunset_puresky`, day `kloofendal_48d_partly_cloudy_puresky`); the sun peak is clamped out
-  of the file and re-added as a Sun lamp aligned with the sun actually in the photograph, so the
-  shadows and the sky agree. HDR files are read as linear data, not sRGB.
-- **Real forest.** `src/v2/bl_trees.py` instances the scanned Poly Haven `fir_sapling` trees (three
-  variants, 433k triangles) over the near field and procedural conifers / broadleaf trees elsewhere:
-  ~44,000 scanned and ~229,000 procedural instances. Trees thin out and shrink on the cliff band.
-- **Real settlement.** `src/v2/town_layout.py` lays out 11 roads, 193 lots, 67 paddies, 59 utility
-  poles, 20 street lamps, 159 garden trees, a school, a shrine, a torii in the lake and three bridges.
-  `src/v2/bl_town.py` builds them with gable / hip / irimoya roofs, lit windows, solar panels and cars.
-- **Real atmosphere.** The compositor now integrates exponential height fog analytically along the view
-  ray from the Z and Position passes, with a forward-scattering phase function towards the sun; the
-  day plate gets a noise-driven cloud-shadow sheet. Glare is FOG_GLOW on top.
-- **Composition.** The camera moved from “across the lake” to the town side, 85 m above the shelf,
-  looking across the water at azimuth 233° with a 32 mm lens; the sun sits just above the opposite
-  rim in dusk, so the town reads in silhouette with window and lamp light. The survey plate is
-  orthographic over 4.2 km with a uniformly scattered forest.
+- **The real lake.** Version 2 drew a fictional crater lake in Gifu. Version 3 rebuilds the place the
+  fictional one was modelled on — **Lake Suwa (諏訪湖), Nagano Prefecture** — entirely from measured
+  data. Nothing in the plates is drawn by hand any more.
+- **Real height field.** AWS Mapzen *Terrarium* terrain tiles, z14, 504 tiles stitched into a
+  5376 × 6144 float32 grid at 7.72 m/px over lon 137.944–138.472 / lat 35.960–36.333. A second z12
+  download (375 tiles, 197 × 118 km) supplies the real skyline out to 90 km.
+- **Real ground.** Bing aerial imagery at z13/z15/z16 composited into an 8192 × 8192 texture over the
+  22.5 × 20 km region of interest (2.7 m/px), higher zoom taking priority inside its footprint.
+- **Real shoreline.** The lake is the connected component of the height field below 757 m containing the
+  lake centre. It measures **12.19 km²** against the published 12.2 km², centroid **36.0490 °N,
+  138.0850 °E** against the published 36.04917 °N, 138.08528 °E. The water surface is a mesh
+  triangulated from the resulting 179-point polygon, not a masked plane.
+- **Real buildings.** Roof footprints detected in the aerial photograph by hue separation (vegetation /
+  water / built structure), rectangular connected-component labelling and splitting of elongated blobs:
+  **43,188 footprints** with their true median roof colour, drawn as one instanced mesh.
+- **Real skyline.** Maximum elevation angle per azimuth in four distance bands (7–16 / 16–32 / 32–56 /
+  56–90 km) turned into four ridge lines with aerial perspective.
+- **New renderer.** three.js r160 on WebGL2 replaces Blender Cycles, so the plates are produced
+  headlessly in Chromium (SwiftShader, no GPU) with custom sky, water, skyline and building shaders,
+  UnrealBloom, ACES tone mapping and a vignette / cool-shadow grade pass.
+- **New plates.** Dusk and day at 1600 × 900, survey at 1024 × 1024 (was 1280 × 720 and 1024 × 1024).
+  The survey is now a straight-down view of the real lake with north up, not an orthographic render of a
+  crater.
+- Copy, captions, alt text and the on-page data block now describe the real place and the real
+  measurements instead of the fictional crater.
 
 ### Added
-- `src/v2/` — the whole v2 pipeline (terrain, town layout, masks, texture downscale, sky
-  preparation, comet, Blender scene modules) and `fetch_assets.py`, which downloads the CC0 Poly Haven
-  assets the build needs.
-- `src/v1/` — the first-generation scripts, kept for reference.
+- `src/v3/` — the whole v3 pipeline: terrain download, imagery mosaics, scene bundle, building
+  detection, shoreline extraction, skyline profiles, the three.js scene and the headless renderer.
 
-### Validation
-- `node projects/itomori-lake/tests/smoke.mjs`: scripts parse, pause shim is the first head element,
-  three local webp plates exist and stay under budget, no network references, interaction hooks
-  present, embed loader declares its kind and entry.
-- `node scripts/quality-gate.mjs`: entry page well under the 400 KB budget, no CDN, required files
-  present.
-- Renders and the viewer checked in headless Chromium at card and opened sizes.
-
-## 1.0.0 — 2026-12-30
+### Notes
+- The aerial imagery is © Microsoft and is used here for a non-commercial reconstruction. Replace it
+  before any commercial use.

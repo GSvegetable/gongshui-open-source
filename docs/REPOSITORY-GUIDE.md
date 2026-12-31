@@ -38,7 +38,7 @@ This repository is the source of truth for the independently developed works dis
 | 27 | Chernobyl Corridor | `projects/chernobyl-corridor/` | `/chernobyl-corridor/`; 2.0 at `/chernobyl-corridor/versions/2.0/`, 3.0 at `/chernobyl-corridor/versions/3.0/` | 1.0.0 - 3.0 (photo level 2, default) |
 | 28 | Cold Kindling | `projects/coldfire/` | `/coldfire/` | 2.0.0 |
 | 29 | Gaze · Eye of Characters | `projects/gaze-eye/` | `/gaze-eye/` | 1.0.0 |
-| 30 | Itomori Lake | `projects/itomori-lake/` | `/itomori-lake/` | 1.0.0 |
+| 30 | Itomori Lake | `projects/itomori-lake/` | `/itomori-lake/` | 3.0.0 |
 
 The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js`, `work-commands.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
 
