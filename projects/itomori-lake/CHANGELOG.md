@@ -1,37 +1,39 @@
 # Changelog
 
-## 3.0.0 — 2026-12-31
+## 4.0.0 — 2027-01-01
 
 ### Changed
-- **The real lake.** Version 2 drew a fictional crater lake in Gifu. Version 3 rebuilds the place the
-  fictional one was modelled on — **Lake Suwa (諏訪湖), Nagano Prefecture** — entirely from measured
-  data. Nothing in the plates is drawn by hand any more.
-- **Real height field.** AWS Mapzen *Terrarium* terrain tiles, z14, 504 tiles stitched into a
-  5376 × 6144 float32 grid at 7.72 m/px over lon 137.944–138.472 / lat 35.960–36.333. A second z12
-  download (375 tiles, 197 × 118 km) supplies the real skyline out to 90 km.
-- **Real ground.** Bing aerial imagery at z13/z15/z16 composited into an 8192 × 8192 texture over the
-  22.5 × 20 km region of interest (2.7 m/px), higher zoom taking priority inside its footprint.
-- **Real shoreline.** The lake is the connected component of the height field below 757 m containing the
-  lake centre. It measures **12.19 km²** against the published 12.2 km², centroid **36.0490 °N,
-  138.0850 °E** against the published 36.04917 °N, 138.08528 °E. The water surface is a mesh
-  triangulated from the resulting 179-point polygon, not a masked plane.
-- **Real buildings.** Roof footprints detected in the aerial photograph by hue separation (vegetation /
-  water / built structure), rectangular connected-component labelling and splitting of elongated blobs:
-  **43,188 footprints** with their true median roof colour, drawn as one instanced mesh.
-- **Real skyline.** Maximum elevation angle per azimuth in four distance bands (7–16 / 16–32 / 32–56 /
-  56–90 km) turned into four ridge lines with aerial perspective.
-- **New renderer.** three.js r160 on WebGL2 replaces Blender Cycles, so the plates are produced
-  headlessly in Chromium (SwiftShader, no GPU) with custom sky, water, skyline and building shaders,
-  UnrealBloom, ACES tone mapping and a vignette / cool-shadow grade pass.
-- **New plates.** Dusk and day at 1600 × 900, survey at 1024 × 1024 (was 1280 × 720 and 1024 × 1024).
-  The survey is now a straight-down view of the real lake with north up, not an orthographic render of a
-  crater.
-- Copy, captions, alt text and the on-page data block now describe the real place and the real
-  measurements instead of the fictional crater.
+- **The plates are gone; the scene is the work.** Version 3 shipped three rendered plates (dusk, day,
+  survey) and a cross-fade. Version 4 replaces them with a real-time WebGL2 scene: the picture is
+  drawn from the same measured data every frame, and the survey plate is removed entirely.
+- **No text on the picture.** The title, subtitle, data block, plate tabs, captions and hint are all
+  gone. Nothing but the scene is on the canvas; the only chrome is a two-pixel loading line.
+- **The dusk / daylight switch moved to the host.** It is driven over `postMessage` from the work's
+  detail panel on 宫水.com and no longer lives on the artwork. The transition is continuous: over
+  1.4 s the sun's azimuth and altitude, the three sky colour bands, haze, fog, exposure, bloom, the
+  water's deep and shallow colour and every window light cross-fade — nothing is rebuilt, so the
+  picture never flickers. The scene reports its mode back to the host so the buttons stay in sync.
+- **The camera is yours.** Drag to look around (yaw and pitch), W A S D or the arrow keys to walk
+  inside a 170 m radius around the start, Q / E to rise and drop, Shift to move faster, wheel or pinch
+  to zoom between 20° and 70°. The eye height follows the terrain under it, and the position is
+  clamped so you can never leave the scene.
 
 ### Added
-- `src/v3/` — the whole v3 pipeline: terrain download, imagery mosaics, scene bundle, building
-  detection, shoreline extraction, skyline profiles, the three.js scene and the headless renderer.
+- **A three-layer ground stack.** One texture cannot be sharp at 40 m and at 7 km at once, so the
+  ground is now three textures blended by world position inside the terrain shader: far (2048 px over
+  the whole 22.5 × 20 km ROI, 11 m/px), mid (3072 px over the 12.4 × 8.7 km z17 window that holds the
+  whole basin, 4 m/px) and near (2048 px over 1.2 km around the viewpoint, rebuilt from freshly
+  downloaded **z18 tiles at their native 0.48 m/px**). The nearest ground is no longer a blur.
+- **Buildings wear the photograph.** The instanced roofs now sample the same ground stack, so each
+  box carries the actual pixels of that roof instead of a flat averaged colour, and the walls are
+  derived from it.
+- `window.Itomori` (`setMode`, `toggle`, `reset`, `state`) and the `itomori:mode` /
+  `itomori:command` message protocol for the host page.
+- `src/v4/` — the ground-stack builder (z18 download + the three textures) and the live scene.
+
+### Removed
+- `assets/day.webp` and `assets/map.webp` — the plates they belonged to no longer exist.
+  `assets/dusk.webp` stays as the still frame shown when WebGL2 is unavailable.
 
 ### Notes
 - The aerial imagery is © Microsoft and is used here for a non-commercial reconstruction. Replace it

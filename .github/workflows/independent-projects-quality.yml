@@ -230,8 +230,19 @@ jobs:
           test -s projects/itomori-lake/README.md
           test -s projects/itomori-lake/CHANGELOG.md
           test -s projects/itomori-lake/assets/dusk.webp
-          test -s projects/itomori-lake/assets/day.webp
-          test -s projects/itomori-lake/assets/map.webp
+          test -s projects/itomori-lake/app/main.js
+          test -s projects/itomori-lake/app/scene.js
+          test -s projects/itomori-lake/app/controls.js
+          test -s projects/itomori-lake/app/presets.js
+          test -s projects/itomori-lake/vendor/three/three.module.min.js
+          test -s projects/itomori-lake/data/ground_far.webp
+          test -s projects/itomori-lake/data/ground_mid.webp
+          test -s projects/itomori-lake/data/ground_near.webp
+          test -s projects/itomori-lake/data/buildings.bin
+          test -s projects/itomori-lake/data/grid.f32
+          test -s projects/itomori-lake/data/lake_poly.json
+          test -s projects/itomori-lake/data/far_ridge.json
+          test -s projects/itomori-lake/data/meta.json
           grep -q "pause-shim.js" projects/itomori-lake/index.html
           grep -q "itomori-lake" projects/itomori-lake/embed.js
           node projects/itomori-lake/tests/smoke.mjs

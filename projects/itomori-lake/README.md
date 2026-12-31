@@ -6,42 +6,51 @@ The lake from Makoto Shinkai's *Your Name* is a fictional crater lake in Gifu. T
 modelled on is real: **Lake Suwa (諏訪湖)** in Nagano Prefecture, Japan — a long, shallow, glacial
 lake in a basin ringed by mountains, with the towns of Suwa and Okaya pressed against its shore.
 
-Version 3 stops drawing the lake and rebuilds the real one. Every surface in the three plates comes
-from measured data: the height field is a public-domain terrain model, the ground is an aerial
-photograph of the actual basin, the shoreline is the boundary the water actually floods, the
-43,188 buildings are footprints detected in that photograph, and the mountain ranges behind the lake
-are the real skyline of the Japanese Alps, 90 km out. The plates are then rendered in real time —
-three.js on WebGL2 — with a procedural dusk sky, a sky-reflecting water surface, window light that
-switches on across the towns, and the sun's glitter path lying on the lake.
+Version 4 stops drawing pictures of the lake and rebuilds the real one as a **live, walkable scene**.
+Every surface comes from measured data: the height field is a public-domain terrain model, the ground
+is an aerial photograph of the actual basin, the shoreline is the boundary the water actually floods,
+the 43,188 buildings are footprints detected in that photograph, and the mountain ranges behind the
+lake are the real skyline of the Japanese Alps, 90 km out. three.js on WebGL2 renders it at run time
+with a procedural dusk sky, a sky-reflecting water surface, window light that switches on across the
+towns, and the sun's glitter path lying on the lake.
 
 | | |
 |---|---|
 | Live demo | <https://gsvegetable.github.io/gongshui-open-source/itomori-lake/> |
 | Source | <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/itomori-lake> |
-| Version | 3.0.0 |
+| Version | 4.0.0 |
 | License | [MIT](LICENSE) |
 
-## Plates
+## The scene
 
-| # | Plate | What it is | File |
-|---|---|---|---|
-| 01 | 黄昏 Dusk | The real Lake Suwa at blue hour from the eastern slope above Okaya. The sun is 1.6° above the ridge to the west-north-west — over the Yatsugatake massif — and lays a glitter path across the water. Window lights come up along both shores; the far ranges fall away into layered blue haze | `assets/dusk.webp` 1600 × 900 |
-| 02 | 白昼 Day | The same camera under a summer afternoon sun: the true shoreline, the town blocks of Okaya and Suwa, the paddy fields on the eastern shore and the mountains behind | `assets/day.webp` 1600 × 900 |
-| 03 | 俯瞰 Survey | Straight down from 8 km up, north up: the real lake outline, the dense town on the west shore, the fields and forest on the east | `assets/map.webp` 1024 × 1024 |
+There is no text on the picture — no title, no captions, no numbers, no buttons. The scene is the
+whole work, and the only chrome is a two-pixel loading line that disappears once the data is in.
 
-## Play
+The camera stands on the eastern slope above Okaya, 16 m above the ground, looking west-north-west
+across the lake towards the Yatsugatake massif. The sun sits 1.6° above that ridge, laying a glitter
+path over the water; the towns on both shores light their windows; the far ranges fall away into
+layered blue haze.
+
+## How to play
 
 | Action | Result |
 |---|---|
-| Drag left / right | The three plates cross-fade continuously under your finger and snap to the nearest one on release; vertical drags still scroll the page |
-| Tap the picture | Advance to the next plate (dusk → day → survey → dusk) |
-| Bottom tabs | Jump straight to a plate |
-| ← → or 1 2 3 | Same, from the keyboard |
+| Drag | Look around: left / right is yaw, up / down is pitch |
+| W A S D, arrow keys | Walk inside a small area around the viewpoint (170 m radius) |
+| Q / E, Shift | Drop / rise, and walk faster |
+| Wheel, pinch | Zoom the field of view (20°–70°) |
+| 1 / 2 | Dusk / daylight, from the keyboard |
 
-Every plate has a very slow drift (a few percent of scale over half a minute) so the picture never
-looks frozen. `prefers-reduced-motion` turns the drift and the easing off. A one-line hint at the top
-fades out after the first gesture. The page exposes `window.Itomori` (`go`, `next`, `prev`, `state`)
-for tests.
+The **dusk / daylight switch lives in the host page** — the detail panel of 糸守湖 on 宫水.com, next
+to the description. It drives the scene through `postMessage`, and the transition is continuous:
+over 1.4 s the sun's azimuth and altitude, the sky's three colour bands, the haze, the fog, the
+exposure, the bloom, the water's deep and shallow colour and every window light cross-fade from one
+mode to the other — nothing is rebuilt, so the picture never flickers. The scene reports its current
+mode back to the host, so the buttons always match what you see.
+
+The page exposes `window.Itomori` (`setMode`, `toggle`, `reset`, `state`) for tests, and
+answers `{ type: 'itomori:mode' }` / `{ type: 'itomori:command', command: 'reset' }` messages
+from its host.
 
 ## How it was made
 
@@ -49,52 +58,53 @@ for tests.
 
 - **Height field** — AWS *Mapzen Terrain Tiles* (Terrarium encoding), z14 over
   lon 137.944 – 138.472 / lat 35.960 – 36.333: 504 tiles stitched into a **5376 × 6144** float32 grid at
-  **7.72 m/px**. A second, coarser download (z12, 375 tiles, 30.9 m/px) covers a 197 × 118 km window so
-  the real skyline out to 90 km is available.
-- **Ground** — Bing aerial imagery at z13, z15 and z16, composited into one **8192 × 8192** texture over
-  the 22.5 × 20 km region of interest (2.7 m/px), with the higher-zoom level taking priority inside its
-  own footprint.
-- **Lake** — the water surface in the terrain model is a perfectly flat plateau, so the lake boundary is
-  found by flooding the height field below 757 m and keeping the connected component that contains the
-  lake centre. It measures **12.19 km²** against the published 12.2 km², with its centroid at
+  **7.72 m/px**, downsampled to the 449 × 400 grid the scene uses. A second, coarser download (z12,
+  375 tiles, 30.9 m/px) covers a 197 × 118 km window so the real skyline out to 90 km is available.
+- **Ground** — Bing aerial imagery, three layers deep, because one texture cannot be sharp at
+  40 m and at 7 km at the same time:
+  - **far** — 2048 px over the whole 22.5 × 20 km region of interest (11 m/px), z13/z15/z16/z17
+    composited with the higher zoom taking priority;
+  - **mid** — 3072 px over the 12.4 × 8.7 km z17 window that holds the entire lake basin (4 m/px);
+  - **near** — 2048 px over a 1.2 km window around the viewpoint, built from **z18 tiles at their
+    native 0.48 m/px** (0.59 m/px), so the ground you are standing on is not a blur.
+  The three are blended by world position inside the terrain shader, and the **buildings sample the
+  same stack**, so a roof carries the actual pixels of that roof from the photograph.
+- **Lake** — the water surface in the terrain model is a perfectly flat plateau, so the lake boundary
+  is found by flooding the height field below 757 m and keeping the connected component that contains
+  the lake centre. It measures **12.19 km²** against the published 12.2 km², with its centroid at
   **36.0490 °N, 138.0850 °E** against the published 36.04917 °N, 138.08528 °E. The 179-point shoreline
-  polygon that the water surface is built from is derived from that same flood.
-- **Buildings** — every roof in the aerial photograph, found by separating vegetation (green dominant),
-  water (blue dominant) and built structure (neutral or red-brown, low saturation) in hue space, then
-  labelling the remaining pixels into rectangles and splitting elongated blobs into individual blocks:
-  **43,188 footprints** with their true median roof colour, placed on the terrain and given a height
-  from their real footprint area.
+  is triangulated into the water mesh — not a masked plane.
+- **Buildings** — roof footprints detected in the aerial photograph by hue separation (vegetation /
+  water / built structure), rectangular connected-component labelling and splitting of elongated
+  blobs: **43,188 footprints**, drawn as one instanced mesh with per-window lights at dusk.
+- **Skyline** — maximum elevation angle per azimuth in four distance bands (7–16 / 16–32 / 32–56 /
+  56–90 km) turned into four ridge lines with aerial perspective.
 
-### Rendering
+### Renderer
 
-- **three.js r160 on WebGL2**, headless through Playwright + Chromium with the SwiftShader backend, so the
-  whole pipeline runs on a CPU with no GPU.
-- **Sky** — a procedural dome: a blue-hour gradient whose warm band is keyed to the azimuth of the sun
-  (not the whole horizon), two layers of fbm cirrus and altostratus on a perspective-projected plane, a
-  tight solar glow and a small solar disc. The same function is called from the water shader, so the
-  lake reflects the same sky — clouds included.
-- **Water** — the lake polygon triangulated into a flat mesh at 757 m, shaded with a Fresnel blend
-  between deep water and the reflected sky, plus a specular glitter path toward the sun.
-- **Far ranges** — for each of 720 azimuths, the maximum elevation angle found in the z12 height field
-  inside four distance bands (7–16, 16–32, 32–56, 56–90 km). Each band becomes a ridge line, tinted
-  progressively lighter and bluer with distance for aerial perspective.
-- **Town** — one instanced draw call for all 43,188 buildings. The fragment shader derives a window
-  grid from the instance size, decides per window whether it is lit from a per-building hash, and adds
-  a flickering warm light to the dusk plate.
-- **Grade** — ACES filmic tone mapping, a bloom pass for the window lights and the sun, and a final pass
-  with a vignette, a cool shadow tint and a small black lift.
+three.js r160 on WebGL2, with the library and the four post-processing passes it needs vendored
+into `vendor/three/` — the work pulls nothing from the network. Custom sky and water shaders share
+one function, so the lake reflects the clouds as well as the colour; the water is a mesh
+triangulated from the real shoreline, mixing deep and shallow colour by Fresnel with the sun's
+glitter path on top; the ridges are four curtains of real skyline; the towns are one instanced draw
+of 43,188 boxes whose roofs are projected from the photograph; then UnrealBloom, ACES tone mapping
+and a vignette / cool-shadow grade.
+
+### Interaction
+
+A small rig owns the camera: yaw and pitch from pointer drag, translation on the horizontal plane
+from the keyboard, clamped to a 170 m radius around the start so you can never leave the scene, with
+the eye height following the terrain under it. The host's pause protocol still works — the shared
+shim freezes the frame loop when a work scrolls out of view.
 
 ## Rebuild
 
-Needs Python 3 with numpy, scipy and Pillow, Node 18+ with `three` installed, and Playwright with a
-Chromium build. All downloads are public; the aerial imagery is the only licensed input.
-
 ```bash
-cd projects/itomori-lake/src/v3
+# 0. python3 -m venv .venv && . .venv/bin/activate && pip install numpy pillow
 
-# 1. terrain model (AWS Mapzen Terrarium, public domain)
-python3 data/scan.py 14                                   # → data/h14.npy, data/h14.json
-python3 data/far_dem.py                                  # → data/far12.npy, data/far12.json
+# 1. terrain height field (AWS Terrarium)
+python3 data/terr.py                                   # → data/h14.npy, data/h14.json
+python3 data/far_dem.py                                # → data/far12.npy, data/far12.json
 
 # 2. aerial imagery (Bing) and its mosaics
 python3 data/fetch_bing.py
@@ -103,19 +113,14 @@ python3 data/fetch_bing2.py 15 35.98690 36.13787 137.96631 138.20801
 python3 data/fetch_bing2.py 13 35.96022 36.35053 138.03223 138.47168
 
 # 3. scene bundle
-python3 data/prep_scene.py                               # → ground.jpg, grid, buildings
-python3 data/detect2.py                                  # → 43,188 building footprints
-python3 data/fix_scene.py                                # → grid.f32 + filled lake mask
-python3 data/lake_poly.py                                # → lake_poly.json (179-point shoreline)
-python3 data/far_ridge.py                                # → far_ridge.json (4 skyline bands)
-python3 data/tex8k.py                                    # → 8192² ground texture
+python3 data/prep_scene.py                             # → ground.jpg, grid, buildings
+python3 data/detect2.py                                # → 43,188 building footprints
+python3 data/fix_scene.py                              # → grid.f32 + filled lake mask
+python3 data/lake_poly.py                              # → lake_poly.json (179-point shoreline)
+python3 data/far_ridge.py                              # → far_ridge.json (4 skyline bands)
 
-# 4. render the three plates
-cd web && npm install three
-python3 shoot2.py dusk 1600 900 renders/final_dusk.png
-python3 shoot2.py day  1600 900 renders/final_day.png
-python3 shoot2.py map  1024 1024 renders/final_map_sq.png
-python3 data/to_webp.py                                  # → assets/*.webp
+# 4. the three-layer ground stack (downloads z18 for the near window)
+python3 data/build_stack.py                            # → data/ground_{far,mid,near}.webp
 ```
 
 ## Credits
@@ -124,40 +129,34 @@ python3 data/to_webp.py                                  # → assets/*.webp
   field, public domain.
 - Bing aerial imagery — © Microsoft. Used here for a non-commercial reconstruction; replace it with
   imagery you have the rights to before publishing anything derived from it commercially.
-- The height field, the detected buildings and the scene are produced by the scripts in `src/v3/`.
+- The height field, the detected buildings and the scene are produced by the scripts in `src/v3/`
+  and `src/v4/`.
 
 ## 中文
 
 新海诚《你的名字》里的糸守湖是岐阜县一个虚构的火山口湖。它原型的地方是真的：**长野县諏訪湖**——
 一个被群山环抱的狭长冰蚀湖，诹访市和冈谷市就贴着湖岸住。
 
-3.0 版不再「画」这个湖，而是把真的那个重建出来。三张图版里的每一层都来自实测数据：高程场是
-AWS Mapzen Terrarium 公共地形瓦片（z14，5376 × 6144，7.72 米/像素）；地表是真实盆地的航拍影像，
-合成成 8192 × 8192 的贴图（2.7 米/像素）；岸线是按水位淹没高程场后取连通域得到的边界，
-量出 **12.19 平方公里**（官方 12.2），湖心在 **36.0490°N, 138.0850°E**（官方 36.04917°N, 138.08528°E）；
-**43,188 栋建筑**是直接从这张航拍影像里按色相分离、再做矩形连通域切分出来的真实屋顶轮廓；
-湖背后 90 公里的山脊线则来自另一份覆盖 197 × 118 公里的 z12 高程场——也就是日本阿尔卑斯真正的天际线。
+4.0 版不再「画」这个湖，而是把它重建成一块**能走进去的实时场景**。画面里的每一层都来自实测数据：
+高程场是 AWS Mapzen Terrarium 公共地形瓦片（z14，5376 × 6144，7.72 米/像素）；地表是真实盆地的
+航拍影像；岸线是按水位淹没高程场后取连通域得到的边界，量出 **12.19 平方公里**（官方 12.2），
+湖心在 **36.0490°N, 138.0850°E**（官方 36.04917°N, 138.08528°E）；**43,188 栋建筑**是直接从这张航拍
+影像里按色相分离、再做矩形连通域切分出来的真实屋顶轮廓；湖背后 90 公里的山脊线来自另一份覆盖
+197 × 118 公里的 z12 高程场——也就是日本阿尔卑斯真正的天际线。
 
-渲染换成 **three.js r160 + WebGL2**，用 Playwright + Chromium 的 SwiftShader 后端在纯 CPU 上跑：
-天空是程序化的蓝调渐变，暖色带只贴着太阳的方位角展开，两层 fbm 卷云铺在透视投影的平面上——
-同一段着色器函数也被水面调用，所以湖里连云一起反射；水面是按真实岸线三角化出来的平面，
-菲涅耳混合深水与天空，外加一条朝阳的粼光带；远山按四个距离带各自求出 720 个方位角上的最大仰角，
-逐层做空气透视；镇子是 43,188 栋楼的一次实例化绘制，窗格由实例尺寸推导、逐窗按哈希决定亮不亮；
-最后是 ACES 色调映射、窗灯与太阳的辉光，以及带暗角和冷色阴影的收尾调色。
+地表按远近分成三层贴图：远景 2048² 铺满 22.5 × 20 公里（11 米/像素），中景 3072² 覆盖 z17 的
+12.4 × 8.7 公里窗口（4 米/像素），近景是视点周围 1.2 公里、用 **z18 原生 0.48 米/像素**重新下载
+拼出来的 2048²（0.59 米/像素）。三层在地形着色器里按世界坐标混合，**建筑也采样同一套贴图**，
+所以每一栋楼的屋顶就是照片里那片屋顶的像素。
 
-三张图版：
+交互：拖动画面上下左右转视角，WASD 或方向键在视点周围 170 米内自由走动，Q / E 升降，Shift 加速，
+滚轮和双指变焦。**黄昏 / 白昼的切换按钮放在宿主页面**——宫水.com 上糸守湖的详情面板里，
+通过 `postMessage` 驱动：1.4 秒里太阳的方位角与高度角、天空的三段颜色、霾、雾、曝光、辉光、
+水面的深浅色和每一扇窗灯一起连续换过去，中间不重建任何东西，所以画面不会闪。作品页会用
+`itomori:state` 把当前模式回传，按钮状态永远和画面一致。
 
-| # | 图版 | 内容 | 文件 |
-|---|---|---|---|
-| 01 | 黄昏 | 东岸山腰俯瞰真实的諏訪湖：太阳在西偏北八ヶ岳方向的山脊后 1.6°，湖面拖出一条粼光带，两岸町屋的窗灯陆续亮起，远山退成一层层蓝调剪影 | `assets/dusk.webp` 1600 × 900 |
-| 02 | 白昼 | 同一机位的夏日午后：真实岸线、冈谷与诹访的町屋、东岸的水田与背后的山脉 | `assets/day.webp` 1600 × 900 |
-| 03 | 俯瞰 | 8 公里高空正下方、正北朝上：真实的湖岸线、西岸密排的町屋、东岸的水田与南面的森林 | `assets/map.webp` 1024 × 1024 |
-
-交互：左右拖动画面，三张图版会按手指位置连续交叉淡化、松手吸附到最近的一张（上下拖动仍然交给页面滚动）；
-轻点画面切到下一张；左下角三个标签可直接跳转；键盘 ← → 或 1 2 3 也可以。画面有极慢的漂移，
-系统开了「减少动态效果」时会关掉。页面暴露 `window.Itomori`（`go` / `next` / `prev` / `state`）供测试用。
-
-重建步骤与数据出处见上面的 Rebuild 一节。源码在 `src/v3/`。
+画面上没有任何文字：没有标题、没有说明、没有数字，也没有按钮，只剩一条两像素的载入进度线。
+重建步骤与数据出处见上面的 Rebuild 一节。源码在 `src/v3/` 与 `src/v4/`。
 
 素材出处：[AWS Terrain Tiles (Mapzen)](https://registry.opendata.aws/terrain-tiles/)（公共领域）；
 Bing 航拍影像 © Microsoft，此处用于非商业重建，商业发布前请替换成有权使用的影像。

@@ -251,8 +251,19 @@ jobs:
           test -s _site/itomori-lake/embed.js
           test -s _site/itomori-lake/index.html
           test -s _site/itomori-lake/assets/dusk.webp
-          test -s _site/itomori-lake/assets/day.webp
-          test -s _site/itomori-lake/assets/map.webp
+          test -s _site/itomori-lake/app/main.js
+          test -s _site/itomori-lake/app/scene.js
+          test -s _site/itomori-lake/app/controls.js
+          test -s _site/itomori-lake/app/presets.js
+          test -s _site/itomori-lake/vendor/three/three.module.min.js
+          test -s _site/itomori-lake/data/meta.json
+          test -s _site/itomori-lake/data/grid.f32
+          test -s _site/itomori-lake/data/buildings.bin
+          test -s _site/itomori-lake/data/lake_poly.json
+          test -s _site/itomori-lake/data/far_ridge.json
+          test -s _site/itomori-lake/data/ground_far.webp
+          test -s _site/itomori-lake/data/ground_mid.webp
+          test -s _site/itomori-lake/data/ground_near.webp
           test -s _site/dream-crossroad/index.html
           test -s _site/dream-crossroad/index.wasm
           test -s _site/dream-crossroad/index.pck
