@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="../_embed/pause-shim.js"></script>
+<script src="../_embed/work-commands.js"></script>
+<meta charset="UTF-8">
+<meta name="description" content="一盘薯条的 360° 展示：一根薯条是一整个场景的尺度，绕着它转一圈，看清每一面焦脆的棱和盐粒。">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>薯条 360°</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#fbfaf8}
+canvas{display:block;touch-action:none;cursor:grab}
+</style>
+</head>
+<body>
+<script src="../_embed/vendor/three.min.js"></script>
+<script>
+let seed=41;
+const rnd=(a=0,b=1)=>a+(seed=(seed*16807)%2147483647)/2147483647*(b-a);
+const {clamp,smoothstep:smooth}=THREE.MathUtils;
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V3(0,1,0);
+const hash=(x,y)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263)|0;
+  h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+function facet(x,y){
+  const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,b=hash(i+1,j),c=hash(i,j+1);
+  if(f+g<1){const a=hash(i,j);return a+(b-a)*f+(c-a)*g}
+  const d=hash(i+1,j+1);return d+(c-d)*(1-f)+(b-d)*(1-g);
+}
+const crumple=(x,y)=>facet(x*1.3+y*.6,y*1.3-x*.5)*.6+facet(x*3-y,y*3+x)*.3+facet(x*8,y*8)*.1;
+
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputEncoding=THREE.sRGBEncoding;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(22,1,.1,300);
+
+scene.add(new THREE.HemisphereLight(0xffffff,0xe3d0b6,.6));
+const light=(c,i,x,y,z)=>{const l=new THREE.DirectionalLight(c,i);l.position.set(x,y,z);scene.add(l);return l};
+const key=light(0xfff0da,.64,-5,11,8);
+key.target.position.set(0,3,0);scene.add(key.target);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0003;key.shadow.normalBias=.02;
+Object.assign(key.shadow.camera,{left:-5,right:5,top:5,bottom:-5});
+light(0xffffff,.15,7,3,5);
+light(0xffd9a0,.45,3,7,-8);
+
+/* ---------- 先排薯条: 互相推开, 不粘连不穿插 ---------- */
+const F=[],N=36;
+for(let i=0;i<N;i++){
+  const r=Math.sqrt((i+.5)/N),th=i*2.39996+rnd(-.35,.35);
+  const x=r*Math.cos(th)*1.85,z=r*Math.sin(th)*.72;
+  let L=rnd(3.6,5)-Math.abs(x)*.2;if(i%9===4)L*=.74;
+  const a=V3(x,rnd(.2,.5),z);
+  const d=V3(x*.17+rnd(-.15,.15)+(i%8===3?rnd(-.28,.28):0),1,z*.22+rnd(-.13,.13)).normalize();
+  F.push({a,b:a.clone().addScaledVector(d,L),L,w:rnd(.29,.38),y:a.y});
+}
+function near(A,B){
+  const u=A.b.clone().sub(A.a),v=B.b.clone().sub(B.a),r=A.a.clone().sub(B.a);
+  const a=u.dot(u),e=v.dot(v),f=v.dot(r),c=u.dot(r),b=u.dot(v),den=a*e-b*b;
+  let s=den>1e-6?clamp((b*f-c*e)/den,0,1):0,t=(b*s+f)/e;
+  if(t<0){t=0;s=clamp(-c/a,0,1)}else if(t>1){t=1;s=clamp((b-c)/a,0,1)}
+  return[s,t];
+}
+function hold(p,A,B,k){
+  const q=Math.hypot(p.x/A,p.z/B);
+  return q>1?V3((p.x/q-p.x)*k,0,(p.z/q-p.z)*k):V3(0,0,0);
+}
+for(let it=0;it<90;it++){
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+    const A=F[i],B=F[j],[s,t]=near(A,B),need=(A.w+B.w)*.62;
+    const n=A.a.clone().lerp(A.b,s).sub(B.a.clone().lerp(B.b,t));
+    let d=n.length();if(d>=need)continue;
+    if(d<1e-4)n.set(0,0,1);
+    n.setLength((need-d)*.45);n.y*=.15;
+    A.a.addScaledVector(n,1-s);A.b.addScaledVector(n,s);
+    B.a.addScaledVector(n,t-1);B.b.addScaledVector(n,-t);
+  }
+  F.forEach(f=>{
+    f.a.y=f.y;
+    const push=hold(f.a,2,.85,.5);f.a.add(push);f.b.add(push);
+    const s=clamp((3-f.a.y)/(f.b.y-f.a.y),.3,1);
+    f.b.add(hold(f.a.clone().lerp(f.b,s),2.15,1.05,.5/s));
+    f.b.sub(f.a).setLength(f.L).add(f.a);
+  });
+}
+
+/* ---------- 薯条材质: 逐像素的焦斑、气泡、颗粒 ---------- */
+const fryMat=new THREE.MeshStandardMaterial({roughness:.6});
+fryMat.extensions={derivatives:true};
+fryMat.onBeforeCompile=sh=>{
+  sh.vertexShader='attribute vec4 aInfo;varying vec4 vInfo;varying vec3 vP;varying float vH;\n'+
+    sh.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\nvInfo=aInfo;vP=position;vH=(modelMatrix*vec4(transformed,1.)).y;');
+  sh.fragmentShader=`varying vec4 vInfo;varying vec3 vP;varying float vH;
+float hs(vec3 p){p=fract(p*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+return mix(mix(mix(hs(i),hs(i+vec3(1,0,0)),f.x),mix(hs(i+vec3(0,1,0)),hs(i+vec3(1,1,0)),f.x),f.y),
+mix(mix(hs(i+vec3(0,0,1)),hs(i+vec3(1,0,1)),f.x),mix(hs(i+vec3(0,1,1)),hs(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fb(vec3 p){return vn(p)*.55+vn(p*2.1)*.3+vn(p*4.3)*.15;}
+`+sh.fragmentShader
+  .replace('#include <color_fragment>',`
+vec3 q=vP+vInfo.w;
+float n1=fb(q*vec3(4.,1.3,4.)),n2=fb(q*10.),n3=vn(q*38.);
+vec3 c=mix(vec3(.79,.43,.05),vec3(.91,.69,.23),smoothstep(.32,.68,n1));
+float toast=smoothstep(.55,.8,fb(q*vec3(3.,1.6,3.)+9.))*.65+vInfo.x*(.12+.6*n2)
+  +smoothstep(.86,1.,abs(vInfo.z*2.-1.))*.4;
+c=mix(c,vec3(.52,.18,.012),clamp(toast,0.,1.)*.8);
+c=mix(c,vec3(.95,.77,.34),smoothstep(.59,.74,n2)*.55);
+c*=.9+.2*n3;
+c=mix(c,mix(vec3(.91,.7,.28),vec3(.66,.29,.025),smoothstep(.45,.68,n2)),vInfo.y*.8);
+diffuseColor.rgb=c*mix(.52,1.,smoothstep(1.5,3.8,vH));`)
+  .replace('#include <roughnessmap_fragment>','float roughnessFactor=.46+.3*n1;')
+  .replace('#include <normal_fragment_maps>',`
+{float hh=n2*.042+n3*.006;vec3 sp=-vViewPosition,sx=dFdx(sp),sy=dFdy(sp);
+vec3 r1=cross(sy,normal),r2=cross(normal,sx);float det=dot(sx,r1);
+normal=normalize(abs(det)*normal-sign(det)*(dFdx(hh)*r1+dFdy(hh)*r2));}`)
+  .replace('#include <emissivemap_fragment>',`
+totalEmissiveRadiance+=diffuseColor.rgb*(.06+.24*pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.5));`);
+};
+
+const saltAt=[];
+F.forEach(f=>{
+  const dir=f.b.clone().sub(f.a).normalize(),L=f.L,w=f.w;
+  const g=new THREE.BoxGeometry(w,L,w*.9,8,44,8),pos=g.attributes.position,nor=g.attributes.normal;
+  const r=w*.14,h=V3(w/2-r,L/2-r,w*.45-r),p=V3(),info=[],s=rnd(0,9);
+  const bend=rnd(-.09,.09),twist=rnd(-.3,.3),s1=rnd(-.8,.8),s2=rnd(-.8,.8);
+  for(let i=0;i<pos.count;i++){
+    p.fromBufferAttribute(pos,i);
+    const inner=p.clone().clamp(h.clone().negate(),h),n=p.clone().sub(inner).normalize();
+    p.copy(inner).addScaledVector(n,r);
+    const t=p.y/L+.5;
+    info.push(Math.min(1,Math.abs(n.x*n.z)*2.2),smooth(Math.abs(n.y),.55,.95),t,s);
+    p.addScaledVector(n,(facet(p.y*8+p.x*7+s*9,p.z*9+p.y*2)-.5)*.022);
+    p.y+=p.x*(t>.5?s1:s2)*Math.pow(Math.abs(2*t-1),10);
+    p.x*=1+(facet(p.y*2.3+s*7,1)-.5)*.24;p.z*=1+(facet(p.y*2.3+s*7,5)-.5)*.24;
+    p.applyAxisAngle(UP,twist*(t-.5));n.applyAxisAngle(UP,twist*(t-.5));
+    p.x+=bend*Math.sin(t*Math.PI);
+    pos.setXYZ(i,p.x,p.y,p.z);nor.setXYZ(i,n.x,n.y,n.z);
+  }
+  g.setAttribute('aInfo',new THREE.Float32BufferAttribute(info,4));
+  const m=new THREE.Mesh(g,fryMat);
+  m.position.copy(f.a).add(f.b).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(UP,dir)
+    .multiply(new THREE.Quaternion().setFromAxisAngle(UP,rnd(0,6.28)));
+  m.castShadow=m.receiveShadow=true;scene.add(m);m.updateMatrixWorld();
+  for(let i=0;i<pos.count;i++){
+    if(rnd()>.006)continue;
+    p.fromBufferAttribute(pos,i).applyMatrix4(m.matrixWorld);
+    if(p.y>2.8)saltAt.push(p.clone());
+  }
+});
+const salt=new THREE.InstancedMesh(new THREE.TetrahedronGeometry(.017),
+  new THREE.MeshStandardMaterial({color:0xfffaf0,roughness:.25,emissive:0x555048}),saltAt.length);
+const o=new THREE.Object3D();
+saltAt.forEach((v,i)=>{o.position.copy(v);o.rotation.set(rnd(0,6),rnd(0,6),rnd(0,6));
+  o.scale.setScalar(rnd(.5,1.2));o.updateMatrix();salt.setMatrixAt(i,o.matrix)});
+scene.add(salt);
+
+/* ---------- 薄纸袋: 按薯条轮廓收紧包裹 ---------- */
+const pts=[];
+F.forEach(f=>{for(let k=0;k<=26;k++)pts.push({p:f.a.clone().lerp(f.b,k/26),r:f.w*.62})});
+const NP=48,phi=[...Array(NP)].map((_,k)=>k/NP*Math.PI*2);
+let rows=[...Array(41)].map((_,j)=>{
+  const y=Math.max(.4,j*.1),close=pts.filter(q=>Math.abs(q.p.y-y)<.22);
+  return phi.map(a=>{
+    const c=Math.cos(a),s=Math.sin(a);
+    return close.reduce((m,q)=>Math.max(m,q.p.x*c+q.p.z*s+q.r),Math.hypot(1.85*c,.6*s));
+  });
+});
+for(let it=0;it<4;it++)rows=rows.map((row,j)=>row.map((v,k)=>
+  Math.max(v,(rows[Math.max(0,j-1)][k]+rows[Math.min(40,j+1)][k])/2)));
+function radius(th,y){
+  const j=clamp(y*10,0,39.99),i=Math.floor(j),f=j-i;
+  let r=9;
+  for(let k=0;k<NP;k++){
+    const c=Math.cos(th-phi[k]);
+    if(c>.2)r=Math.min(r,(rows[i][k]*(1-f)+rows[i+1][k]*f)/c);
+  }
+  return r;
+}
+function tex(w,h,draw,color=true){
+  const c=document.createElement('canvas');c.width=w;c.height=h;
+  draw(c.getContext('2d'),w,h);
+  const t=new THREE.CanvasTexture(c);t.anisotropy=8;
+  if(color)t.encoding=THREE.sRGBEncoding;
+  return t;
+}
+const fibre=tex(1024,384,(g,W,H)=>{
+  g.fillStyle='#fdfcf9';g.fillRect(0,0,W,H);
+  for(let i=0;i<9000;i++){
+    g.fillStyle=`rgba(150,128,100,${rnd(.03,.14)})`;g.fillRect(rnd(0,W),rnd(0,H),rnd(.6,3),.8);
+  }
+});
+const creases=tex(1024,384,(g,W,H)=>{
+  const z=new Float32Array(W*H);
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++)z[y*W+x]=crumple(x/W*13,y/H*3.6);
+  const img=g.createImageData(W,H),at=(x,y)=>z[clamp(y,0,H-1)*W+clamp(x,0,W-1)];
+  for(let y=0;y<H;y++)for(let x=0;x<W;x++){
+    const dx=(at(x+1,y)-at(x-1,y))*39*.075,dy=(at(x,y+1)-at(x,y-1))*53*.075;
+    const l=Math.hypot(dx,dy,1);
+    img.data.set([(-dx/l*.5+.5)*255,(dy/l*.5+.5)*255,(1/l*.5+.5)*255,255],(y*W+x)*4);
+  }
+  g.putImageData(img,0,0);
+},false);
+{
+  const NT=260,NR=96,p=[],uv=[],col=[],idx=[],foot=[];
+  for(let j=0;j<=NR;j++)for(let i=0;i<=NT;i++){
+    const v=j/NR,th=Math.PI-(i%NT)/NT*Math.PI*2,c=Math.cos(th),s=Math.sin(th);
+    const top=2.75+.55*c*c+(s<0?.55*s*s:0)+(facet(c*5+20,s*5+20)-.5)*.16;
+    const y=v*top;
+    const R=radius(th,y)*(1+.09*Math.pow(1-v,4)+.02*Math.pow(v,8))+.04
+      +crumple(c*3+s,y*1.4)*.07*smooth(v,0,.1);
+    const x=R*c,z=R*s;
+    p.push(x,y,z);uv.push(i/NT,v);
+    let d=9;
+    for(const q of pts)d=Math.min(d,Math.hypot(x-q.p.x,y-q.p.y,z-q.p.z)-q.r);
+    const oil=(1-smooth(d,.03,.26))*(.3+.7*smooth(facet(x*3+z*2,y*2.2),.25,.8));
+    const spot=smooth(facet(x*2.1+z*3,y*2.1),.66,.92)*(1-v);
+    col.push(1,1-oil*.17-spot*.1,1-oil*.46-spot*.28);
+    if(j===0&&i<NT)foot.push(new THREE.Vector2(x,z));
+    if(j<NR&&i<NT){const a=j*(NT+1)+i;idx.push(a,a+1,a+NT+1,a+1,a+NT+2,a+NT+1)}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+  g.setIndex(idx);g.computeVertexNormals();
+  const n=g.attributes.normal;
+  for(let j=0;j<=NR;j++){
+    const a=j*(NT+1),b=a+NT,m=V3(n.getX(a)+n.getX(b),n.getY(a)+n.getY(b),n.getZ(a)+n.getZ(b)).normalize();
+    n.setXYZ(a,m.x,m.y,m.z);n.setXYZ(b,m.x,m.y,m.z);
+  }
+  const paper=new THREE.MeshStandardMaterial({color:0xf7f4ef,map:fibre,normalMap:creases,
+    vertexColors:true,roughness:.8,side:THREE.DoubleSide,emissive:0x151413});
+  const bag=new THREE.Mesh(g,paper);bag.receiveShadow=true;scene.add(bag);
+  const cap=new THREE.ShapeGeometry(new THREE.Shape(foot));
+  cap.rotateX(Math.PI/2);cap.translate(0,.01,0);
+  scene.add(new THREE.Mesh(cap,new THREE.MeshStandardMaterial({color:0xe2dbd0,side:THREE.DoubleSide})));
+}
+
+/* ---------- 接触阴影和手势 ---------- */
+const shade=tex(512,256,g=>{
+  g.translate(256,128);g.scale(1,.42);
+  const q=g.createRadialGradient(0,0,60,0,0,250);
+  q.addColorStop(0,'rgba(100,78,55,.5)');q.addColorStop(.7,'rgba(100,78,55,.2)');
+  q.addColorStop(1,'rgba(100,78,55,0)');
+  g.fillStyle=q;g.beginPath();g.arc(0,0,250,0,7);g.fill();
+});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(7,3.6),
+  new THREE.MeshBasicMaterial({map:shade,transparent:true,depthWrite:false}));
+floor.rotation.x=-Math.PI/2;floor.position.y=-.02;scene.add(floor);
+
+let az=-.12,el=.14,zoom=1,base=25,last=0;
+const dom=renderer.domElement,touch=new Map();
+const gap=()=>{const[a,b]=[...touch.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+dom.onpointerdown=e=>{dom.setPointerCapture(e.pointerId);
+  touch.set(e.pointerId,{x:e.clientX,y:e.clientY});last=performance.now()};
+dom.onpointermove=e=>{
+  const p=touch.get(e.pointerId);if(!p)return;
+  const before=touch.size===2?gap():0,dx=e.clientX-p.x,dy=e.clientY-p.y;
+  p.x=e.clientX;p.y=e.clientY;
+  if(touch.size===1){az-=dx*.008;el=clamp(el+dy*.006,-.08,1.52)}
+  else if(touch.size===2)zoom=clamp(zoom*before/(gap()||1),.35,1.7);
+  last=performance.now();
+};
+dom.onpointerup=dom.onpointercancel=e=>touch.delete(e.pointerId);
+dom.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*(1+e.deltaY*.001),.35,1.7)},{passive:false});
+function resize(){
+  renderer.setSize(innerWidth,innerHeight);
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  const t=Math.tan(11*Math.PI/180);
+  base=Math.max(3.7/t,3.1/(t*camera.aspect));
+}
+addEventListener('resize',resize);resize();
+renderer.setAnimationLoop(now=>{
+  if(!touch.size&&now-last>5000)az+=.0025;
+  const d=base*zoom;
+  camera.position.set(d*Math.cos(el)*Math.sin(az),2.7+d*Math.sin(el),d*Math.cos(el)*Math.cos(az));
+  camera.lookAt(0,2.7,0);
+  renderer.render(scene,camera);
+});
+</script>
+</body>
+</html>

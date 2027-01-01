@@ -22,6 +22,9 @@ on:
       - "projects/coldfire/**"
       - "projects/gaze-eye/**"
       - "projects/itomori-lake/**"
+      - "projects/mahogany-cabinet/**"
+      - "projects/pixel-fridge-magnet/**"
+      - "projects/fries/**"
       - ".github/workflows/independent-projects-quality.yml"
   push:
     branches: [main]
@@ -45,6 +48,9 @@ on:
       - "projects/coldfire/**"
       - "projects/gaze-eye/**"
       - "projects/itomori-lake/**"
+      - "projects/mahogany-cabinet/**"
+      - "projects/pixel-fridge-magnet/**"
+      - "projects/fries/**"
       - ".github/workflows/independent-projects-quality.yml"
 
 permissions:
@@ -106,6 +112,9 @@ jobs:
           node --check projects/coldfire/js/main.js
           node --check projects/gaze-eye/embed.js
           node --check projects/itomori-lake/embed.js
+          node --check projects/mahogany-cabinet/embed.js
+          node --check projects/pixel-fridge-magnet/embed.js
+          node --check projects/fries/embed.js
       - name: Check standalone project entry points
         run: |
           test -s projects/contributors-globe/index.html
@@ -249,3 +258,24 @@ jobs:
           grep -q "pause-shim.js" projects/itomori-lake/index.html
           grep -q "itomori-lake" projects/itomori-lake/embed.js
           node projects/itomori-lake/tests/smoke.mjs
+          test -s projects/mahogany-cabinet/index.html
+          test -s projects/mahogany-cabinet/README.md
+          test -s projects/mahogany-cabinet/CHANGELOG.md
+          test -s projects/mahogany-cabinet/versions/2.0/index.html
+          grep -q "pause-shim.js" projects/mahogany-cabinet/index.html
+          grep -q "mahogany-cabinet" projects/mahogany-cabinet/embed.js
+          node projects/mahogany-cabinet/tests/smoke.mjs
+          test -s projects/pixel-fridge-magnet/index.html
+          test -s projects/pixel-fridge-magnet/README.md
+          test -s projects/pixel-fridge-magnet/CHANGELOG.md
+          test -s projects/pixel-fridge-magnet/versions/2.0/index.html
+          grep -q "pause-shim.js" projects/pixel-fridge-magnet/index.html
+          grep -q "pixel-fridge-magnet" projects/pixel-fridge-magnet/embed.js
+          node projects/pixel-fridge-magnet/tests/smoke.mjs
+          test -s projects/fries/index.html
+          test -s projects/fries/README.md
+          test -s projects/fries/CHANGELOG.md
+          test -s projects/fries/versions/2.0/index.html
+          grep -q "pause-shim.js" projects/fries/index.html
+          grep -q "fries" projects/fries/embed.js
+          node projects/fries/tests/smoke.mjs

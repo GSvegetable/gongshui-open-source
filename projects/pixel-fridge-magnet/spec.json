@@ -1,0 +1,19 @@
+{
+  "slug": "pixel-fridge-magnet",
+  "title": "像素冰箱贴 · Pixel Fridge Magnets",
+  "delivery": "single-html",
+  "entry": "versions/2.0/index.html",
+  "sources": [
+    "index.html",
+    "versions/2.0/index.html"
+  ],
+  "notes": "像素风冰箱贴。贴纸图案是运行时用 2D canvas 画的像素图集，贴纸本体是 WebGL 里的贴片，带各自的厚度、抬起时的虚投影与叠压时的让位。2.0 把贴纸从 6 张扩到 28 张，加上了从屏幕外飘进来的落地动画、随机抽奖与增删贴纸，并尊重 prefers-reduced-motion。",
+  "constants": {
+    "pixel grid": "22 × 24",
+    "ink colour": "#33272a",
+    "sticker grid": "12",
+    "fall duration": "1.2 – 1.8 s",
+    "shadow blur": "5 × 5",
+    "texture margin": "4"
+  }
+}

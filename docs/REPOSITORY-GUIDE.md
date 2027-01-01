@@ -1,7 +1,7 @@
 # Repository guide
 
 > Repository: `GSvegetable/gongshui-open-source`  
-> Updated: 2026-12-30 (Cold Kindling 2.0 reworked)
+> Updated: 2027-01-01 (Mahogany Cabinet, Pixel Fridge Magnets and Fries 360 added)
 
 ## Scope and ownership
 
@@ -39,6 +39,9 @@ This repository is the source of truth for the independently developed works dis
 | 28 | Cold Kindling | `projects/coldfire/` | `/coldfire/` | 2.0.0 |
 | 29 | Gaze · Eye of Characters | `projects/gaze-eye/` | `/gaze-eye/` | 1.0.0 |
 | 30 | Itomori Lake | `projects/itomori-lake/` | `/itomori-lake/` | 4.1.0 |
+| 31 | Mahogany Cabinet | `projects/mahogany-cabinet/` | `/mahogany-cabinet/`; 2.0 at `/mahogany-cabinet/versions/2.0/` | 2.0.0 (hinged drawers) + 1.0 (track drawers) |
+| 32 | Pixel Fridge Magnets | `projects/pixel-fridge-magnet/` | `/pixel-fridge-magnet/`; 2.0 at `/pixel-fridge-magnet/versions/2.0/` | 2.0.0 (28 stickers + fall-in) + 1.0 (6 stickers) |
+| 33 | Fries 360 | `projects/fries/` | `/fries/`; 2.0 at `/fries/versions/2.0/` | 2.0.0 (table scene + post) + 1.0 (turntable) |
 
 The shared iframe embed runtime lives in `projects/_embed/` and is published at `/_embed/` (`runtime.js`, `pause-shim.js`, `work-commands.js` and the vendored `vendor/three.min.js`, Three.js r128, plus `vendor/three-r149.min.js`, Three.js r149). It is not a work of its own.
 
@@ -78,7 +81,7 @@ The root workflow `.github/workflows/deploy-project-sites.yml` assembles the pub
 - builds `projects/3-sy/` (`npm ci && npm run build`) and publishes `dist/` at `/3-sy/`;
 - mounts `projects/pixel-orbit/` at the site root (preserves existing URLs);
 - publishes `projects/_embed/` at `/_embed/`;
-- publishes every other project at `/<slug>/`: `/pixel-daylight-switch/`, `/contributors-globe/`, `/bookmark-hall/`, `/liquid-toggle/`, `/red/`, `/chrome-cube/`, `/marimba/`, `/siri-glass/`, `/thorn-switch/`, `/pixel-music-box/`, `/pixel-water-tracker/`, `/flower-numbers/`, `/roman-columns/`, `/jungle-rally/`, `/pixel-radio/`, `/valley-year/`;
+- publishes every other project at `/<slug>/`: `/pixel-daylight-switch/`, `/contributors-globe/`, `/bookmark-hall/`, `/liquid-toggle/`, `/red/`, `/chrome-cube/`, `/marimba/`, `/siri-glass/`, `/thorn-switch/`, `/pixel-music-box/`, `/pixel-water-tracker/`, `/flower-numbers/`, `/roman-columns/`, `/jungle-rally/`, `/pixel-radio/`, `/valley-year/`, `/mahogany-cabinet/`, `/pixel-fridge-magnet/`, `/fries/`;
 - validates the embed entry points and verifies the assembled `_site/` before deploying to GitHub Pages.
 
 The remaining workflows in `.github/workflows/` are the quality gates and release jobs for individual projects: `independent-projects-quality.yml`, `liquid-toggle-quality.yml`, `pixel-daylight-quality.yml`, `pixel-daylight-mobile-build.yml`, `pixel-daylight-npm-publish.yml` and `pixel-orbit-quality.yml`.

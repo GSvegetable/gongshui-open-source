@@ -1,0 +1,20 @@
+{
+  "slug": "fries",
+  "title": "薯条 360° · Fries 360",
+  "delivery": "single-html",
+  "entry": "versions/2.0/index.html",
+  "sources": [
+    "index.html",
+    "versions/2.0/index.html"
+  ],
+  "notes": "一盘薯条的 360° 展示。薯条本体是代码算出来的多面体，表皮的焦斑与盐粒在运行时生成。2.0 换成了完整的桌面场景：次表面散射的薯条材质、环境遮蔽、景深、辉光与桌面反射，并按帧率自动降级。",
+  "constants": {
+    "camera fov": "22",
+    "camera near": ".5",
+    "camera far": "400",
+    "noise grid": "64 × 8",
+    "depth of field taps": "26",
+    "salt grain radius": ".017",
+    "quality switches": "dpr / msaa / ssao / bloom / refl"
+  }
+}

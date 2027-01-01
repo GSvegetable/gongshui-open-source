@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<script src="../../../_embed/pause-shim.js"></script>
+<script src="../../../_embed/work-commands.js"></script>
+<meta charset="UTF-8">
+<meta name="description" content="一盘薯条的 360° 展示：一根薯条是一整个场景的尺度，绕着它转一圈，看清每一面焦脆的棱和盐粒。">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>薯条 360°</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0a0806}
+canvas{display:block;width:100vw;height:100vh;touch-action:none;cursor:grab}
+#msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;color:#cdbfa9;
+  font:14px/1.7 system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;text-align:center;padding:24px}
+</style>
+</head>
+<body>
+<div id="msg"></div>
+<script src="../../../_embed/vendor/three.min.js"></script>
+<script>
+(()=>{
+"use strict";
+const msgEl=document.getElementById('msg');
+const fail=t=>{msgEl.style.display='flex';msgEl.textContent=t;};
+if(!window.THREE){fail('three.js 没有加载出来，请刷新重试。');return;}
+
+/* ================= 基础工具 ================= */
+const {clamp,smoothstep:smooth,lerp}=THREE.MathUtils;
+const V3=(x,y,z)=>new THREE.Vector3(x,y,z),UP=V3(0,1,0);
+const rng=s=>{let x=s;return(a=0,b=1)=>a+(x=(x*16807)%2147483647)/2147483647*(b-a)};
+const QS=new URLSearchParams(location.search);
+const MANUAL=QS.has('manual');
+const hash2=(x,y)=>{let h=Math.imul(x,374761393)+Math.imul(y,668265263)|0;
+  h=Math.imul(h^(h>>>13),1274126177);return((h^(h>>>16))>>>0)/4294967296};
+function facet(x,y){
+  const i=Math.floor(x),j=Math.floor(y),f=x-i,g=y-j,b=hash2(i+1,j),c=hash2(i,j+1);
+  if(f+g<1){const a=hash2(i,j);return a+(b-a)*f+(c-a)*g}
+  const d=hash2(i+1,j+1);return d+(c-d)*(1-f)+(b-d)*(1-g);
+}
+
+/* ================= 渲染器 ================= */
+let renderer;
+try{renderer=new THREE.WebGLRenderer({antialias:false,alpha:false,powerPreference:'high-performance'});}
+catch(e){fail('这个浏览器没法创建 WebGL 画面。');return;}
+const gl=renderer.getContext();
+if(!renderer.capabilities.isWebGL2){fail('这个浏览器不支持 WebGL2。');return;}
+if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float')){fail('显卡不支持浮点渲染目标。');return;}
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate=false;          // 场景静止，阴影只算一次
+renderer.toneMapping=THREE.NoToneMapping;     // 色调映射放到后期里做
+renderer.physicallyCorrectLights=true;
+document.body.appendChild(renderer.domElement);
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(22,1,.5,400);
+const TARGET=V3(0,2.9,0);
+
+/* ================= 噪声图集（64³ 装进 512² 的 2D 纹理） =================
+   R,G: 随机值噪声   B: Worley 最近距离（气泡）   A: 气泡随机编号            */
+const noiseTex=(()=>{
+  const NZ=64,NT=8,NS=NZ*NT,data=new Uint8Array(NS*NS*4),r=rng(7),cell=63/8,nc=8,N=nc*nc*nc;
+  const fx=new Float32Array(N),fy=new Float32Array(N),fz=new Float32Array(N),fid=new Float32Array(N);
+  for(let i=0;i<N;i++){fx[i]=r();fy[i]=r();fz[i]=r();fid[i]=r();}
+  const at=(x,y,z)=>(((z%nc)+nc)%nc*nc+(((y%nc)+nc)%nc))*nc+(((x%nc)+nc)%nc);
+  for(let z=0;z<NZ;z++)for(let y=0;y<NZ;y++)for(let x=0;x<NZ;x++){
+    const cx=x/cell,cy=y/cell,cz=z/cell,ix=Math.floor(cx),iy=Math.floor(cy),iz=Math.floor(cz);
+    let best=9,id=0;
+    for(let dz=-1;dz<=1;dz++)for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+      const k=at(ix+dx,iy+dy,iz+dz);
+      const ex=ix+dx+fx[k]-cx,ey=iy+dy+fy[k]-cy,ez=iz+dz+fz[k]-cz,d=ex*ex+ey*ey+ez*ez;
+      if(d<best){best=d;id=fid[k];}
+    }
+    const o=((((z/NT)|0)*NZ+y)*NS+(z%NT)*NZ+x)*4;
+    data[o]=r()*256;data[o+1]=r()*256;data[o+2]=clamp(Math.sqrt(best),0,1)*255;data[o+3]=id*256;
+  }
+  const t=new THREE.DataTexture(data,NS,NS,THREE.RGBAFormat,THREE.UnsignedByteType);
+  t.wrapS=t.wrapT=THREE.ClampToEdgeWrapping;t.magFilter=t.minFilter=THREE.LinearFilter;
+  t.generateMipmaps=false;t.needsUpdate=true;return t;
+})();
+
+const NOISE=`
+uniform sampler2D uNoise;
+uniform float uPix;
+vec4 nz3( vec3 p ) {                              // 图集：R,G 随机值  B Worley 距离  A 气泡编号（周期 63 体素）
+  vec3 i = floor( p ), f = fract( p );
+  float fz = f.z * f.z * ( 3.0 - 2.0 * f.z );
+  vec2 fs = f.xy * f.xy * ( 3.0 - 2.0 * f.xy );
+  vec2 ic = mod( i.xy, 63.0 ) + fs + 0.5;
+  float z0 = mod( i.z, 63.0 ), z1 = mod( i.z + 1.0, 63.0 );
+  vec2 o0 = vec2( mod( z0, 8.0 ), floor( z0 * 0.125 ) ) * 64.0 + ic;
+  vec2 o1 = vec2( mod( z1, 8.0 ), floor( z1 * 0.125 ) ) * 64.0 + ic;
+  return mix( texture2D( uNoise, o0 * 0.001953125 ), texture2D( uNoise, o1 * 0.001953125 ), fz );
+}
+vec3 h33( vec3 p ) {
+  p = fract( p * vec3( 0.1031, 0.1030, 0.0973 ) );
+  p += dot( p, p.yxz + 33.33 );
+  return fract( ( p.xxy + p.yxx ) * p.zyx ) * 2.0 - 1.0;
+}
+float gn3( vec3 p ) {                              // 三维梯度噪声：格点处为 0，没有值噪声的方块平台
+  vec3 i = floor( p ), f = fract( p );
+  vec3 u = f * f * f * ( f * ( f * 6.0 - 15.0 ) + 10.0 );
+  float a = dot( h33( i ), f );
+  float b = dot( h33( i + vec3( 1.0, 0.0, 0.0 ) ), f - vec3( 1.0, 0.0, 0.0 ) );
+  float c = dot( h33( i + vec3( 0.0, 1.0, 0.0 ) ), f - vec3( 0.0, 1.0, 0.0 ) );
+  float d = dot( h33( i + vec3( 1.0, 1.0, 0.0 ) ), f - vec3( 1.0, 1.0, 0.0 ) );
+  float e = dot( h33( i + vec3( 0.0, 0.0, 1.0 ) ), f - vec3( 0.0, 0.0, 1.0 ) );
+  float g = dot( h33( i + vec3( 1.0, 0.0, 1.0 ) ), f - vec3( 1.0, 0.0, 1.0 ) );
+  float h = dot( h33( i + vec3( 0.0, 1.0, 1.0 ) ), f - vec3( 0.0, 1.0, 1.0 ) );
+  float k = dot( h33( i + vec3( 1.0, 1.0, 1.0 ) ), f - vec3( 1.0, 1.0, 1.0 ) );
+  return mix( mix( mix( a, b, u.x ), mix( c, d, u.x ), u.y ), mix( mix( e, g, u.x ), mix( h, k, u.x ), u.y ), u.z );
+}
+float vn3( vec3 p ) { return clamp( 0.5 + gn3( p ) * 0.95, 0.0, 1.0 ); }
+float band( float freq, float px ) { return 1.0 - smoothstep( 0.18, 0.5, px * freq ); }
+float fbmL( vec3 p, float f, float px ) {
+  return vn3( p ) * 0.5 + vn3( p * 2.03 + 7.3 ) * 0.27 * band( f * 2.03, px ) + vn3( p * 4.01 + 19.1 ) * 0.15 * band( f * 4.01, px ) + vn3( p * 8.1 + 41.7 ) * 0.08 * band( f * 8.1, px );
+}
+vec4 gn3g( vec3 p ) {                             // 同一个噪声，连解析梯度一起给（xyz=梯度）
+  vec3 i = floor( p ), f = fract( p );
+  vec3 u = f * f * f * ( f * ( f * 6.0 - 15.0 ) + 10.0 );
+  vec3 du = 30.0 * f * f * ( f - 1.0 ) * ( f - 1.0 );
+  vec3 ga = h33( i ), gb = h33( i + vec3( 1.0, 0.0, 0.0 ) ), gc = h33( i + vec3( 0.0, 1.0, 0.0 ) ), gd = h33( i + vec3( 1.0, 1.0, 0.0 ) );
+  vec3 ge = h33( i + vec3( 0.0, 0.0, 1.0 ) ), gf = h33( i + vec3( 1.0, 0.0, 1.0 ) ), gg = h33( i + vec3( 0.0, 1.0, 1.0 ) ), gh = h33( i + vec3( 1.0, 1.0, 1.0 ) );
+  float va = dot( ga, f ), vb = dot( gb, f - vec3( 1.0, 0.0, 0.0 ) ), vc = dot( gc, f - vec3( 0.0, 1.0, 0.0 ) ), vd = dot( gd, f - vec3( 1.0, 1.0, 0.0 ) );
+  float ve = dot( ge, f - vec3( 0.0, 0.0, 1.0 ) ), vf = dot( gf, f - vec3( 1.0, 0.0, 1.0 ) ), vg = dot( gg, f - vec3( 0.0, 1.0, 1.0 ) ), vh = dot( gh, f - vec3( 1.0, 1.0, 1.0 ) );
+  float k1 = vb - va, k2 = vc - va, k3 = ve - va, k4 = va - vb - vc + vd, k5 = va - vc - ve + vg, k6 = va - vb - ve + vf, k7 = - va + vb + vc + ve - vd - vf - vg + vh;
+  vec3 g = ga + u.x * ( gb - ga ) + u.y * ( gc - ga ) + u.z * ( ge - ga )
+    + u.x * u.y * ( ga - gb - gc + gd ) + u.y * u.z * ( ga - gc - ge + gg ) + u.z * u.x * ( ga - gb - ge + gf )
+    + u.x * u.y * u.z * ( - ga + gb + gc + ge - gd - gf - gg + gh )
+    + du * vec3( k1 + u.y * k4 + u.z * k6 + u.y * u.z * k7, k2 + u.x * k4 + u.z * k5 + u.x * u.z * k7, k3 + u.x * k6 + u.y * k5 + u.x * u.y * k7 );
+  return vec4( va + u.x * k1 + u.y * k2 + u.z * k3 + u.x * u.y * k4 + u.y * u.z * k5 + u.z * u.x * k6 + u.x * u.y * u.z * k7, g );
+}
+vec4 vn3g( vec3 p ) { vec4 n = gn3g( p ); return vec4( clamp( 0.5 + n.x * 0.95, 0.0, 1.0 ), n.yzw * 0.95 ); }
+vec4 fbmLg( vec3 p, float f, float px ) {
+  vec4 a = vn3g( p ), b = vn3g( p * 2.03 + 7.3 ), c = vn3g( p * 4.01 + 19.1 ), d = vn3g( p * 8.1 + 41.7 );
+  float wb = band( f * 2.03, px ), wc = band( f * 4.01, px ), wd = band( f * 8.1, px );
+  return vec4( a.x * 0.5 + b.x * 0.27 * wb + c.x * 0.15 * wc + d.x * 0.08 * wd,
+               a.yzw * 0.5 + b.yzw * ( 2.03 * 0.27 * wb ) + c.yzw * ( 4.01 * 0.15 * wc ) + d.yzw * ( 8.1 * 0.08 * wd ) );
+}
+float hash11( float p ) { p = fract( p * 0.1031 ); p *= p + 33.33; p *= p + p; return fract( p ); }
+vec3 bumpN( vec3 sp, vec3 n, float h ) {
+  vec3 sx = dFdx( sp ), sy = dFdy( sp );
+  vec3 r1 = cross( sy, n ), r2 = cross( n, sx );
+  float det = dot( sx, r1 );
+  return normalize( abs( det ) * n - sign( det ) * ( dFdx( h ) * r1 + dFdy( h ) * r2 ) );
+}
+`;
+
+/* ================= 灯光：一盏大柔光箱 + 环境光 ================= */
+const KEYDIR=V3(-.74,.60,.30).normalize();          // 指向光源
+const KEYCOL=new THREE.Color(1,.925,.81);
+const KEYINT=4.7;
+const SH={l:-9,r:9,t:9,b:-9,n:2,f:40},LIGHT_ANG=.115;
+const key=new THREE.DirectionalLight(KEYCOL,KEYINT);
+key.position.copy(TARGET).addScaledVector(KEYDIR,15);key.target.position.copy(TARGET);
+key.castShadow=true;key.shadow.mapSize.set(2048,2048);
+Object.assign(key.shadow.camera,SH);key.shadow.camera.updateProjectionMatrix();
+key.shadow.bias=-.0004;key.shadow.normalBias=.022;key.shadow.radius=LIGHT_ANG;
+scene.add(key,key.target);
+const fill=new THREE.DirectionalLight(new THREE.Color(1,.93,.84),.55);   // 轮廓光：从右后方勾边
+fill.position.set(8,9,-5);scene.add(fill);
+
+const FOG=new THREE.Color(.021,.016,.012);
+/* 环境贴图：漫反射用 A（房间），高光反射用 B（带柔光箱和窗） */
+const U={uNoise:{value:noiseTex},uEnvB:{value:null},uEnvD:{value:1},uEnvS:{value:1},
+  uKeyDir:{value:KEYDIR},uKeyCol:{value:KEYCOL.clone().multiplyScalar(KEYINT/Math.PI)},uPix:{value:.0005}};
+{
+  const C=(r,g,b)=>new THREE.Color(r,g,b);
+  const mk=()=>{const s=new THREE.Scene();
+    const room=new THREE.Mesh(new THREE.BoxGeometry(70,40,70),new THREE.MeshBasicMaterial({color:C(.03,.024,.019),side:THREE.BackSide}));
+    room.position.y=12;s.add(room);
+    const floor=new THREE.Mesh(new THREE.PlaneGeometry(60,60),new THREE.MeshBasicMaterial({color:C(.2,.13,.08),side:THREE.DoubleSide}));
+    floor.rotation.x=-Math.PI/2;floor.position.y=-3;s.add(floor);
+    const add=(w,h,col,x,y,z)=>{const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide}));
+      m.position.set(x,y,z);m.lookAt(0,2.5,0);s.add(m);};
+    return {s,add,C};
+  };
+  const A=mk(),B=mk();
+  // A：只有柔和的环境光
+  A.s.children[0].material.color.copy(C(.15,.125,.10));
+  A.add(16,12,C(2.0,1.85,1.6),KEYDIR.x*26,KEYDIR.y*26+2,KEYDIR.z*26);
+  A.add(14,10,C(.55,.62,.72),-24,6,8);
+  A.add(12,9,C(.9,.78,.62),24,6,10);
+  // B：反射里能看见的柔光箱（带窗格）、侧窗、补光板、远处墙面
+  const panes=(cx,cy,cz,cols,rows,pw,ph,gap,col,look)=>{
+    const q=new THREE.Quaternion(),m=new THREE.Matrix4();
+    const base=V3(cx,cy,cz);m.lookAt(base,V3(0,2.5,0),UP);q.setFromRotationMatrix(m);
+    const right=V3(1,0,0).applyQuaternion(q),upv=V3(0,1,0).applyQuaternion(q);
+    for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
+      const p=base.clone().addScaledVector(right,(i-(cols-1)/2)*(pw+gap)).addScaledVector(upv,(j-(rows-1)/2)*(ph+gap));
+      const pm=new THREE.Mesh(new THREE.PlaneGeometry(pw,ph),new THREE.MeshBasicMaterial({color:col,side:THREE.DoubleSide}));
+      pm.position.copy(p);pm.quaternion.copy(q);B.s.add(pm);
+    }
+  };
+  panes(KEYDIR.x*24,KEYDIR.y*24+2,KEYDIR.z*24,3,2,3.6,3.4,.55,C(17,15.6,13.4));
+  panes(-25,7,6,2,4,2.6,2.4,.5,C(8.5,9,10));
+  B.add(12,9,C(.75,.8,.9),22,7,14);
+  B.add(46,9,C(.42,.33,.24),6,4,-32);
+  const pm=new THREE.PMREMGenerator(renderer);
+  scene.environment=pm.fromScene(A.s,.04).texture;
+  U.uEnvB.value=pm.fromScene(B.s,.02).texture;
+  pm.dispose();
+}
+
+/* PCSS 软阴影：先找遮挡物的平均深度，再按距离决定半影宽度 */
+const PCSS=`
+#define PCSS_BLOCK 12
+#define PCSS_TAPS 20
+#define PCSS_PEN ${((SH.f-SH.n)*LIGHT_ANG/(SH.r-SH.l)).toFixed(5)}
+float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+vec2 vogel( int i, float n, float a ) { float t = ( float( i ) + 0.5 ) / n; return sqrt( t ) * vec2( cos( float( i ) * 2.39996323 + a ), sin( float( i ) * 2.39996323 + a ) ); }
+float getShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+  shadowCoord.xyz /= shadowCoord.w;
+  vec3 dx = dFdx( shadowCoord.xyz ), dy = dFdy( shadowCoord.xyz );
+  float det = dx.x * dy.y - dx.y * dy.x;
+  vec2 dz = abs( det ) > 1e-14 ? vec2( dy.y * dx.z - dx.y * dy.z, dx.x * dy.z - dy.x * dx.z ) / det : vec2( 0.0 );
+  dz = clamp( dz, vec2( -1.5 ), vec2( 1.5 ) );
+  shadowCoord.z += shadowBias;
+  if ( shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0 || shadowCoord.z > 1.0 ) return 1.0;
+  float a = ign( gl_FragCoord.xy ) * 6.2831853, searchR = shadowRadius * 0.3, bsum = 0.0, bn = 0.0;
+  for ( int i = 0; i < PCSS_BLOCK; i ++ ) {
+    vec2 o = vogel( i, float( PCSS_BLOCK ), a ) * searchR;
+    float d = unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + o ) );
+    if ( d < shadowCoord.z + dot( o, dz ) ) { bsum += d; bn += 1.0; }
+  }
+  if ( bn < 0.5 ) return 1.0;
+  float pen = clamp( ( shadowCoord.z - bsum / bn ) * PCSS_PEN, 1.5 / shadowMapSize.x, searchR ), s = 0.0;
+  for ( int i = 0; i < PCSS_TAPS; i ++ ) {
+    vec2 o = vogel( i, float( PCSS_TAPS ), a ) * pen;
+    s += step( shadowCoord.z + dot( o, dz ), unpackRGBAToDepth( texture2D( shadowMap, shadowCoord.xy + o ) ) );
+  }
+  float edge = min( min( shadowCoord.x, 1.0 - shadowCoord.x ), min( shadowCoord.y, 1.0 - shadowCoord.y ) );
+  return mix( 1.0, s / float( PCSS_TAPS ), smoothstep( 0.0, 0.05, edge ) );
+}
+`;
+const SHADOW_CHUNK=THREE.ShaderChunk.shadowmap_pars_fragment.replace(/float getShadow\([\s\S]*?\n\t\}\n/,PCSS);
+const LFB=THREE.ShaderChunk.lights_fragment_begin;
+const I0=LFB.indexOf('#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )'),I1=LFB.indexOf('#if ( NUM_RECT_AREA_LIGHTS > 0 )');
+const LFB_SSS=LFB.slice(0,I0)+LFB.slice(I0,I1).replace('RE_Direct( directLight, geometry, material, reflectedLight );',
+  'RE_Direct( directLight, geometry, material, reflectedLight );\n\t\tsssAcc += directLight.color * frySSS( directLight.direction, geometry, material );')+LFB.slice(I1);
+const LFM=`
+#if defined( RE_IndirectDiffuse )
+  iblIrradiance += getLightProbeIndirectIrradiance( geometry, maxMipLevel ) * uEnvD;
+#endif
+#if defined( USE_ENVMAP ) && defined( RE_IndirectSpecular ) && defined( ENVMAP_TYPE_CUBE_UV )
+  {
+    vec3 rv = reflect( - geometry.viewDir, geometry.normal );
+    rv = normalize( mix( rv, geometry.normal, material.specularRoughness * material.specularRoughness ) );
+    rv = inverseTransformDirection( rv, viewMatrix );
+    radiance += textureCubeUV( uEnvB, rv, material.specularRoughness ).rgb * uEnvS;
+  }
+#endif
+`;
+/* 给内置材质挂上：软阴影、双环境贴图、可选的主光透射 */
+function patch(mat,key,fn,opts){
+  mat.customProgramCacheKey=()=>key;
+  mat.onBeforeCompile=sh=>{
+    Object.assign(sh.uniforms,U);
+    sh.fragmentShader=sh.fragmentShader
+      .replace('#include <shadowmap_pars_fragment>',SHADOW_CHUNK)
+      .replace('#include <lights_fragment_maps>',LFM)
+      .replace('#include <common>','#include <common>\nuniform sampler2D uEnvB; uniform float uEnvD; uniform float uEnvS;\n'+NOISE);
+    if(opts&&opts.sss){sh.fragmentShader=sh.fragmentShader
+      .replace('#include <lights_fragment_begin>','vec3 sssAcc = vec3( 0.0 );\n'+LFB_SSS)
+      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directDiffuse += sssAcc;');}
+    if(fn)fn(sh);
+  };
+  return mat;
+}
+
+/* ================= 桌面：深色胡桃木 ================= */
+let table,backdrop,tableSh;
+{
+  const mat=patch(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),'table',sh=>{
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vW;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vW; uniform vec3 uFog; uniform vec3 uPool; uniform sampler2D tRefl; uniform mat4 uReflM; uniform float uReflK;')
+      .replace('#include <color_fragment>',`
+float plankW = 7.6;
+float pz = vW.z / plankW + 0.31, pid = floor( pz ), pr = hash11( pid * 91.345 + 3.7 );
+float pv = ( fract( pz ) - 0.5 ) * plankW, pu = vW.x + pr * 137.0;
+float pxx = fwidth( vW.x ), pxz = fwidth( vW.z );
+float warp = fbmL( vec3( pu * 0.035, pv * 0.45 + pr * 40.0, pr * 9.0 ), 0.45, pxz );
+float warp2 = vn3( vec3( pu * 0.012, pv * 0.16 + pr * 13.0, 5.0 + pr ) );
+float ring = pv * 1.25 * ( 1.0 + 0.7 * vn3( vec3( pu * 0.02, pr * 7.0, 1.0 ) ) ) + warp * 6.5 + warp2 * 9.0 + pr * 20.0, gr = fract( ring );
+float late = smoothstep( 0.0, 0.4, gr ) * smoothstep( 1.0, 0.4, gr ) * band( 1.25, pxz ) * ( 0.35 + 0.65 * smoothstep( 0.3, 0.65, vn3( vec3( pu * 0.05, pv * 0.3, pr * 17.0 ) ) ) );
+float streak = vn3( vec3( pu * 0.06, pv * 2.2, pr * 31.0 ) ) * band( 2.2, pxz );
+float tone = vn3( vec3( pu * 0.1, pv * 0.7, pr * 3.0 ) );
+float fine = vn3( vec3( pu * 0.8, pv * 9.0, pr * 7.0 ) ) * band( 9.0, pxz );
+float fibre = vn3( vec3( pu * 3.0, pv * 18.0, 3.0 + pr ) ) * band( 18.0, pxz );
+float pores = smoothstep( 0.7, 0.88, vn3( vec3( pu * 1.4, pv * 14.0, 11.0 ) ) ) * band( 14.0, pxz );
+float seamW = max( 0.075, pxz * 2.2 );
+float seam = 1.0 - ( 1.0 - smoothstep( 0.0, seamW, 0.5 * plankW - abs( pv ) ) ) * clamp( 0.075 / seamW, 0.0, 1.0 );
+vec3 wd = mix( vec3( 0.028, 0.017, 0.012 ), vec3( 0.082, 0.049, 0.031 ), late * 0.34 + streak * 0.3 + tone * 0.3 );
+wd = mix( wd, vec3( 0.125, 0.078, 0.048 ), smoothstep( 0.55, 0.95, fine ) * 0.2 );
+wd *= 0.88 + 0.24 * fibre;
+wd *= 1.0 - 0.4 * pores;
+wd *= mix( 1.0, 0.82 + 0.36 * pr, 1.0 - smoothstep( 0.04, 0.30, pxz ) ) * mix( 0.25, 1.0, seam );
+float wh = late * 0.0006 + fibre * 0.0012 - pores * 0.003 - ( 1.0 - seam ) * 0.01;
+float woodRough = 0.52 + 0.05 * ( 1.0 - late ) + 0.2 * pores - 0.06 * fine + 0.1 * ( 1.0 - seam );
+diffuseColor.rgb = wd;`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor = woodRough;')
+      .replace('#include <normal_fragment_maps>','normal = bumpN( - vViewPosition, normal, wh );')
+      .replace('#include <lights_fragment_end>',`
+#include <lights_fragment_end>
+vec2 pd = vW.xz - uPool.xy;
+float fall = 1.0 / ( 1.0 + dot( pd, pd ) / ( uPool.z * uPool.z ) );
+reflectedLight.directDiffuse *= fall; reflectedLight.directSpecular *= fall;
+reflectedLight.indirectSpecular *= 0.16 + 0.84 * fall;
+vec4 rc = uReflM * vec4( vW, 1.0 );
+vec2 suv = rc.xy / max( rc.w, 1e-4 ) + ( normal.xy - geometryNormal.xy ) * 0.05;
+vec4 rf = textureLod( tRefl, suv, 1.5 + woodRough * 3.2 );
+float fres = 0.04 + 0.96 * pow( 1.0 - clamp( dot( normal, normalize( vViewPosition ) ), 0.0, 1.0 ), 5.0 );
+reflectedLight.indirectSpecular = reflectedLight.indirectSpecular * ( 1.0 - rf.a * 0.85 ) + rf.rgb * fres * uReflK;`)
+      .replace('#include <fog_fragment>',`
+#include <fog_fragment>
+gl_FragColor.rgb = mix( gl_FragColor.rgb, uFog, smoothstep( 20.0, 56.0, length( vW.xz ) ) );`);
+    sh.uniforms.uFog={value:FOG};sh.uniforms.uPool={value:new THREE.Vector3(0,0,15)};sh.uniforms.uEnvS={value:.42};
+    tableSh=sh;sh.uniforms.tRefl={value:null};sh.uniforms.uReflM={value:new THREE.Matrix4()};sh.uniforms.uReflK={value:.6};
+  });
+  const t=table=new THREE.Mesh(new THREE.PlaneGeometry(260,260),mat);
+  t.rotation.x=-Math.PI/2;t.receiveShadow=true;scene.add(t);
+}
+
+/* ================= 远景：暗房间 + 失焦的灯 ================= */
+{
+  const lights=[[-.30,.045,-.95,.20,.013],[.06,.028,-.99,.13,.010],[.40,.062,-.91,.17,.014],[.76,.038,-.65,.11,.011],
+    [.90,.055,.42,.10,.010],[.48,.042,.87,.12,.012],[-.22,.035,.97,.10,.010],[-.83,.065,.55,.12,.012]];
+  const mat=new THREE.ShaderMaterial({
+    uniforms:{uFog:{value:FOG},uKeyDir:{value:KEYDIR},uL:{value:lights.map(l=>new THREE.Vector4(...l.slice(0,4)))},uR:{value:lights.map(l=>l[4])}},
+    vertexShader:'varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }',
+    fragmentShader:`
+uniform vec3 uFog; uniform vec3 uKeyDir; uniform vec4 uL[ 8 ]; uniform float uR[ 8 ]; varying vec3 vDir;
+void main() {
+  vec3 d = normalize( vDir );
+  float h = d.y;
+  vec3 col = uFog * ( 1.0 + 0.25 * smoothstep( 0.3, 0.0, h ) );
+  vec2 dh = normalize( d.xz + 1e-5 ), kh = normalize( uKeyDir.xz );
+  float kd = max( dot( dh, kh ), 0.0 );
+  col += vec3( 0.075, 0.05, 0.03 ) * pow( kd, 2.2 ) * exp( - max( h, 0.0 ) * 4.5 );
+  col += vec3( 0.007, 0.0055, 0.0045 ) * exp( - abs( h - 0.05 ) * 9.0 );
+  for ( int i = 0; i < 8; i ++ ) {
+    float r = uR[ i ];
+    float c = dot( d, normalize( uL[ i ].xyz ) );
+    col += vec3( 1.0, 0.62, 0.3 ) * uL[ i ].w * smoothstep( cos( r * 1.7 ), cos( r * 0.3 ), c );
+  }
+  gl_FragColor = vec4( col, 1.0 );
+}`,side:THREE.BackSide,depthTest:false,depthWrite:false});
+  const m=backdrop=new THREE.Mesh(new THREE.SphereGeometry(180,48,24),mat);
+  m.renderOrder=-10;m.frustumCulled=false;scene.add(m);
+}
+
+/* ================= 纸袋轮廓（薯条要排在里面） ================= */
+const BAG={a:2.0,b:1.05,H:3.7};
+function bagR(th,y){
+  const v=clamp(y/BAG.H,0,1.3),c=Math.cos(th),s=Math.sin(th);
+  const a=lerp(1.96,2.12,smooth(v,0,.8)),b=lerp(1.0,1.12,smooth(v,0,.8)),n=lerp(9.5,6.0,smooth(v,0,1));
+  let r=Math.pow(Math.pow(Math.abs(c)/a,n)+Math.pow(Math.abs(s)/b,n),-1/n);
+  const V=Math.max(0,1-Math.abs(s)/.36);                 // 两侧风琴折
+  return r*(1-lerp(.24,.12,smooth(v,.05,1))*V);
+}
+const tri=x=>Math.abs((((x%1)+1)%1)-.5)*2;
+const CREASE=[.484,Math.PI-.484,-.484,-Math.PI+.484,.36,-.36,Math.PI-.36,-Math.PI+.36];
+const rimY=th=>BAG.H-.10*Math.sin(th)+.06*(facet(th*1.7+3.1,7.7)-.5);
+const spreadR=th=>{const c=Math.cos(th),s=Math.sin(th);return Math.pow(Math.pow(Math.abs(c)/2.7,2.4)+Math.pow(Math.abs(s)/1.9,2.4),-1/2.4)};
+
+/* ================= 排薯条：互相推开，袋内不穿墙 ================= */
+const F=[],N=40;
+{
+  const rf=rng(41);
+  for(let i=0;i<N;i++){
+    const u=(i+.5)/N,r=Math.sqrt(u),th=i*2.39996+rf(-.3,.3),short=i%6===4;
+    const L=short?rf(2.6,3.4):rf(3.8,5.0);
+    const a=V3(r*Math.cos(th)*1.5,short?rf(1.6,2.4):rf(.25,.8),r*Math.sin(th)*.68);
+    const lean=i%5===2?rf(.3,.55):rf(-.2,.2);
+    const d=V3(a.x*.16+lean*Math.cos(i*2.4)+rf(-.1,.1),1,a.z*.24+lean*Math.sin(i*2.4)+rf(-.1,.1)).normalize();
+    F.push({a,b:a.clone().addScaledVector(d,L),L,w:rf(.30,.38),y:a.y});
+  }
+}
+let _s=0,_t=0;
+function segSeg(p1,q1,p2,q2){
+  const ux=q1.x-p1.x,uy=q1.y-p1.y,uz=q1.z-p1.z,vx=q2.x-p2.x,vy=q2.y-p2.y,vz=q2.z-p2.z,rx=p1.x-p2.x,ry=p1.y-p2.y,rz=p1.z-p2.z;
+  const a=ux*ux+uy*uy+uz*uz,e=vx*vx+vy*vy+vz*vz,f=vx*rx+vy*ry+vz*rz,c=ux*rx+uy*ry+uz*rz,b=ux*vx+uy*vy+uz*vz,den=a*e-b*b;
+  let s=den>1e-7?clamp((b*f-c*e)/den,0,1):0,t=(b*s+f)/e;
+  if(t<0){t=0;s=clamp(-c/a,0,1)}else if(t>1){t=1;s=clamp((b-c)/a,0,1)}
+  _s=s;_t=t;
+}
+const _p=V3();
+function confine(f,s){
+  _p.copy(f.a).lerp(f.b,s);
+  const th=Math.atan2(_p.z,_p.x),r=Math.hypot(_p.x,_p.z),rim=rimY(th);
+  const lim=(_p.y<rim?bagR(th,_p.y):spreadR(th)*(1+(_p.y-rim)*.1))-f.w*.56;
+  if(r>lim){const k=(lim-r)*.7,cx=Math.cos(th),sz=Math.sin(th);
+    f.a.x+=cx*k*(1-s);f.a.z+=sz*k*(1-s);f.b.x+=cx*k*s;f.b.z+=sz*k*s;}
+}
+for(let it=0;it<130;it++){
+  for(let i=0;i<N;i++)for(let j=i+1;j<N;j++){
+    const A=F[i],B=F[j];segSeg(A.a,A.b,B.a,B.b);
+    const s=_s,t=_t,need=(A.w+B.w)*.6;
+    const dx=A.a.x+(A.b.x-A.a.x)*s-(B.a.x+(B.b.x-B.a.x)*t),dy=A.a.y+(A.b.y-A.a.y)*s-(B.a.y+(B.b.y-B.a.y)*t),dz=A.a.z+(A.b.z-A.a.z)*s-(B.a.z+(B.b.z-B.a.z)*t);
+    const d=Math.hypot(dx,dy,dz);if(d>=need)continue;
+    let nx=dx,ny=dy,nz=dz;if(d<1e-5){nx=1;ny=0;nz=0;}
+    const k=(need-d)*.5/d;nx*=k;ny*=k*.15;nz*=k;
+    A.a.x+=nx*(1-s);A.a.y+=ny*(1-s);A.a.z+=nz*(1-s);A.b.x+=nx*s;A.b.y+=ny*s;A.b.z+=nz*s;
+    B.a.x-=nx*(1-t);B.a.y-=ny*(1-t);B.a.z-=nz*(1-t);B.b.x-=nx*t;B.b.y-=ny*t;B.b.z-=nz*t;
+  }
+  for(const f of F){
+    f.a.y=f.y;
+    confine(f,0);confine(f,.3);confine(f,.55);confine(f,.8);confine(f,1);
+    _p.copy(f.b).sub(f.a);
+    if(_p.y<f.L*.62){_p.y=f.L*.62;_p.setLength(f.L);}else _p.setLength(f.L);
+    f.b.copy(f.a).add(_p);
+  }
+}
+
+/* ================= 薯条材质：焦斑、气泡、颗粒、次表面透光 ================= */
+const fryMat=patch(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),'fry',sh=>{
+  sh.vertexShader='attribute vec4 aInfo; attribute vec2 aFx; varying vec4 vInfo; varying vec2 vFx; varying vec3 vP; varying mat3 vR;\n'+
+    sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvInfo = aInfo; vFx = aFx; vP = position; vR = normalMatrix;');
+  sh.fragmentShader='varying vec4 vInfo; varying vec2 vFx; varying vec3 vP; varying mat3 vR;\n'+
+    sh.fragmentShader.replace('#include <lights_physical_pars_fragment>',`#include <lights_physical_pars_fragment>
+vec3 frySSS( vec3 L, vec3 N, vec3 V, PhysicalMaterial m, float thin, float ao ) {
+  float ndl = dot( N, L );
+  float wrap = clamp( ( ndl + 0.5 ) / 1.5, 0.0, 1.0 );
+  float w = wrap * wrap - max( ndl, 0.0 ) * max( ndl, 0.0 );
+  float back = pow( clamp( dot( V, - normalize( L + N * 0.45 ) ), 0.0, 1.0 ), 3.0 );
+  return m.diffuseColor * vec3( 1.25, 0.8, 0.4 ) * ( w * 0.55 + back * thin * 0.5 ) * ao;
+}
+float gThin; float gAO;`)
+    .replace('#include <color_fragment>',`
+vec3 q = vP + vInfo.w * vec3( 13.7, 7.1, 3.3 );
+float px = length( vViewPosition ) * uPix;
+vec4 g1 = fbmLg( q * vec3( 2.4, 1.6, 2.4 ), 2.4, px ), g2 = fbmLg( q * 9.0, 9.0, px ), g3 = fbmLg( q * 24.0, 24.0, px );
+float n1 = g1.x, n2 = g2.x, n3 = g3.x;
+vec3 gH = g1.yzw * vec3( 2.4, 1.6, 2.4 ) * 0.02 + g2.yzw * 0.44 + g3.yzw * 0.54;
+vec4 wl = nz3( q * vec3( 9.0, 7.0, 9.0 ) ), w2 = nz3( q * 19.0 + 3.0 );
+float blis = smoothstep( 0.42, 0.1, wl.b ) * smoothstep( 0.3, 0.55, wl.a ) * band( 9.0, px );
+float blis2 = smoothstep( 0.4, 0.12, w2.b ) * smoothstep( 0.45, 0.65, w2.a ) * band( 19.0, px );
+float brim = smoothstep( 0.46, 0.3, wl.b ) * smoothstep( 0.16, 0.3, wl.b ) * band( 9.0, px );
+float edge = vInfo.x, endf = vInfo.y, tt = vInfo.z, brk = vFx.x;
+float toast = n1 * 0.62 + n2 * 0.4 + edge * 0.55 + endf * 0.32 + smoothstep( 0.55, 1.0, tt ) * 0.12 + ( fract( vInfo.w * 0.37 ) - 0.5 ) * 0.4 + brim * 0.25 + ( n3 - 0.5 ) * 0.3;
+toast = clamp( toast, 0.0, 1.25 );
+vec3 fc = mix( vec3( 0.79, 0.50, 0.125 ), vec3( 0.67, 0.33, 0.048 ), smoothstep( 0.3, 0.72, toast ) );
+fc = mix( fc, vec3( 0.48, 0.2, 0.024 ), smoothstep( 0.66, 0.98, toast ) );
+fc = mix( fc, vec3( 0.22, 0.075, 0.013 ), smoothstep( 1.0, 1.25, toast ) * 0.8 );
+fc = mix( fc, fc * vec3( 1.1, 1.06, 0.95 ), blis * 0.4 + blis2 * 0.25 );
+fc *= 0.86 + 0.28 * n3;
+fc = mix( fc, vec3( 0.88, 0.72, 0.38 ) * ( 0.88 + 0.24 * n2 ), brk * 0.9 );
+diffuseColor.rgb = fc;
+float fryRough = mix( 0.68, 0.44, smoothstep( 0.35, 0.7, n1 ) ) + ( n3 - 0.5 ) * 0.25 - blis * 0.06 + brk * 0.25;
+float fryH = n1 * 0.02 + n2 * 0.045 + n3 * 0.022 + blis * 0.04 + blis2 * 0.02;
+gThin = 0.35 + 0.65 * edge; gAO = vFx.y;`)
+    .replace('#include <roughnessmap_fragment>','float roughnessFactor = fryRough;')
+    .replace('#include <normal_fragment_maps>','vec3 gv = vR * gH; normal = normalize( normal - ( gv - dot( gv, normal ) * normal ) );')
+    .replace('#include <lights_fragment_begin>','vec3 sssAcc = vec3( 0.0 );\n'+LFB_SSS.replace('frySSS( directLight.direction, geometry, material )','frySSS( directLight.direction, geometry.normal, geometry.viewDir, material, gThin, gAO )'))
+    .replace('#include <lights_fragment_end>',`
+#include <lights_fragment_end>
+reflectedLight.directDiffuse += sssAcc;
+reflectedLight.indirectDiffuse *= gAO;
+reflectedLight.indirectSpecular *= mix( 1.0, gAO, 0.85 );
+reflectedLight.directDiffuse *= mix( 1.0, gAO, 0.3 );`);
+},{sss:false});
+
+/* ================= 薯条几何 ================= */
+const fryMeshes=[];
+function buildFry(f,idx,broken){
+  const rf=rng(1000+idx*7919),L=f.L,w=f.w,d=w*rf(.84,1.0);
+  const sx=10,sy=clamp(Math.round(L*11),26,52),sz=10;
+  const g=new THREE.BoxGeometry(w,L,d,sx,sy,sz),pos=g.attributes.position,nor=g.attributes.normal;
+  const r=w*rf(.10,.17),h=V3(w/2-r,L/2-r,d/2-r),p=V3(),n=V3(),inner=V3(),neg=h.clone().negate();
+  const info=[],fx=[],s=rf(0,50),bend=rf(-.11,.11),bend2=rf(-.05,.05),twist=rf(-.35,.35),taper=rf(-.18,.18),cut=rf(-.09,.09);
+  const brkTop=broken===undefined?rf()<.24:broken,brkBot=!brkTop&&rf()<.14;
+  for(let i=0;i<pos.count;i++){
+    p.fromBufferAttribute(pos,i);
+    inner.copy(p).clamp(neg,h);n.copy(p).sub(inner).normalize();
+    p.copy(inner).addScaledVector(n,r);
+    const t=p.y/L+.5;
+    info.push(clamp((1-Math.max(Math.abs(n.x),Math.abs(n.y),Math.abs(n.z)))/.29,0,1),smooth(Math.abs(n.y),.5,.95),t,s);
+    let b=0;
+    if(brkTop){const k=smooth(t,.86,1.);if(k>0){p.y+=((facet(p.x*11+s,p.z*11+s*1.7)-.5)*.22+(facet(p.x*29+s,p.z*29)-.5)*.05)*k;b=k;}}
+    if(brkBot){const k=smooth(t,.14,0.);if(k>0){p.y+=((facet(p.x*11+s*3,p.z*11+s)-.5)*.2)*k;b=Math.max(b,k);}}
+    p.addScaledVector(n,(facet(p.y*7+p.x*9+s*9,p.z*8+p.y*2)-.5)*.055+(facet(p.y*3.1+s*5,p.x*5+p.z*5)-.5)*.035);
+    p.y+=p.x*cut*smooth(t,.8,1.);
+    const a2=Math.abs(2*t-1);
+    p.x*=1+taper*(t-.5);p.z*=1-taper*(t-.5)*.6;
+    p.x+=bend*Math.sin(t*Math.PI)+bend2*(a2*a2-1);
+    p.z+=bend2*1.4*Math.sin(t*Math.PI*.9+1);
+    p.applyAxisAngle(UP,twist*(t-.5));n.applyAxisAngle(UP,twist*(t-.5));
+    pos.setXYZ(i,p.x,p.y,p.z);nor.setXYZ(i,n.x,n.y,n.z);
+    fx.push(b,1);
+  }
+  g.setAttribute('aInfo',new THREE.Float32BufferAttribute(info,4));
+  g.setAttribute('aFx',new THREE.Float32BufferAttribute(fx,2));
+  const m=new THREE.Mesh(g,fryMat);
+  m.position.copy(f.a).add(f.b).multiplyScalar(.5);
+  m.quaternion.setFromUnitVectors(UP,f.b.clone().sub(f.a).normalize()).multiply(new THREE.Quaternion().setFromAxisAngle(UP,rf(0,6.28)));
+  m.castShadow=m.receiveShadow=true;scene.add(m);m.updateMatrixWorld();
+  return m;
+}
+F.forEach((f,i)=>fryMeshes.push({mesh:buildFry(f,i),f}));
+
+/* ================= 牛皮纸袋 ================= */
+const pts=[];
+F.forEach(f=>{for(let k=0;k<=26;k++)pts.push({p:f.a.clone().lerp(f.b,k/26),r:f.w*.6})});
+{
+  const NT=420,NR=110,NP=64,phi=[...Array(NP)].map((_,k)=>k/NP*Math.PI*2);
+  let rows=[...Array(NR+1)].map((_,j)=>{
+    const y=j/NR*BAG.H,close=pts.filter(q=>Math.abs(q.p.y-y)<.2);
+    return phi.map(a=>{const c=Math.cos(a),s=Math.sin(a);let m=0;for(const q of close)m=Math.max(m,q.p.x*c+q.p.z*s+q.r);return m;});
+  });
+  for(let it=0;it<5;it++)rows=rows.map((row,j)=>row.map((v,k)=>Math.max(v,(rows[Math.max(0,j-1)][k]+rows[Math.min(NR,j+1)][k])/2)));
+  const envR=(th,y)=>{
+    const j=clamp(y/BAG.H*NR,0,NR-.001),i=Math.floor(j),f=j-i;let r=9;
+    for(let k=0;k<NP;k++){const c=Math.cos(th-phi[k]);if(c>.25)r=Math.min(r,(rows[i][k]*(1-f)+rows[i+1][k]*f)/c);}
+    return r;
+  };
+  const P=[],OIL=[],AO=[],idx=[];
+  for(let j=0;j<=NR;j++)for(let i=0;i<=NT;i++){
+    const v=j/NR,th=(i%NT)/NT*Math.PI*2,c=Math.cos(th),s=Math.sin(th),top=rimY(th),y=v*top;
+    let R=Math.max(bagR(th,y),y<BAG.H+.25?envR(th,y)+.045:0);
+    R+=.02*(1-smooth(y,0,.3));
+    R+=(facet(c*2.6+s*1.3+11,y*.9+3)-.5)*.06*smooth(y,0,.35)+(facet(c*7+s*4+5,y*2.6)-.5)*.018;
+    let cr=0;for(const k of CREASE){const d=Math.abs(Math.atan2(Math.sin(th-k),Math.cos(th-k)));cr=Math.max(cr,1-d/.034);}
+    R+=cr*.014*smooth(y,.12,.5)*(1-.45*smooth(v,.8,1));
+    R+=(facet(th*3.1+9,2.5)-.5)*.13*Math.pow(smooth(v,.86,1),2);
+    const x=R*c,z=R*s;
+    P.push(x,y,z);
+    let d=9;for(const q of pts)d=Math.min(d,Math.hypot(x-q.p.x,y-q.p.y,z-q.p.z)-q.r);
+    OIL.push((1-smooth(d,.02,.3))*(.35+.65*smooth(facet(x*2.7+z*1.9,y*2.1+4),.2,.8))*lerp(.25,1,smooth(y,top-1.3,top-.2)));
+    AO.push(lerp(.22,1,smooth(y,top-1.7,top+.1)));
+    if(j<NR&&i<NT){const a=j*(NT+1)+i;idx.push(a,a+NT+1,a+1,a+1,a+NT+1,a+NT+2)}
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));
+  g.setAttribute('aOil',new THREE.Float32BufferAttribute(OIL,1));
+  g.setAttribute('aAO',new THREE.Float32BufferAttribute(AO,1));
+  g.setIndex(idx);g.computeVertexNormals();
+  const nrm=g.attributes.normal;
+  for(let j=0;j<=NR;j++){
+    const a=j*(NT+1),b=a+NT,m=V3(nrm.getX(a)+nrm.getX(b),nrm.getY(a)+nrm.getY(b),nrm.getZ(a)+nrm.getZ(b)).normalize();
+    nrm.setXYZ(a,m.x,m.y,m.z);nrm.setXYZ(b,m.x,m.y,m.z);
+  }
+  const mat=patch(new THREE.MeshStandardMaterial({color:0xffffff,roughness:.88,side:THREE.DoubleSide}),'bag',sh=>{
+    sh.vertexShader='attribute float aOil; attribute float aAO; varying vec3 vP; varying float vOil; varying float vAO; varying mat3 vR;\n'+
+      sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvP = position; vOil = aOil; vAO = aAO; vR = normalMatrix;');
+    sh.fragmentShader='varying vec3 vP; varying float vOil; varying float vAO; varying mat3 vR; uniform vec3 uKeyDir; uniform vec3 uKeyCol;\n'+
+      sh.fragmentShader.replace('#include <color_fragment>',`
+vec3 bp = vP;
+float px = length( vViewPosition ) * uPix;
+float bf1 = fbmL( bp * vec3( 2.4, 1.2, 2.4 ), 2.4, px );
+vec4 gb1 = fbmLg( bp * vec3( 2.6, 1.5, 2.6 ), 2.6, px ), gb2 = vn3g( bp * 14.0 ), gb3 = vn3g( bp * vec3( 30.0, 3.0, 30.0 ) );
+vec4 gb4 = vn3g( bp * vec3( 7.0, 46.0, 7.0 ) ), gb5 = vn3g( bp * 62.0 ), gb6 = vn3g( bp * vec3( 1.1, 6.0, 1.1 ) + 7.0 );
+float bfib = gb3.x * band( 30.0, px );
+float bspeck = smoothstep( 0.8, 0.93, vn3( bp * 27.0 ) ) * band( 27.0, px );
+float bfib2 = gb4.x * band( 46.0, px );
+float bgrit = gb5.x * band( 62.0, px );
+float bwr = smoothstep( 0.7, 0.96, gb6.x ) * band( 6.0, px );
+float bfold = smoothstep( 0.6, 0.53, bp.y );
+vec3 bc = vec3( 0.52, 0.36, 0.22 ) * mix( 1.0, 0.88, bfold ) * ( 0.84 + 0.32 * bf1 ) * ( 0.94 + 0.12 * bfib ) * ( 0.97 + 0.07 * bfib2 ) * ( 0.96 + 0.08 * bgrit ) * ( 1.0 - 0.07 * bwr );
+bc *= 1.0 - 0.2 * bspeck;
+float oil = smoothstep( 0.42, 0.6, vOil + ( fbmL( bp * 3.3 + 5.0, 3.3, px ) - 0.5 ) * 0.75 );
+bc = mix( bc, bc * vec3( 0.76, 0.6, 0.43 ), oil * 0.75 );
+float inside = gl_FrontFacing ? 0.0 : 1.0;
+bc *= mix( 1.0, 0.72, inside );
+float bagAO = mix( 1.0, vAO, inside );
+diffuseColor.rgb = bc;
+float bagRough = 0.9 - 0.2 * oil + 0.05 * bfib;
+float bt = clamp( ( gb6.x - 0.7 ) / 0.26, 0.0, 1.0 );
+float bcrease = exp( - pow( ( bp.y - 0.56 ) / 0.035, 2.0 ) );
+vec3 bgH = gb1.yzw * vec3( 2.6, 1.5, 2.6 ) * 0.012 + gb2.yzw * 14.0 * 0.002 * band( 14.0, px )
+  + gb3.yzw * vec3( 30.0, 3.0, 30.0 ) * 0.0016 * band( 30.0, px ) + gb4.yzw * vec3( 7.0, 46.0, 7.0 ) * 0.0012 * band( 46.0, px )
+  + gb5.yzw * 62.0 * 0.0011 * band( 62.0, px ) + gb6.yzw * vec3( 1.1, 6.0, 1.1 ) * ( 6.0 * bt * ( 1.0 - bt ) / 0.26 ) * band( 6.0, px ) * 0.0016
+  + vec3( 0.0, 0.016 * ( bp.y - 0.56 ) / ( 0.035 * 0.035 ) * bcrease, 0.0 );`)
+      .replace('#include <roughnessmap_fragment>','float roughnessFactor = bagRough;')
+      .replace('#include <normal_fragment_maps>','vec3 gv = vR * bgH; normal = normalize( normal - ( gv - dot( gv, normal ) * normal ) );')
+      .replace('#include <emissivemap_fragment>',`
+vec3 Lv = normalize( ( viewMatrix * vec4( uKeyDir, 0.0 ) ).xyz );
+float back = clamp( dot( - normal, Lv ), 0.0, 1.0 );
+totalEmissiveRadiance += diffuseColor.rgb * uKeyCol * back * ( 0.05 + 0.17 * oil );`)
+      .replace('#include <aomap_fragment>',`
+reflectedLight.indirectDiffuse *= bagAO;
+reflectedLight.indirectSpecular *= bagAO;
+reflectedLight.directDiffuse *= mix( 1.0, bagAO, 0.25 );`);
+  });
+  const bag=new THREE.Mesh(g,mat);bag.castShadow=bag.receiveShadow=true;scene.add(bag);
+}
+
+/* ================= 薯条之间的遮蔽（逐顶点） ================= */
+{
+  const p=V3(),n=V3(),q=new THREE.Quaternion();
+  fryMeshes.forEach(({mesh,f},i)=>{
+    const pos=mesh.geometry.attributes.position,nor=mesh.geometry.attributes.normal,fx=mesh.geometry.attributes.aFx;
+    q.copy(mesh.quaternion);
+    for(let v=0;v<pos.count;v++){
+      p.fromBufferAttribute(pos,v).applyMatrix4(mesh.matrixWorld);n.fromBufferAttribute(nor,v).applyQuaternion(q);
+      let occ=0;
+      for(let j=0;j<N;j++){
+        if(j===i)continue;
+        const A=F[j],ax=A.a.x,ay=A.a.y,az=A.a.z,ux=A.b.x-ax,uy=A.b.y-ay,uz=A.b.z-az;
+        const t=clamp(((p.x-ax)*ux+(p.y-ay)*uy+(p.z-az)*uz)/(ux*ux+uy*uy+uz*uz),0,1);
+        const dx=ax+ux*t-p.x,dy=ay+uy*t-p.y,dz=az+uz*t-p.z,d2=dx*dx+dy*dy+dz*dz,r=A.w*.5;
+        if(d2>r*r*14)continue;
+        const d=Math.sqrt(d2)+1e-6,c=(n.x*dx+n.y*dy+n.z*dz)/d;
+        if(c>0)occ+=c*Math.min(1,(r*r)/Math.max(d2,r*r*.5));
+      }
+      const rim=rimY(Math.atan2(p.z,p.x));
+      fx.setY(v,1/(1+occ*1.15)*lerp(.3,1,smooth(p.y,rim-1.7,rim+.45)));
+    }
+    fx.needsUpdate=true;
+  });
+}
+
+/* ================= 掉在桌上的几根 + 盐粒 ================= */
+const saltAt=[];
+{
+  const rf=rng(77),p=V3(),n=V3();
+  const spots=[[-4.7,3.0,.5],[-5.6,-1.9,1.25],[4.9,3.3,-.85],[3.4,-4.4,2.2],[.9,5.5,.12]];
+  spots.forEach((s,i)=>{
+    const L=rf(2.9,4.1),w=rf(.32,.37),f={a:V3(s[0]-Math.cos(s[2])*L/2,w/2,s[1]-Math.sin(s[2])*L/2),b:V3(s[0]+Math.cos(s[2])*L/2,w/2,s[1]+Math.sin(s[2])*L/2),L,w};
+    const m=buildFry(f,100+i),pos=m.geometry.attributes.position;let lo=1e9;
+    for(let v=0;v<pos.count;v++){p.fromBufferAttribute(pos,v).applyMatrix4(m.matrixWorld);lo=Math.min(lo,p.y);}
+    m.position.y-=lo-.004;m.updateMatrixWorld();
+    for(let k=0;k<7;k++){const v=(rf()*pos.count)|0;p.fromBufferAttribute(pos,v).applyMatrix4(m.matrixWorld);
+      if(p.y>.12){n.fromBufferAttribute(m.geometry.attributes.normal,v).transformDirection(m.matrixWorld);saltAt.push({p:p.clone().addScaledVector(n,.008),s:1});}}
+    for(let k=0;k<5;k++){const a=rf(0,6.28),r=rf(.55,1.6);saltAt.push({p:V3(s[0]+Math.cos(a)*r,.011,s[1]+Math.sin(a)*r),s:1.9});}
+  });
+  fryMeshes.forEach(({mesh},i)=>{
+    const rs=rng(9000+i),pos=mesh.geometry.attributes.position,nor=mesh.geometry.attributes.normal;
+    for(let k=0;k<18;k++){
+      const v=(rs()*pos.count)|0;p.fromBufferAttribute(pos,v).applyMatrix4(mesh.matrixWorld);
+      if(p.y<2.9)continue;
+      n.fromBufferAttribute(nor,v).transformDirection(mesh.matrixWorld);
+      saltAt.push({p:p.clone().addScaledVector(n,.008),s:1});
+    }
+  });
+  const saltMat=patch(new THREE.MeshStandardMaterial({color:0xece6d8,roughness:.34}),'salt',sh=>{});
+  const salt=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),saltMat,saltAt.length),o=new THREE.Object3D();
+  saltAt.forEach((v,i)=>{o.position.copy(v.p);o.rotation.set(rf(0,6.28),rf(0,6.28),rf(0,6.28));
+    o.scale.setScalar(rf(.024,.042)*(v.s||1));o.updateMatrix();salt.setMatrixAt(i,o.matrix)});
+  salt.receiveShadow=true;salt.frustumCulled=false;scene.add(salt);
+}
+
+/* ================= 后期：SSAO → 景深 → 辉光 → 调色/颗粒 ================= */
+const VS='varying vec2 vUv; void main(){ vUv = position.xy * 0.5 + 0.5; gl_Position = vec4( position.xy, 0.0, 1.0 ); }';
+const mk=(frag,uniforms,defines)=>new THREE.ShaderMaterial({uniforms,defines:defines||{},vertexShader:VS,fragmentShader:frag,depthTest:false,depthWrite:false});
+const DEPTH_FN=`
+uniform sampler2D tDepth; uniform float uNear, uFar;
+float vz( vec2 uv ) { float d = texture2D( tDepth, uv ).x; return uNear * uFar / ( ( uFar - uNear ) * d - uFar ); }
+`;
+const ssaoMat=mk(DEPTH_FN+`
+uniform vec2 uTexel; uniform float uTanY, uAspect, uRadius, uIntensity; varying vec2 vUv;
+vec3 vp( vec2 uv ) { float z = vz( uv ); return vec3( ( uv * 2.0 - 1.0 ) * vec2( uTanY * uAspect, uTanY ) * ( - z ), z ); }
+float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+void main() {
+  vec3 p = vp( vUv );
+  if ( - p.z > 120.0 ) { gl_FragColor = vec4( 1.0 ); return; }
+  vec3 r = vp( vUv + vec2( uTexel.x, 0.0 ) ), l = vp( vUv - vec2( uTexel.x, 0.0 ) );
+  vec3 u = vp( vUv + vec2( 0.0, uTexel.y ) ), d = vp( vUv - vec2( 0.0, uTexel.y ) );
+  vec3 dx = abs( r.z - p.z ) < abs( p.z - l.z ) ? r - p : p - l;
+  vec3 dy = abs( u.z - p.z ) < abs( p.z - d.z ) ? u - p : p - d;
+  vec3 n = normalize( cross( dx, dy ) );
+  float rUv = min( uRadius / ( 2.0 * uTanY * ( - p.z ) ), 0.1 ), a0 = ign( gl_FragCoord.xy ) * 6.2831853, sum = 0.0, R2 = uRadius * uRadius;
+  for ( int i = 0; i < AO_N; i ++ ) {
+    float a = ( float( i ) + 0.5 ) / float( AO_N ), ang = a * 6.2831853 * 2.61 + a0;
+    vec3 v = vp( vUv + vec2( cos( ang ), sin( ang ) ) * a * rUv * vec2( 1.0 / uAspect, 1.0 ) ) - p;
+    float vv = dot( v, v ), vn = dot( v, n ), f = max( R2 - vv, 0.0 );
+    sum += f * f * f * max( ( vn - 0.012 ) / ( vv + 0.004 ), 0.0 );
+  }
+  float ao = max( 0.0, 1.0 - sum * uIntensity * 5.0 / ( R2 * R2 * R2 * float( AO_N ) ) );
+  gl_FragColor = vec4( ao, ao, ao, 1.0 );
+}`,{tDepth:{value:null},uNear:{value:.5},uFar:{value:400},uTexel:{value:new THREE.Vector2()},uTanY:{value:.2},uAspect:{value:1},uRadius:{value:.42},uIntensity:{value:1.0}},{AO_N:10});
+const aoBlurMat=mk(DEPTH_FN+`
+uniform sampler2D tAO; uniform vec2 uDir; varying vec2 vUv;
+void main() {
+  float z0 = vz( vUv ), sum = texture2D( tAO, vUv ).r, w = 1.0;
+  for ( int i = 1; i <= 3; i ++ ) for ( int s = -1; s <= 1; s += 2 ) {
+    vec2 uv = vUv + uDir * float( i * s );
+    float wt = max( 0.0, 1.0 - abs( vz( uv ) - z0 ) * 2.2 );
+    sum += texture2D( tAO, uv ).r * wt; w += wt;
+  }
+  gl_FragColor = vec4( vec3( sum / w ), 1.0 );
+}`,{tDepth:{value:null},tAO:{value:null},uNear:{value:.5},uFar:{value:400},uDir:{value:new THREE.Vector2()}});
+const dofMat=mk(DEPTH_FN+`
+uniform sampler2D tColor; uniform vec2 uTexel; uniform float uFocus, uCoc, uMaxCoc; varying vec2 vUv;
+float cocOf( float d ) { return clamp( uCoc * ( d - uFocus ) / d, - uMaxCoc, uMaxCoc ); }
+float ign( vec2 p ) { return fract( 52.9829189 * fract( dot( p, vec2( 0.06711056, 0.00583715 ) ) ) ); }
+void main() {
+  float dc = - vz( vUv ), ac = abs( cocOf( dc ) );
+  vec3 acc = texture2D( tColor, vUv ).rgb; float tot = 1.0, blur = smoothstep( 0.6, 2.6, ac ), a0 = ign( gl_FragCoord.xy ) * 6.2831853;
+  for ( int i = 0; i < DOF_TAPS; i ++ ) {
+    float r = sqrt( ( float( i ) + 0.5 ) / float( DOF_TAPS ) ) * uMaxCoc, ang = float( i ) * 2.39996323 + a0;
+    vec2 uv = vUv + vec2( cos( ang ), sin( ang ) ) * r * uTexel;
+    float ds = - vz( uv ), cs = abs( cocOf( ds ) );
+    if ( ds > dc ) cs = min( cs, ac * 2.0 );
+    float m = smoothstep( r - 0.5, r + 0.5, cs );
+    acc += mix( acc / tot, texture2D( tColor, uv ).rgb, m ); tot += 1.0;
+    if ( ds < dc ) blur = max( blur, m );
+  }
+  gl_FragColor = vec4( acc / tot, blur );
+}`,{tDepth:{value:null},tColor:{value:null},uNear:{value:.5},uFar:{value:400},uTexel:{value:new THREE.Vector2()},uFocus:{value:25},uCoc:{value:80},uMaxCoc:{value:10}},{DOF_TAPS:26});
+const bloomPre=mk(`
+uniform sampler2D tColor; uniform vec2 uTexel; uniform float uThr; varying vec2 vUv;
+void main() {
+  vec3 c = ( texture2D( tColor, vUv + uTexel * vec2( -1.0, -1.0 ) ).rgb + texture2D( tColor, vUv + uTexel * vec2( 1.0, -1.0 ) ).rgb
+           + texture2D( tColor, vUv + uTexel * vec2( -1.0, 1.0 ) ).rgb + texture2D( tColor, vUv + uTexel * vec2( 1.0, 1.0 ) ).rgb ) * 0.25;
+  c = min( c, vec3( 24.0 ) );
+  float l = max( c.r, max( c.g, c.b ) );
+  gl_FragColor = vec4( c * smoothstep( uThr, uThr * 2.4, l ), 1.0 );
+}`,{tColor:{value:null},uTexel:{value:new THREE.Vector2()},uThr:{value:1.25}});
+const bloomBlur=mk(`
+uniform sampler2D tColor; uniform vec2 uDir; varying vec2 vUv;
+void main() {
+  vec3 c = texture2D( tColor, vUv ).rgb * 0.2270270270;
+  c += ( texture2D( tColor, vUv + uDir * 1.3846153846 ).rgb + texture2D( tColor, vUv - uDir * 1.3846153846 ).rgb ) * 0.3162162162;
+  c += ( texture2D( tColor, vUv + uDir * 3.2307692308 ).rgb + texture2D( tColor, vUv - uDir * 3.2307692308 ).rgb ) * 0.0702702703;
+  gl_FragColor = vec4( c, 1.0 );
+}`,{tColor:{value:null},uDir:{value:new THREE.Vector2()}});
+const finalMat=mk(`
+uniform sampler2D tScene, tDof, tBloom, tAO, tDepth;
+uniform int uDbg;
+uniform float uExposure, uBloom, uSat, uVig, uGrain, uCA, uSeed, uAOk; uniform vec2 uRes, uDt; varying vec2 vUv;
+vec3 RRTAndODTFit( vec3 v ) { vec3 a = v * ( v + 0.0245786 ) - 0.000090537; vec3 b = v * ( 0.983729 * v + 0.4329510 ) + 0.238081; return a / b; }
+vec3 aces( vec3 color ) {
+  const mat3 mi = mat3( vec3( 0.59719, 0.07600, 0.02840 ), vec3( 0.35458, 0.90834, 0.13383 ), vec3( 0.04823, 0.01566, 0.83777 ) );
+  const mat3 mo = mat3( vec3( 1.60475, -0.10208, -0.00327 ), vec3( -0.53108, 1.10813, -0.07276 ), vec3( -0.07367, -0.00605, 1.07602 ) );
+  return clamp( mo * RRTAndODTFit( mi * color ), 0.0, 1.0 );
+}
+float h12( vec2 p ) { vec3 p3 = fract( vec3( p.xyx ) * 0.1031 ); p3 += dot( p3, p3.yzx + 33.33 ); return fract( ( p3.x + p3.y ) * p3.z ); }
+void main() {
+  vec2 cc = vUv - 0.5; float r2 = dot( cc, cc );
+  vec2 ca = cc * r2 * uCA;
+  vec3 sharp = vec3( texture2D( tScene, vUv + ca ).r, texture2D( tScene, vUv ).g, texture2D( tScene, vUv - ca ).b );
+  vec4 dof = ( texture2D( tDof, vUv + uDt ) + texture2D( tDof, vUv - uDt ) + texture2D( tDof, vUv + vec2( uDt.x, -uDt.y ) ) + texture2D( tDof, vUv + vec2( -uDt.x, uDt.y ) ) ) * 0.25;
+  vec3 col = mix( sharp, dof.rgb, dof.a );
+  col += texture2D( tBloom, vUv ).rgb * uBloom;
+  float ao = mix( 1.0, texture2D( tAO, vUv ).r, uAOk );
+  float lum = dot( col, vec3( 0.2126, 0.7152, 0.0722 ) );
+  col *= mix( ao, 1.0, smoothstep( 0.5, 3.0, lum ) * 0.65 );
+  col = aces( col * uExposure / 0.6 );
+  col = mix( col * 12.92, 1.055 * pow( col, vec3( 0.41666 ) ) - 0.055, step( 0.0031308, col ) );
+  float l2 = dot( col, vec3( 0.299, 0.587, 0.114 ) );
+  col = mix( vec3( l2 ), col, uSat );
+  col = mix( col, col * col * ( 3.0 - 2.0 * col ), 0.18 );
+  col *= 1.0 - uVig * smoothstep( 0.12, 0.75, r2 * 1.6 );
+  col += ( h12( gl_FragCoord.xy + uSeed ) + h12( gl_FragCoord.yx * 1.31 + uSeed + 17.0 ) - 1.0 ) * uGrain * ( 1.0 - 0.55 * l2 );
+  if ( uDbg == 1 ) { gl_FragColor = vec4( vec3( texture2D( tDepth, vUv ).x ), 1.0 ); return; }
+  if ( uDbg == 2 ) { gl_FragColor = vec4( dof.rgb, 1.0 ); return; }
+  if ( uDbg == 3 ) { gl_FragColor = vec4( vec3( ao ), 1.0 ); return; }
+  gl_FragColor = vec4( col, 1.0 );
+}`,{tScene:{value:null},tDof:{value:null},tBloom:{value:null},tAO:{value:null},tDepth:{value:null},uDbg:{value:0},uExposure:{value:1.0},uBloom:{value:.07},uSat:{value:1.06},
+  uVig:{value:.3},uGrain:{value:.022},uCA:{value:.004},uSeed:{value:0},uAOk:{value:1},uRes:{value:new THREE.Vector2()},uDt:{value:new THREE.Vector2()}});
+
+const Q={dpr:Math.min(window.devicePixelRatio||1,2),msaa:4,ssao:true,bloom:true,refl:true};
+if(QS.has('refl'))Q.refl=QS.get('refl')!=='0';
+if(QS.has('dpr'))Q.dpr=+QS.get('dpr');
+if(QS.has('msaa'))Q.msaa=+QS.get('msaa');
+if(QS.has('ssao'))Q.ssao=QS.get('ssao')!=='0';
+if(QS.has('bloom'))Q.bloom=QS.get('bloom')!=='0';
+const quad=new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,3,-1,0,-1,3,0],3)),ssaoMat);
+quad.frustumCulled=false;const quadCam=new THREE.Camera();
+const pass=(mat,target)=>{quad.material=mat;renderer.setRenderTarget(target);renderer.render(quad,quadCam);};
+const RT={};
+function rt(w,h,o){return new THREE.WebGLRenderTarget(Math.max(2,w|0),Math.max(2,h|0),Object.assign({minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:THREE.HalfFloatType,depthBuffer:false,stencilBuffer:false},o));}
+let W=2,H=2,base=25;
+function allocate(){
+  Object.values(RT).forEach(t=>t&&t.dispose());
+  const dep=new THREE.DepthTexture(W,H,THREE.UnsignedIntType);dep.minFilter=dep.magFilter=THREE.NearestFilter;
+  RT.scene=Q.msaa>0?new THREE.WebGLMultisampleRenderTarget(W,H,{minFilter:THREE.LinearFilter,magFilter:THREE.LinearFilter,format:THREE.RGBAFormat,type:THREE.HalfFloatType,depthBuffer:true,stencilBuffer:false,depthTexture:dep,samples:Q.msaa})
+                    :rt(W,H,{depthBuffer:true,depthTexture:dep});
+  RT.aoA=rt(W/2,H/2,{type:THREE.UnsignedByteType});RT.aoB=rt(W/2,H/2,{type:THREE.UnsignedByteType});
+  RT.dof=rt(W/2,H/2);RT.b1=rt(W/4,H/4);RT.b2=rt(W/4,H/4);
+  RT.refl=rt(W/2,H/2,{generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter,depthBuffer:true});
+}
+function resize(){
+  const w=innerWidth,h=innerHeight;
+  let dpr=Q.dpr;const px=w*h*dpr*dpr;if(px>2.6e6)dpr*=Math.sqrt(2.6e6/px);
+  W=Math.max(2,Math.round(w*dpr));H=Math.max(2,Math.round(h*dpr));
+  renderer.setPixelRatio(1);renderer.setSize(W,H,false);
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  const t=Math.tan(11*Math.PI/180);
+  base=Math.max(4.0/t,3.6/(t*camera.aspect));
+  U.uPix.value=2*t/H;
+  allocate();
+}
+
+/* ================= 交互 ================= */
+let az=-.12,el=.14,zoom=1,last=0,first=true;
+const dom=renderer.domElement,touch=new Map();
+const gap=()=>{const[a,b]=[...touch.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+dom.onpointerdown=e=>{dom.setPointerCapture(e.pointerId);touch.set(e.pointerId,{x:e.clientX,y:e.clientY});last=performance.now()};
+dom.onpointermove=e=>{
+  const p=touch.get(e.pointerId);if(!p)return;
+  const before=touch.size===2?gap():0,dx=e.clientX-p.x,dy=e.clientY-p.y;
+  p.x=e.clientX;p.y=e.clientY;
+  if(touch.size===1){az-=dx*.008;el=clamp(el+dy*.006,-.08,1.52)}
+  else if(touch.size===2)zoom=clamp(zoom*before/(gap()||1),.35,1.7);
+  last=performance.now();
+};
+dom.onpointerup=dom.onpointercancel=e=>touch.delete(e.pointerId);
+dom.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*(1+e.deltaY*.001),.35,1.7)},{passive:false});
+addEventListener('resize',resize);resize();
+{ // 预热：先在极小目标上画一次，编译全部着色器并生成阴影贴图
+  const warm=rt(64,64,{depthBuffer:true});camera.position.set(0,6,30);camera.lookAt(TARGET);camera.updateMatrixWorld();
+  renderer.shadowMap.needsUpdate=true;renderer.setRenderTarget(warm);renderer.render(scene,camera);renderer.setRenderTarget(null);warm.dispose();
+}
+
+const reflCam=new THREE.PerspectiveCamera(22,1,.5,400);const reflM=new THREE.Matrix4();
+function draw(){
+  const d=base*zoom;
+  camera.position.set(d*Math.cos(el)*Math.sin(az),TARGET.y+d*Math.sin(el),d*Math.cos(el)*Math.cos(az));
+  camera.lookAt(TARGET);camera.updateMatrixWorld();
+  if(first){renderer.shadowMap.needsUpdate=true;first=false;}
+  if(Q.refl){                                      // 桌面镜像：关于 y=0 反射相机后用纹理矩阵采样（不翻转绕序，双面材质也正确）
+    reflCam.position.set(camera.position.x,-camera.position.y,camera.position.z);
+    reflCam.up.set(0,-1,0);reflCam.lookAt(TARGET.x,-TARGET.y,TARGET.z);
+    reflCam.aspect=camera.aspect;reflCam.updateProjectionMatrix();reflCam.updateMatrixWorld();
+    reflM.set(0.5,0,0,0.5, 0,0.5,0,0.5, 0,0,0.5,0.5, 0,0,0,1).multiply(reflCam.projectionMatrix).multiply(reflCam.matrixWorldInverse);
+    table.visible=backdrop.visible=false;renderer.setClearColor(0x000000,0);
+    renderer.setRenderTarget(RT.refl);renderer.render(scene,reflCam);
+    table.visible=backdrop.visible=true;renderer.setClearColor(0x000000,1);
+    if(tableSh){tableSh.uniforms.tRefl.value=RT.refl.texture;tableSh.uniforms.uReflM.value.copy(reflM);}
+  }
+  const tanY=Math.tan(11*Math.PI/180);
+  renderer.setRenderTarget(RT.scene);renderer.render(scene,camera);
+  const du=ssaoMat.uniforms,bu=aoBlurMat.uniforms,fu=finalMat.uniforms;
+  du.tDepth.value=bu.tDepth.value=RT.scene.depthTexture;
+  du.uTexel.value.set(1/W,1/H);du.uTanY.value=tanY;du.uAspect.value=W/H;
+  if(Q.ssao){
+    pass(ssaoMat,RT.aoA);
+    bu.tAO.value=RT.aoA.texture;bu.uDir.value.set(1/W,0);pass(aoBlurMat,RT.aoB);
+    bu.tAO.value=RT.aoB.texture;bu.uDir.value.set(0,1/H);pass(aoBlurMat,RT.aoA);
+    fu.tAO.value=RT.aoA.texture;fu.uAOk.value=1;
+  }else fu.uAOk.value=0;
+  const xu=dofMat.uniforms;
+  xu.tDepth.value=RT.scene.depthTexture;xu.tColor.value=RT.scene.texture;
+  xu.uTexel.value.set(2/W,2/H);xu.uFocus.value=d-.9;xu.uCoc.value=.02*H;xu.uMaxCoc.value=Math.max(4,H*.0125);
+  pass(dofMat,RT.dof);
+  if(Q.bloom){
+    bloomPre.uniforms.tColor.value=RT.scene.texture;bloomPre.uniforms.uTexel.value.set(2/W,2/H);pass(bloomPre,RT.b1);
+    bloomBlur.uniforms.tColor.value=RT.b1.texture;bloomBlur.uniforms.uDir.value.set(1.6/W,0);pass(bloomBlur,RT.b2);
+    bloomBlur.uniforms.tColor.value=RT.b2.texture;bloomBlur.uniforms.uDir.value.set(0,1.6/H);pass(bloomBlur,RT.b1);
+    fu.uBloom.value=.07;
+  }else fu.uBloom.value=0;
+  fu.tDepth.value=RT.scene.depthTexture;
+  fu.tScene.value=RT.scene.texture;fu.tDof.value=RT.dof.texture;fu.tBloom.value=RT.b1.texture;
+  fu.uSeed.value=(fu.uSeed.value+7.31)%311;fu.uDbg.value=window.__fries.dbg|0;fu.uRes.value.set(W,H);fu.uDt.value.set(1/W,1/H);
+  pass(finalMat,null);
+}
+window.__fries={ready:false,dbg:0,tex:noiseTex,r:renderer,Q:Q,resize:resize,dof:dofMat,render:(a,e,z)=>{if(a!==undefined)az=a;if(e!==undefined)el=e;if(z!==undefined)zoom=z;draw();return{W,H,tris:renderer.info.render.triangles,err:gl.getError()};}};
+
+if(MANUAL){window.__fries.ready=true;}
+else{
+  let prev=0,acc=0,cnt=0,step=0;
+  const loop=now=>{
+    if(!touch.size&&now-last>5000)az+=.0025;
+    draw();
+    if(prev){acc+=now-prev;cnt++;
+      if(cnt>=40){                                   // 帧率不够就逐级降画质
+        const ms=acc/cnt;acc=0;cnt=0;
+        if(ms>42&&step<4){step++;
+          if(step===1)Q.dpr=Math.min(Q.dpr,1.5);
+          else if(step===2)Q.dpr=Math.min(Q.dpr,1.25);
+          else if(step===3){Q.dpr=Math.min(Q.dpr,1);Q.ssao=false;}
+          else{Q.msaa=0;Q.bloom=false;Q.refl=false;dofMat.defines.DOF_TAPS=10;dofMat.needsUpdate=true;}
+          resize();
+        }
+      }
+    }
+    prev=now;requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);window.__fries.ready=true;
+}
+})();
+</script>
+</body>
+</html>

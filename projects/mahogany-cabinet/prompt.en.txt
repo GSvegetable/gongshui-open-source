@@ -1,0 +1,44 @@
+Write a single-file HTML page called Mahogany Cabinet: a George-style 3D mahogany chest of drawers. The carcass, the book-matched veneer panels, the drawers, the boxwood inlay lines, the swan-neck brass bail handles and the bracket feet are all built in code - there is no model file anywhere, and the wood grain is painted on a canvas at runtime. The drawers pull open, the cabinet turns, and the wood noise is synthesised.
+
+Output one complete index.html (HTML, inline CSS, inline JS in that one file). No explanation, just code.
+
+[Hard constraints - breaking any one fails the work]
+1. Single file: no JS or CSS library, no CDN. three.js must be provided locally (put three.min.js in a vendor/ folder next to the page and load it with a relative path); nothing else.
+2. Zero assets: load no image, font, audio or video file. Grain, inlay and handle highlights are all computed at runtime.
+3. Fill the viewport: html and body margin 0, height 100%, overflow hidden; the canvas is fixed full-screen (position fixed, inset 0, width and height 100%), touch-action: none, user-select: none, -webkit-touch-callout: none.
+4. Input uses pointer events only; no network, no localStorage.
+5. The only text is one hint line at the bottom and one button at the bottom right that toggles the sound; the button must really work.
+
+[Dimensions - all fixed]
+- Cabinet width 1.74, depth 1.16, base height .22, moulding thickness .045.
+- The four drawer fronts are .34 / .38 / .44 / .5 tall (top to bottom), drawer travel .84.
+- One 1024 × 512 canvas carries the veneer, with 16000 pores punched into the flame figure.
+- Handle bail tube radius .0085; the rose is a solid of revolution.
+
+[The veneer: painted at runtime]
+grain(pal, flame, seed, pores) paints a canvas: a base colour in three tones (light / mid / dark), the flame figure built from several banded sine functions at different frequencies and phases, mirrored down the centre line so the two leaves book-match, and 16000 random dots standing in for pores; straight grain runs along the long edge, end grain shows rings. Upload it as a CanvasTexture with repeat wrapping and maximum anisotropy.
+
+[Modelling]
+- Carcass and posts: a rounded rectangle drawn with THREE.Shape (corner radius about a quarter of the thickness) and extruded with ExtrudeGeometry plus a small bevel.
+- Each drawer is a group: box, front panel, and four thin boxwood inlay strips standing slightly proud.
+- Handles: a rose plus a swan-neck bail, the bail swept along a CatmullRomCurve3 with TubeGeometry.
+- Four bracket feet, slightly tapered at the bottom.
+- Materials: wood is MeshStandardMaterial with the veneer map and low roughness; the metal parts get high metalness, low roughness, and get their highlights from the environment.
+
+[Light and camera]
+A hemisphere light for the base, a warm key light with shadows (PCFSoftShadowMap, 2048 shadow map) and a cool rim light; the floor is a ShadowMaterial catching the shadow; the background is a top-to-bottom gradient with a little fog.
+The camera sits at an angle in front of the cabinet and is driven by azimuth, elevation and distance: dragging empty space turns azimuth and elevation, the wheel or a two-finger pinch changes the distance; the further a drawer is open, the higher the eye rises a little.
+
+[Interaction]
+- On pointerdown, raycast first: hitting a drawer front starts "pulling a drawer" and converts the pointer's screen delta into that drawer's open amount (0 to 1); hitting empty space starts "turning the cabinet".
+- While dragging, the open amount follows the pointer; on release a spring (stiffness 8, damping 5.2) carries it to its target: past halfway it stays open, otherwise it snaps shut.
+- Only one drawer is pulled at a time; pulling another one pushes the first one back in.
+
+[Sound: synthesised]
+Build a 0.3 second buffer for "knock": white noise through a low pass (to dull the highs, the way wood knocks) as the base, plus two or three sine partials (frequencies between 70 and 1300 Hz, each with its own decay constant) for the crack of the wood, and a very short tick. Three events, three frequency tables: shutting a drawer (low, dull, slow), the drawer coming to a stop (mid), a knock (high, short). Sound on by default, and the button turns it off.
+
+[Self check]
+- Carcass, drawers, handles and feet are all there, the materials read as wood and brass, and the book-matched flame figure is visible.
+- Dragging a drawer front pulls it open and leaves it open; dragging empty space turns the cabinet.
+- Wood noise plays while a drawer moves, and the button silences it.
+- The page loads nothing from the network except the local three.js.

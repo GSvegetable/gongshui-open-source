@@ -1,0 +1,20 @@
+{
+  "slug": "mahogany-cabinet",
+  "title": "桃花心木收藏柜 · Mahogany Cabinet",
+  "delivery": "single-html",
+  "entry": "versions/2.0/index.html",
+  "sources": [
+    "index.html",
+    "versions/2.0/index.html"
+  ],
+  "notes": "乔治风格的 3D 桃花心木收藏抽屉柜。火焰纹与直纹木皮都是运行时用 canvas 画出来的贴图，没有一张外部图片；抽屉可以拉开，柜子可以转动，拉开时木头摩擦声由程序合成。2.0 把抽屉改成绕铰链摆动（带下垂与歪扭）、面板按正弦场微微起伏、铜拉手挂在铰链上会晃、木皮纹理更细，并补上拉手碰响与边角磨损。",
+  "constants": {
+    "cabinet width": "1.74",
+    "cabinet depth": "1.16",
+    "drawer front heights": ".34 / .38 / .44 / .5",
+    "drawer travel": ".84",
+    "veneer texture": "1024 × 512",
+    "veneer pores": "16000",
+    "handle bail radius": ".0085"
+  }
+}

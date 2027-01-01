@@ -35,6 +35,9 @@ on:
       - "projects/gaze-eye/**"
       - "projects/itomori-lake/**"
       - "projects/red/**"
+      - "projects/mahogany-cabinet/**"
+      - "projects/pixel-fridge-magnet/**"
+      - "projects/fries/**"
       - ".github/workflows/deploy-project-sites.yml"
   workflow_dispatch:
 
@@ -123,6 +126,12 @@ jobs:
           node projects/gaze-eye/tests/smoke.mjs
           node --check projects/itomori-lake/embed.js
           node projects/itomori-lake/tests/smoke.mjs
+          node --check projects/mahogany-cabinet/embed.js
+          node projects/mahogany-cabinet/tests/smoke.mjs
+          node --check projects/pixel-fridge-magnet/embed.js
+          node projects/pixel-fridge-magnet/tests/smoke.mjs
+          node --check projects/fries/embed.js
+          node projects/fries/tests/smoke.mjs
 
       - name: Validate Liquid Mercury Toggle
         run: |
@@ -144,7 +153,7 @@ jobs:
       - name: Assemble all project sites
         run: |
           rm -rf _site
-          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps _site/flower-bottle _site/dream-crossroad _site/cloud-ridge-descent _site/blade-flash _site/chernobyl-corridor _site/coldfire _site/gaze-eye _site/itomori-lake
+          mkdir -p _site/_embed _site/pixel-daylight-switch _site/contributors-globe _site/bookmark-hall _site/3-sy _site/liquid-toggle _site/red _site/chrome-cube _site/marimba _site/siri-glass _site/thorn-switch _site/pixel-music-box _site/pixel-water-tracker _site/flower-numbers _site/roman-columns _site/jungle-rally _site/pixel-radio _site/valley-year _site/magnetic-switch _site/whale-tail _site/water-drop _site/stone-steps _site/flower-bottle _site/dream-crossroad _site/cloud-ridge-descent _site/blade-flash _site/chernobyl-corridor _site/coldfire _site/gaze-eye _site/itomori-lake _site/mahogany-cabinet _site/pixel-fridge-magnet _site/fries
           cp -a projects/_embed/. _site/_embed/
           cp -a projects/pixel-orbit/. _site/
           cp -a projects/pixel-daylight-switch/. _site/pixel-daylight-switch/
@@ -177,6 +186,9 @@ jobs:
           cp -a projects/coldfire/. _site/coldfire/
           cp -a projects/gaze-eye/. _site/gaze-eye/
           cp -a projects/itomori-lake/. _site/itomori-lake/
+          cp -a projects/mahogany-cabinet/. _site/mahogany-cabinet/
+          cp -a projects/pixel-fridge-magnet/. _site/pixel-fridge-magnet/
+          cp -a projects/fries/. _site/fries/
           touch _site/.nojekyll
 
       - name: Verify standalone and embed entry points
@@ -282,6 +294,15 @@ jobs:
           test -s _site/contributors-globe/assets/earth/earth-night.jpg
           test -s _site/contributors-globe/assets/earth/earth-topology.png
           test -s _site/contributors-globe/assets/earth/night-sky.jpg
+          test -s _site/mahogany-cabinet/embed.js
+          test -s _site/mahogany-cabinet/index.html
+          test -s _site/mahogany-cabinet/versions/2.0/index.html
+          test -s _site/pixel-fridge-magnet/embed.js
+          test -s _site/pixel-fridge-magnet/index.html
+          test -s _site/pixel-fridge-magnet/versions/2.0/index.html
+          test -s _site/fries/embed.js
+          test -s _site/fries/index.html
+          test -s _site/fries/versions/2.0/index.html
           test -s _site/3-sy/index.html
           test -s _site/liquid-toggle/index.html
           test -s _site/red/index.html

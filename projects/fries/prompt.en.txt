@@ -1,0 +1,39 @@
+Write a single-file HTML page called Fries 360: a plate of fries seen from every side. Turn around the plate and look at every crisp edge and every grain of salt. The fries are multi-faceted solids computed in code; the scorch marks and the salt are generated at runtime.
+
+Output one complete index.html (HTML, inline CSS, inline JS in that one file). No explanation, just code.
+
+[Hard constraints - breaking any one fails the work]
+1. Single file: no JS or CSS library, no CDN. three.js must be provided locally (put three.min.js in a vendor/ folder next to the page and load it with a relative path).
+2. Zero assets: load no image, font or audio file; the fry texture and the salt are generated at runtime.
+3. Fill the viewport: html and body margin 0, height 100%, overflow hidden; the canvas fills the viewport, touch-action: none, cursor: grab.
+4. Input uses pointer events only; no network.
+5. Camera: a perspective camera with a 22 degree field of view, near .5, far 400. Drag to turn around the fries, wheel or two-finger pinch to zoom, drag up and down to raise or lower the eye; when you stop, it turns slowly by itself.
+
+[How a fry grows]
+A fry is a box cut by noise: map the vertex (x, y) onto a value noise (the grid interpolates along the diagonal, two hashed corner values give the heights) and add a finer noise on top for the wobble. One fry = N segments, each cut once along its length, so the edges are slanted and ragged. Scorch marks come out of a noise threshold: where the noise is high the colour is browner and darker.
+The surface also carries horizontal banding: a periodic colour change along the long edge. Salt crystals sit on the edges.
+
+[Texture and salt]
+- The noise texture is 64 × 8, expanded into a 512 x 512 map, its grid interpolated along the diagonal.
+- Paint the fry texture on a canvas at runtime: the base colour interpolates from pale yellow to dark scorch following the noise, add the banding, then dab in the darker scorch spots.
+- Salt: draw it all in one InstancedMesh; each grain is a small tetrahedron (radius .017) with a random orientation and a random scale, positioned at the points on the fry edges that sit above a certain height.
+- Bake the whole arrangement once for every angle; do not make one mesh per grain.
+
+[Light]
+A hemisphere light for the base, a warm key light with shadows (PCFSoftShadowMap), and a cool rim light from behind the right that outlines the edges; plus a little fog. The table is a reflective plane: reflect the camera across the table and sample with a texture matrix, without flipping the winding order (so double-sided materials stay correct).
+
+[Post chain - hand-written shaders, no examples]
+SSAO, then depth of field, then bloom, then grading and grain.
+- SSAO: rebuild the view-space position from the depth texture, compare depths against hemisphere directions, then blur the occlusion term once.
+- Depth of field: derive the circle of confusion from the focus distance, 26 taps along a golden-angle spiral, weights falling off with distance.
+- Bloom: threshold the bright parts and downsample, then two separable gaussian blurs.
+- Grading and grain: a gentle warm grade plus a little film grain that changes over time.
+
+[Adaptive quality]
+By default dpr is the device pixel ratio capped at 2, with 4x msaa, SSAO, bloom and reflection on; when the pixel count goes over the limit, dpr drops proportionally. Watch the frame time at runtime: when frames keep dropping, step down - first dpr, then SSAO off, then msaa and bloom off, finally halve the depth-of-field tap count. The switches can also be forced from the URL: dpr / msaa / ssao / bloom / refl.
+
+[Self check]
+- The picture is a plate of fries, not a stick: it has thickness, edges, scorch and salt.
+- Dragging turns the view, the wheel zooms, dragging up and down changes the eye height; when you let go it turns slowly by itself.
+- The table reflects the fries and the background has haze.
+- The page loads only the local three.js.

@@ -50,10 +50,13 @@ GitHub Pages site. Every work below is one click from this page.
 | 28 | **Cold Kindling** - a white flower made of code: petals peel off one by one, one flies at the viewer and burns open in the middle, the rest char, burn through and drift away as cold-blue embers, then it blooms again | [Open](https://gsvegetable.github.io/gongshui-open-source/coldfire/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/coldfire) | `2.0.0` |
 | 29 | **Gaze · Eye of Characters** - an eye made of red and white characters on black: 69 glyphs, a blinking lid, a gaze spring and glitch rows | [Open](https://gsvegetable.github.io/gongshui-open-source/gaze-eye/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/gaze-eye) | `1.0.0` |
 | 30 | **Itomori Lake** - Lake Suwa, the real lake *Your Name* was modelled on, rebuilt from a public terrain model, real aerial imagery and 43,188 detected roofs, now a walkable three.js/WebGL2 scene you can look around in, with dusk and daylight cross-fading continuously | [Open](https://gsvegetable.github.io/gongshui-open-source/itomori-lake/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/itomori-lake) | `4.1.0` |
+| 31 | **Mahogany Cabinet** - a George-style 3D chest of drawers: book-matched flame veneer painted on a canvas at runtime, drawers that swing on their hinges and sag as they come out, swan-neck brass handles that wobble, and the wood noise synthesised | [Open](https://gsvegetable.github.io/gongshui-open-source/mahogany-cabinet/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/mahogany-cabinet) | `2.0.0` · 1.0 |
+| 32 | **Pixel Fridge Magnets** - pixel stickers on a fridge door: 28 designs painted on a canvas at runtime, floating in from outside the screen and shrinking as they drift down, then pick-up, drag and shove-aside | [Open](https://gsvegetable.github.io/gongshui-open-source/pixel-fridge-magnet/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/pixel-fridge-magnet) | `2.0.0` · 1.0 |
+| 33 | **Fries 360** - a plate of fries seen from every side: noise-cut faceted fries, scorch and salt generated at runtime, a full table scene with subsurface scattering, ambient occlusion, depth of field, bloom and a reflective table | [Open](https://gsvegetable.github.io/gongshui-open-source/fries/versions/2.0/) | [Code](https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/fries) | `2.0.0` · 1.0 |
 
 ## AI prompts
 
-All 28 works ship an AI prompt (`projects/<work>/PROMPT.md`, Chinese and English): copy it,
+All 32 works ship an AI prompt (`projects/<work>/PROMPT.md`, Chinese and English): copy it,
 paste it into a coding AI, and the AI rebuilds the piece. Every number comes from the source,
 and `scripts/check_prompts.py` keeps the two in sync.
 
