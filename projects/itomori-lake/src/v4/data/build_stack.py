@@ -135,7 +135,7 @@ MTEX = 3072
 mlons = np.linspace(MID['lon_w'], MID['lon_e'], MTEX, dtype=np.float32)
 mlats = np.linspace(MID['lat_n'], MID['lat_s'], MTEX, dtype=np.float32)
 mid = composite_window(mlons, mlats, MTEX, SOURCES, np.array([70, 86, 62], dtype=np.uint8))
-Image.fromarray(mid).save(f'{OUT}/ground_mid.webp', 'WEBP', quality=84, method=6)
+Image.fromarray(mid).save(f'{OUT}/ground_mid.webp', 'WEBP', quality=78, method=6)
 print('ground_mid.webp', os.path.getsize(f'{OUT}/ground_mid.webp') // 1024, 'KB', flush=True)
 
 print('far layer', flush=True)
@@ -143,7 +143,7 @@ FTEX = 2048
 flons = np.linspace(LON_W, LON_E, FTEX, dtype=np.float32)
 flats = np.linspace(LAT_N, LAT_S, FTEX, dtype=np.float32)
 far = composite_window(flons, flats, FTEX, SOURCES, np.array([64, 80, 58], dtype=np.uint8))
-Image.fromarray(far).save(f'{OUT}/ground_far.webp', 'WEBP', quality=84, method=6)
+Image.fromarray(far).save(f'{OUT}/ground_far.webp', 'WEBP', quality=78, method=6)
 print('ground_far.webp', os.path.getsize(f'{OUT}/ground_far.webp') // 1024, 'KB', flush=True)
 
 meta = json.load(open(f'{OUT}/meta.json'))

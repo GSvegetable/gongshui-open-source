@@ -96,7 +96,17 @@ async function boot3d() {
   const nearTex = await loadTex('data/ground_near.webp', 2);
   nearTex.colorSpace = THREE.SRGBColorSpace;
   nearTex.anisotropy = 8;
-  progress(0.7);
+  progress(0.4);
+  const lakeDistTex = await loadTex('data/lake_dist.png', 0.2);
+  lakeDistTex.colorSpace = THREE.NoColorSpace;
+  progress(0.2);
+  const ultraTex = await loadTex('data/ground_ultra.webp', 0.7);
+  ultraTex.colorSpace = THREE.SRGBColorSpace;
+  ultraTex.anisotropy = 8;
+  progress(0.5);
+  const aoTex = await loadTex('data/ao_near.png', 0.3);
+  aoTex.colorSpace = THREE.NoColorSpace;
+  progress(0.2);
 
   const w = canvas.clientWidth || window.innerWidth;
   const h = canvas.clientHeight || window.innerHeight;
@@ -117,7 +127,7 @@ async function boot3d() {
     renderer, meta,
     heights, shape: [meta.gh, meta.gw],
     buildings: { data: bData, count: bCount },
-    lakePoly, ridgeData, farTex, midTex, nearTex,
+    lakePoly, ridgeData, farTex, midTex, nearTex, ultraTex, lakeDistTex, aoTex,
     segd, width: w, height: h,
     useBloom: Q.get('bloom') !== '0',
   });

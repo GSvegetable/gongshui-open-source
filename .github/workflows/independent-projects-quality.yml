@@ -238,6 +238,9 @@ jobs:
           test -s projects/itomori-lake/data/ground_far.webp
           test -s projects/itomori-lake/data/ground_mid.webp
           test -s projects/itomori-lake/data/ground_near.webp
+          test -s projects/itomori-lake/data/ground_ultra.webp
+          test -s projects/itomori-lake/data/lake_dist.png
+          test -s projects/itomori-lake/data/ao_near.png
           test -s projects/itomori-lake/data/buildings.bin
           test -s projects/itomori-lake/data/grid.f32
           test -s projects/itomori-lake/data/lake_poly.json

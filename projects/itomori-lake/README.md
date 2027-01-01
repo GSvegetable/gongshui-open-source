@@ -18,7 +18,7 @@ towns, and the sun's glitter path lying on the lake.
 |---|---|
 | Live demo | <https://gsvegetable.github.io/gongshui-open-source/itomori-lake/> |
 | Source | <https://github.com/GSvegetable/gongshui-open-source/tree/main/projects/itomori-lake> |
-| Version | 4.0.0 |
+| Version | 4.1.0 |
 | License | [MIT](LICENSE) |
 
 ## The scene
@@ -60,15 +60,23 @@ from its host.
   lon 137.944 – 138.472 / lat 35.960 – 36.333: 504 tiles stitched into a **5376 × 6144** float32 grid at
   **7.72 m/px**, downsampled to the 449 × 400 grid the scene uses. A second, coarser download (z12,
   375 tiles, 30.9 m/px) covers a 197 × 118 km window so the real skyline out to 90 km is available.
-- **Ground** — Bing aerial imagery, three layers deep, because one texture cannot be sharp at
+- **Ground** — Bing aerial imagery, four layers deep, because one texture cannot be sharp at
   40 m and at 7 km at the same time:
   - **far** — 2048 px over the whole 22.5 × 20 km region of interest (11 m/px), z13/z15/z16/z17
     composited with the higher zoom taking priority;
   - **mid** — 3072 px over the 12.4 × 8.7 km z17 window that holds the entire lake basin (4 m/px);
   - **near** — 2048 px over a 1.2 km window around the viewpoint, built from **z18 tiles at their
-    native 0.48 m/px** (0.59 m/px), so the ground you are standing on is not a blur.
-  The three are blended by world position inside the terrain shader, and the **buildings sample the
+    native 0.48 m/px** (0.59 m/px), so the ground you are standing on is not a blur;
+  - **ultra** — 1536 px over a 450 m window around the viewpoint, mosaicked from freshly downloaded
+    **z19 tiles at 0.24 m/px** (0.29 m/px): the closest the public imagery goes.
+  The four are blended by world position inside the terrain shader, and the **buildings sample the
   same stack**, so a roof carries the actual pixels of that roof from the photograph.
+- **Houses** — 43,188 footprints, sorted into pitched-roof-along-x, pitched-roof-along-z and flat
+  roofs, each with a gable end and an eave board that overhangs the wall; the wall colour varies
+  per house and the roof face is the photograph.
+- **Grounding** — a contact-shadow map baked from the footprints darkens the ground around every
+  house, and a distance-to-shore field baked from the real shoreline makes the water shallows near
+  the bank and reflect the bank rather than the sky.
 - **Lake** — the water surface in the terrain model is a perfectly flat plateau, so the lake boundary
   is found by flooding the height field below 757 m and keeping the connected component that contains
   the lake centre. It measures **12.19 km²** against the published 12.2 km², with its centroid at
@@ -86,7 +94,8 @@ three.js r160 on WebGL2, with the library and the four post-processing passes it
 into `vendor/three/` — the work pulls nothing from the network. Custom sky and water shaders share
 one function, so the lake reflects the clouds as well as the colour; the water is a mesh
 triangulated from the real shoreline, mixing deep and shallow colour by Fresnel with the sun's
-glitter path on top; the ridges are four curtains of real skyline; the towns are one instanced draw
+glitter path on top; the ridges are four curtains of real skyline; the towns are three instanced
+draws of 43,188 volumes with pitched roofs, gable ends and eave boards
 of 43,188 boxes whose roofs are projected from the photograph; then UnrealBloom, ACES tone mapping
 and a vignette / cool-shadow grade.
 

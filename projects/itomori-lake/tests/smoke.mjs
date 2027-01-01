@@ -75,12 +75,16 @@ const bin = readFileSync(here('data/buildings.bin'));
 assert.equal(bin.slice(0, 4).toString('latin1'), 'ITMB', 'buildings.bin has a header');
 assert.equal(bin.readUInt32LE(4), 43188, '43,188 real building footprints');
 for (const file of ['data/ground_far.webp', 'data/ground_mid.webp', 'data/ground_near.webp',
+                      'data/ground_ultra.webp', 'data/lake_dist.png', 'data/ao_near.png',
                       'data/lake_poly.json', 'data/far_ridge.json']) {
   assert.ok(existsSync(here(file)), file + ' must ship with the work');
 }
 assert.ok(size(here('data/ground_far.webp')) > 200000, 'the far ground texture is present');
 assert.ok(size(here('data/ground_mid.webp')) > 500000, 'the middle ground texture is present');
 assert.ok(size(here('data/ground_near.webp')) > 200000, 'the near field texture is present');
+assert.ok(size(here('data/ground_ultra.webp')) > 100000, 'the ultra near field texture is present');
+assert.ok(meta.ultra && meta.ultra.tex >= 1024, 'the ultra near field is declared');
+assert.ok(meta.ao && meta.lake_dist, 'the contact shadow and the shore field are declared');
 assert.ok(existsSync(here('assets/dusk.webp')), 'the still frame stays as the no-WebGL fallback');
 
 // ---- 应用模块：语法必须成立 ----
@@ -113,6 +117,12 @@ const features = [
   ['terrain follow', 'groundAt'],
   ['near field texture', 'uGroundNear'],
   ['three ground layers', 'uGroundMid'],
+  ['ultra near field', 'uGroundUltra'],
+  ['house geometry', 'makeHouseGeometry'],
+  ['pitched roofs', 'gableX'],
+  ['eave board', 'const S = 0.53'],
+  ['contact shadow', 'groundAO'],
+  ['shore field', 'uLakeDist'],
   ['projected roofs', 'groundColor(vWorld)'],
   ['fog', 'FogExp2'],
   ['tone mapping', 'ACESFilmicToneMapping'],

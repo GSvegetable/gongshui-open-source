@@ -264,6 +264,9 @@ jobs:
           test -s _site/itomori-lake/data/ground_far.webp
           test -s _site/itomori-lake/data/ground_mid.webp
           test -s _site/itomori-lake/data/ground_near.webp
+          test -s _site/itomori-lake/data/ground_ultra.webp
+          test -s _site/itomori-lake/data/lake_dist.png
+          test -s _site/itomori-lake/data/ao_near.png
           test -s _site/dream-crossroad/index.html
           test -s _site/dream-crossroad/index.wasm
           test -s _site/dream-crossroad/index.pck

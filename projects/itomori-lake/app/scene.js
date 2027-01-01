@@ -67,14 +67,21 @@ const GROUND_GLSL = [
   'uniform sampler2D uGroundFar;',
   'uniform sampler2D uGroundMid;',
   'uniform sampler2D uGroundNear;',
+  'uniform sampler2D uGroundUltra;',
   'uniform vec2 uFarSize;',
   'uniform vec4 uMidRect;',
   'uniform vec4 uNearRect;',
+  'uniform vec4 uUltraRect;',
   'uniform vec2 uMidCenter;',
   'uniform vec2 uNearCenter;',
+  'uniform vec2 uUltraCenter;',
   'uniform float uMidFade;',
   'uniform float uNearInner;',
   'uniform float uNearOuter;',
+  'uniform float uUltraInner;',
+  'uniform float uUltraOuter;',
+  'uniform sampler2D uAO;',
+  'uniform vec4 uAORect;',
   'vec3 groundColor(vec3 wp){',
   ' vec2 fuv = vec2(wp.x / uFarSize.x, 1.0 + wp.z / uFarSize.y);',
   ' vec3 cFar = texture2D(uGroundFar, fuv).rgb;',
@@ -88,7 +95,19 @@ const GROUND_GLSL = [
   ' float wNear = inNear * (1.0 - smoothstep(uNearInner, uNearOuter, distance(wp.xz, uNearCenter)));',
   ' vec3 cNear = texture2D(uGroundNear, clamp(nuv, 0.0, 1.0)).rgb;',
   ' vec3 col = mix(cFar, cMid, wMid);',
-  ' return mix(col, cNear, wNear);',
+  ' col = mix(col, cNear, wNear);',
+  ' vec2 uuv = vec2((wp.x - uUltraRect.x) / uUltraRect.z, (uUltraRect.y - wp.z) / uUltraRect.w);',
+  ' float inUltra = step(0.0, uuv.x) * step(uuv.x, 1.0) * step(0.0, uuv.y) * step(uuv.y, 1.0);',
+  ' float wUltra = inUltra * (1.0 - smoothstep(uUltraInner, uUltraOuter, distance(wp.xz, uUltraCenter)));',
+  ' vec3 cUltra = texture2D(uGroundUltra, clamp(uuv, 0.0, 1.0)).rgb;',
+  ' return mix(col, cUltra, wUltra);',
+  '}',
+  // 接地阴影：房子 footprint 周围压暗，让盒子站到地上
+  'vec3 groundAO(vec3 wp){',
+  ' vec2 auv = vec2((wp.x - uAORect.x) / uAORect.z, (uAORect.y - wp.z) / uAORect.w);',
+  ' float inside = step(0.0, auv.x) * step(auv.x, 1.0) * step(0.0, auv.y) * step(auv.y, 1.0);',
+  ' float edge = 1.0 - smoothstep(0.78, 1.0, max(abs(auv.x - 0.5), abs(auv.y - 0.5)) * 2.0);',
+  ' return mix(vec3(1.0), texture2D(uAO, clamp(auv, 0.0, 1.0)).rgb, inside * edge);',
   '}',
 ].join('\n');
 
@@ -165,6 +184,9 @@ function makeWater(poly, sunDir) {
       uHaze: { value: 0.6 },
       uHorizonCool: { value: new THREE.Color() },
       uCloud: { value: 1 },
+      uLakeDist: { value: null },
+      uLakeRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uLakeDistMax: { value: 96 },
     },
     vertexShader: [
       'varying vec2 vUv; varying vec3 vWorld;',
@@ -174,6 +196,9 @@ function makeWater(poly, sunDir) {
       'precision highp float;',
       'varying vec2 vUv; varying vec3 vWorld;',
       'uniform float uTime,uRipple,uSpec,uOpacity,uFogDensity;',
+      'uniform float uLakeDistMax;',
+      'uniform vec4 uLakeRect;',
+      'uniform sampler2D uLakeDist;',
       'uniform vec3 uDeep,uShallow,uSun,uFogColor;',
       SKY_GLSL,
       'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
@@ -194,9 +219,17 @@ function makeWater(poly, sunDir) {
       ' float spec = pow(max(dot(R,L),0.0),1400.0)*uSpec*2.4;',
       ' float streak = pow(max(dot(R,L),0.0),90.0)*0.22;',
       ' float wide = pow(max(dot(R,L),0.0),12.0)*0.06;',
+      ' vec2 duv = vec2((vWorld.x-uLakeRect.x)/uLakeRect.z, (uLakeRect.y+vWorld.z)/uLakeRect.w);',
+      ' float shore = texture2D(uLakeDist, clamp(duv,0.0,1.0)).r * uLakeDistMax;',
+      ' float shallow = 1.0 - smoothstep(0.0, 70.0, shore);',
       ' vec3 body = mix(uDeep,uShallow,0.30+0.20*sin(vWorld.x*0.0022));',
-      ' vec3 col = mix(body,refl,fres*0.82);',
+      ' body = mix(body, uShallow*1.45, shallow*0.72);',
+      ' vec3 col = mix(body,refl,fres*0.82*(1.0-0.28*shallow));',
+      // 贴岸的一圈其实映的是岸，不是天：把反射压暗压绿
+      ' float bank = 1.0 - smoothstep(0.0, 150.0, shore);',
+      ' col = mix(col, mix(col, uShallow*0.55 + uDeep*0.30, 0.75), bank*0.55);',
       ' col += uSun*(spec+streak+wide);',
+      ' col += vec3(0.055,0.062,0.060)*(1.0-smoothstep(0.0,3.5,shore));',
       ' float dist = length(cameraPosition-vWorld);',
       ' float fogF = 1.0-exp(-pow(dist*uFogDensity,2.0));',
       ' col = mix(col,uFogColor,fogF);',
@@ -309,41 +342,84 @@ const GradeShader = {
 };
 
 /* ------------------------------------------------------------- buildings */
-function makeBuildings(flat, count, sampleHeight, ground) {
-  const geo = new THREE.BoxGeometry(1, 1, 1);
-  const n = count;
-  const mesh = new THREE.InstancedMesh(geo, null, n);
-  const dummy = new THREE.Object3D();
-  const roofAttr = new Float32Array(n * 3);
-  const seedAttr = new Float32Array(n);
-  const scaleAttr = new Float32Array(n * 3);
-  let used = 0;
-  for (let i = 0; i < n; i++) {
-    const o = i * 8;
-    const gy = sampleHeight(flat[o], flat[o + 1]);
-    if (gy === null) continue;
-    dummy.position.set(flat[o], gy + flat[o + 4] * 0.5 - 0.35, -flat[o + 1]);
-    dummy.rotation.set(0, 0, 0);
-    dummy.scale.set(flat[o + 2], flat[o + 4], flat[o + 3]);
-    dummy.updateMatrix();
-    mesh.setMatrixAt(used, dummy.matrix);
-    roofAttr[used * 3] = flat[o + 5] / 255;
-    roofAttr[used * 3 + 1] = flat[o + 6] / 255;
-    roofAttr[used * 3 + 2] = flat[o + 7] / 255;
-    seedAttr[used] = (i % 9973) / 9973;
-    scaleAttr[used * 3] = flat[o + 2];
-    scaleAttr[used * 3 + 1] = flat[o + 4];
-    scaleAttr[used * 3 + 2] = flat[o + 3];
-    used++;
-  }
-  mesh.count = used;
-  mesh.instanceMatrix.needsUpdate = true;
-  geo.setAttribute('aRoof', new THREE.InstancedBufferAttribute(roofAttr.subarray(0, used * 3), 3));
-  geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seedAttr.subarray(0, used), 1));
-  geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(scaleAttr.subarray(0, used * 3), 3));
+/* ------------------------------------------------------------ 房子体量
+ * 单位空间：x,z ∈ [-0.5,0.5]，y ∈ [0,1]，按实例缩放到真实尺寸。
+ * gableX / gableZ：两坡顶，屋脊沿长边，檐口有一圈外挑的薄檐板；
+ * flat：平顶大跨（仓库、厂房）。
+ */
+function makeHouseGeometry(kind) {
+  const pos = [], nor = [], idx = [];
+  const push = (verts, face) => {
+    const base = pos.length / 3;
+    const a = verts[0], b = verts[1], c = verts[2];
+    const ux = b[0]-a[0], uy = b[1]-a[1], uz = b[2]-a[2];
+    const vx = c[0]-a[0], vy = c[1]-a[1], vz = c[2]-a[2];
+    let nx = uy*vz - uz*vy, ny = uz*vx - ux*vz, nz = ux*vy - uy*vx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len; ny /= len; nz /= len;
+    for (const p of verts) { pos.push(p[0], p[1], p[2]); nor.push(nx, ny, nz); }
+    for (let i = 1; i < face.length - 1; i++) idx.push(base, base + i, base + i + 1);
+  };
+  const quad = (a, b, c, d) => push([a, b, c, d], [0, 1, 2, 3]);
+  const fan = (a, b, c, d, e) => push([a, b, c, d, e], [0, 1, 2, 3, 4]);
 
-  // UniformsUtils.merge() deep-clones and breaks THREE.Color instances,
-  // so the uniform block is assembled by hand.
+  const H = 0.5, E = 0.70;   // 墙高（占整栋的比例）
+  if (kind === 'flat') {
+    quad([-H,0,H], [H,0,H], [H,E,H], [-H,E,H]);
+    quad([H,0,-H], [-H,0,-H], [-H,E,-H], [H,E,-H]);
+    quad([H,0,H], [H,0,-H], [H,E,-H], [H,E,H]);
+    quad([-H,0,-H], [-H,0,H], [-H,E,H], [-H,E,-H]);
+    quad([-H,E,H], [H,E,H], [H,E,-H], [-H,E,-H]);
+  } else {
+    // 两坡顶，屋脊沿 x
+    quad([-H,0,H], [H,0,H], [H,E,H], [-H,E,H]);
+    quad([H,0,-H], [-H,0,-H], [-H,E,-H], [H,E,-H]);
+    fan([H,0,H], [H,0,-H], [H,E,-H], [H,1,0], [H,E,H]);
+    fan([-H,0,-H], [-H,0,H], [-H,E,H], [-H,1,0], [-H,E,-H]);
+    quad([-H,E,H], [H,E,H], [H,1,0], [-H,1,0]);
+    quad([H,E,-H], [-H,E,-H], [-H,1,0], [H,1,0]);
+  }
+  // 檐板：薄薄一圈外挑，让房子有屋檐而不是光秃秃的盒子
+  const S = 0.53, T = 0.54, L = 0.525, B = E - 0.07;
+  quad([-S,E,T], [S,E,T], [S,E,-T], [-S,E,-T]);
+  quad([S,B,-T], [-S,B,-T], [-S,B,T], [S,B,T]);
+  quad([S,E,T], [S,B,T], [S,B,-T], [S,E,-T]);
+  quad([-S,B,T], [-S,E,T], [-S,E,-T], [-S,B,-T]);
+  quad([S,E,-T], [S,B,-T], [S,B,T], [S,E,T]);
+  quad([-S,B,-T], [-S,E,-T], [-S,E,T], [-S,B,T]);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setIndex(idx);
+  if (kind === 'gableZ') {
+    // 绕 Y 轴转 90°，屋脊转到 z 轴（刚体旋转，法线与绕序都不用翻）
+    const p = geo.attributes.position.array;
+    const n = geo.attributes.normal.array;
+    for (let i = 0; i < p.length; i += 3) {
+      const x = p[i], z = p[i+2];
+      p[i] = z; p[i+2] = -x;
+      const nx = n[i], nz = n[i+2];
+      n[i] = nz; n[i+2] = -nx;
+    }
+  }
+  return geo;
+}
+
+function makeBuildings(flat, count, sampleHeight, ground) {
+  // 按体量分桶：小house走坡顶，大跨/高大的走平顶
+  const KINDS = ['gableX', 'gableZ', 'flat'];
+  const buckets = KINDS.map(() => []);
+  for (let i = 0; i < count; i++) {
+    const o = i * 8;
+    const w = flat[o + 2], d = flat[o + 3], h = flat[o + 4];
+    const area = w * d;
+    let k;
+    if (area > 620 || h > 12.5 || area < 26 || h < 2.2) k = 2;
+    else k = w >= d ? 0 : 1;
+    buckets[k].push(i);
+  }
+
   const uniforms = Object.assign({}, THREE.UniformsLib.fog, ground, {
     uSunDir: { value: new THREE.Vector3(0, 1, 0) },
     uSunColor: { value: new THREE.Color() },
@@ -389,36 +465,75 @@ function makeBuildings(flat, count, sampleHeight, ground) {
       'void main(){',
       ' vec3 N = normalize(vNormalW);',
       ' float up = clamp(N.y,0.0,1.0);',
-      // 屋顶直接取真实影像里那片屋顶，墙面按同一栋房子的颜色推算
+      // 屋顶直接取真实影像里那片屋顶；墙面按同一片屋顶的亮度推算
       ' vec3 gnd = groundColor(vWorld);',
-      ' vec3 roofAlb = gnd * (0.92 + 0.16 * vSeed);',
-      ' vec3 wallAlb = uWallTint * (0.78 + 0.30 * dot(gnd, vec3(0.33)));',
-      ' vec3 base = mix(wallAlb, roofAlb, smoothstep(0.42, 0.78, up));',
-      // 墙脚压暗一点，房子才像站在地上而不是浮着
-      ' base *= mix(0.72, 1.0, smoothstep(0.0, 0.22, vLocal.y + 0.5));',
+      ' vec3 roofAlb = gnd * (0.90 + 0.20 * vSeed);',
+      ' vec3 wallAlb = uWallTint * (0.62 + 0.52 * vSeed) * (0.70 + 0.36 * dot(gnd, vec3(0.33)));',
+      ' vec3 base = mix(wallAlb, roofAlb, smoothstep(0.10, 0.30, up));',
+      // 墙脚压暗、檐下一道阴影，房子才像站在地上
+      ' base *= mix(0.66, 1.0, smoothstep(0.0, 0.18, vLocal.y));',
+      ' base *= mix(0.78, 1.0, smoothstep(0.50, 0.69, vLocal.y));',
       ' float ndl = max(dot(N,normalize(uSunDir)),0.0);',
       ' vec3 amb = mix(uAmbGround,uAmbSky,N.y*0.5+0.5)*uAmbInt;',
       ' vec3 col = base*(amb + uSunColor*ndl*uSunInt)*uLightScale;',
-      ' if(up < 0.55){',
+      ' if(up < 0.25){',
       '   float hc;',
       '   if(abs(N.x)>0.55) hc = vLocal.z*vSize.z; else hc = vLocal.x*vSize.x;',
-      '   float vc = (vLocal.y+0.5)*vSize.y;',
-      '   vec2 cell = vec2(floor(hc/3.0), floor(vc/3.05));',
-      '   vec2 f = vec2(fract(hc/3.0), fract(vc/3.05));',
-      '   float inWin = step(0.16,f.x)*step(f.x,0.84)*step(0.22,f.y)*step(f.y,0.80);',
+      '   float vc = vLocal.y*vSize.y;',
+      '   vec2 cell = vec2(floor(hc/3.4), floor(vc/3.2));',
+      '   vec2 f = vec2(fract(hc/3.4), fract(vc/3.2));',
+      '   float inWin = step(0.30,f.x)*step(f.x,0.70)*step(0.30,f.y)*step(f.y,0.70);',
       '   float r = hash2(cell+vec2(vSeed*37.0,vSeed*91.0));',
       '   float lit = step(r,uLitFrac);',
       '   float flick = 0.75+0.25*hash2(cell+3.7);',
-      '   col += uWindowColor*inWin*lit*uWindowInt*flick*(0.55+0.45*up);',
+      '   col += uWindowColor*inWin*lit*uWindowInt*flick;',
       ' }',
       ' gl_FragColor = vec4(col,1.0);',
       ' #include <fog_fragment>',
       '}',
     ].join('\n'),
   });
-  mesh.material = mat;
-  mesh.frustumCulled = false;
-  return mesh;
+
+  const group = new THREE.Group();
+  const dummy = new THREE.Object3D();
+  KINDS.forEach((kind, k) => {
+    const list = buckets[k];
+    if (!list.length) return;
+    const geo = makeHouseGeometry(kind);
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length);
+    const roofAttr = new Float32Array(list.length * 3);
+    const seedAttr = new Float32Array(list.length);
+    const scaleAttr = new Float32Array(list.length * 3);
+    let used = 0;
+    for (const i of list) {
+      const o = i * 8;
+      const gy = sampleHeight(flat[o], flat[o + 1]);
+      if (gy === null) continue;
+      dummy.position.set(flat[o], gy - 0.35, -flat[o + 1]);
+      dummy.rotation.set(0, 0, 0);
+      dummy.scale.set(flat[o + 2], flat[o + 4], flat[o + 3]);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(used, dummy.matrix);
+      roofAttr[used * 3] = flat[o + 5] / 255;
+      roofAttr[used * 3 + 1] = flat[o + 6] / 255;
+      roofAttr[used * 3 + 2] = flat[o + 7] / 255;
+      seedAttr[used] = (i % 9973) / 9973;
+      scaleAttr[used * 3] = flat[o + 2];
+      scaleAttr[used * 3 + 1] = flat[o + 4];
+      scaleAttr[used * 3 + 2] = flat[o + 3];
+      used++;
+    }
+    mesh.count = used;
+    mesh.instanceMatrix.needsUpdate = true;
+    geo.setAttribute('aRoof', new THREE.InstancedBufferAttribute(roofAttr.subarray(0, used * 3), 3));
+    geo.setAttribute('aSeed', new THREE.InstancedBufferAttribute(seedAttr.subarray(0, used), 1));
+    geo.setAttribute('aSize', new THREE.InstancedBufferAttribute(scaleAttr.subarray(0, used * 3), 3));
+    mesh.frustumCulled = false;
+    group.add(mesh);
+  });
+  group.userData.counts = buckets.map(b => b.length);
+  group.userData.material = mat;
+  return group;
 }
 
 /* --------------------------------------------------------------- terrain */
@@ -457,7 +572,7 @@ function buildTerrain({ heights, shape, meta, ground, segd }) {
         'varying vec3 vWorldXYZ;',
         GROUND_GLSL,
       ].join('\n'))
-      .replace('#include <map_fragment>', 'diffuseColor.rgb *= groundColor(vWorldXYZ);');
+      .replace('#include <map_fragment>', 'diffuseColor.rgb *= groundColor(vWorldXYZ) * groundAO(vWorldXYZ);');
   };
   mat.customProgramCacheKey = () => 'itomori-terrain-ground';
 
@@ -472,7 +587,7 @@ function buildTerrain({ heights, shape, meta, ground, segd }) {
 export function createWorld(opts) {
   const {
     renderer, meta, heights, shape, buildings, lakePoly, ridgeData,
-    farTex, midTex, nearTex, segd = 1, useBloom = true, width, height,
+    farTex, midTex, nearTex, ultraTex, lakeDistTex, aoTex, segd = 1, useBloom = true, width, height,
   } = opts;
 
   const scene = new THREE.Scene();
@@ -508,10 +623,17 @@ export function createWorld(opts) {
   const mz1 = zOf(mid.lat_s), mz0 = zOf(mid.lat_n);
   const nx0 = xOf(near.lon_w), nx1 = xOf(near.lon_e);
   const nz1 = zOf(near.lat_s), nz0 = zOf(near.lat_n);
+  const ultra = meta.ultra || null;
+  const ux0 = ultra ? xOf(ultra.lon_w) : 0, ux1 = ultra ? xOf(ultra.lon_e) : 1;
+  const uz1 = ultra ? zOf(ultra.lat_s) : 0, uz0 = ultra ? zOf(ultra.lat_n) : 1;
+  const ao = meta.ao || null;
+  const ax0 = ao ? xOf(ao.lon_w) : 0, ax1 = ao ? xOf(ao.lon_e) : 1;
+  const az1 = ao ? zOf(ao.lat_s) : 0, az0 = ao ? zOf(ao.lat_n) : 1;
   const ground = {
     uGroundFar: { value: farTex },
     uGroundMid: { value: midTex },
     uGroundNear: { value: nearTex },
+    uGroundUltra: { value: ultraTex || nearTex },
     uFarSize: { value: new THREE.Vector2(meta.width_m, meta.depth_m) },
     uMidRect: { value: new THREE.Vector4(mx0, mz1, mx1 - mx0, mz1 - mz0) },
     uNearRect: { value: new THREE.Vector4(nx0, nz1, nx1 - nx0, nz1 - nz0) },
@@ -520,13 +642,26 @@ export function createWorld(opts) {
     uMidFade: { value: mid.fade },
     uNearInner: { value: near.fade_inner },
     uNearOuter: { value: near.fade_outer },
+    uUltraRect: { value: new THREE.Vector4(ux0, uz1, Math.max(1, ux1 - ux0), Math.max(1, uz1 - uz0)) },
+    uUltraCenter: { value: new THREE.Vector2((ux0 + ux1) / 2, (uz0 + uz1) / 2) },
+    uUltraInner: { value: ultra ? ultra.fade_inner : 1 },
+    uUltraOuter: { value: ultra ? ultra.fade_outer : 2 },
+    uAO: { value: aoTex },
+    uAORect: { value: new THREE.Vector4(ax0, az1, Math.max(1, ax1 - ax0), Math.max(1, az1 - az0)) },
   };
 
   const terrain = buildTerrain({ heights, shape, meta, ground, segd, xOf, zOf });
   scene.add(terrain.mesh);
 
   const water = makeWater(lakePoly.poly, sunDir);
-  water.position.y = meta.water_el;
+  water.position.y = meta.water_el + 0.08;
+  if (lakeDistTex && meta.lake_dist) {
+    water.material.uniforms.uLakeDist.value = lakeDistTex;
+    water.material.uniforms.uLakeRect.value.set(
+      meta.lake_dist.x_min, meta.lake_dist.y_max,
+      meta.lake_dist.size_x, meta.lake_dist.size_y);
+    water.material.uniforms.uLakeDistMax.value = meta.lake_dist.max_m;
+  }
   scene.add(water);
 
   const skyMesh = makeSky(sunDir);
@@ -553,7 +688,7 @@ export function createWorld(opts) {
   composer.addPass(grade);
 
   /* ---- 把一整套状态写进场景 ---- */
-  const bu = bmesh.material.uniforms;
+  const bu = bmesh.userData.material.uniforms;
   const su = skyMesh.material.uniforms;
   const wu = water.material.uniforms;
   const ru = ridges.children.map(m => m.material.uniforms);
@@ -574,6 +709,7 @@ export function createWorld(opts) {
     bu.uSunInt.value = state.sunInt;
     bu.uAmbSky.value.copy(state.ambSky);
     bu.uAmbGround.value.copy(state.ambGround);
+    bu.uAmbInt.value = state.ambInt;
     bu.uLitFrac.value = state.litFrac;
     bu.uWindowColor.value.copy(state.windowColor);
     bu.uWindowInt.value = state.windowInt;
@@ -654,7 +790,7 @@ export function createWorld(opts) {
   return {
     scene, camera, composer, apply, resize, render, sampleHeight, xOf, zOf,
     sunDir, meta,
-    counts: { buildings: bmesh.count, terrain: [terrain.gw, terrain.gh] },
+    counts: { buildings: bmesh.userData.counts.reduce((a, b) => a + b, 0), terrain: [terrain.gw, terrain.gh] },
   };
 }
 
