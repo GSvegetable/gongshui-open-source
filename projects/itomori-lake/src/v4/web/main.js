@@ -49,6 +49,25 @@ function blendState(t) {
 }
 
 /* ------------------------------------------------------------------ 启动 */
+/* 弱网也要能起来：单个请求卡死不能把整个作品挂住。 */
+async function fetchRetry(url, tries = 3, timeoutMs = 30000) {
+  let lastError;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const ctl = new AbortController();
+      const timer = setTimeout(() => ctl.abort(), timeoutMs);
+      const res = await fetch(url, { signal: ctl.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' for ' + url);
+      return res;
+    } catch (error) {
+      lastError = error;
+      if (i < tries - 1) await new Promise(resolve => setTimeout(resolve, 800 * (i + 1)));
+    }
+  }
+  throw lastError;
+}
+
 async function boot3d() {
   const canvas = document.getElementById('view');
 
@@ -58,14 +77,14 @@ async function boot3d() {
     return;
   }
 
-  const meta = await (await fetch('data/meta.json')).json();
+  const meta = await (await fetchRetry('data/meta.json')).json();
   progress(1);
 
-  const gridBuf = await (await fetch('data/grid.f32')).arrayBuffer();
+  const gridBuf = await (await fetchRetry('data/grid.f32')).arrayBuffer();
   const heights = new Float32Array(gridBuf);
   progress(1);
 
-  const binBuf = await (await fetch('data/buildings.bin')).arrayBuffer();
+  const binBuf = await (await fetchRetry('data/buildings.bin')).arrayBuffer();
   const dv = new DataView(binBuf);
   const magic = String.fromCharCode(dv.getUint8(0), dv.getUint8(1), dv.getUint8(2), dv.getUint8(3));
   if (magic !== 'ITMB') throw new Error('buildings.bin 头不对');
@@ -74,16 +93,22 @@ async function boot3d() {
   const bData = new Float32Array(binBuf, 16, bCount * bStride);
   progress(1);
 
-  const lakePoly = await (await fetch('data/lake_poly.json')).json();
+  const lakePoly = await (await fetchRetry('data/lake_poly.json')).json();
   progress(0.5);
-  const ridgeData = await (await fetch('data/far_ridge.json')).json();
+  const ridgeData = await (await fetchRetry('data/far_ridge.json')).json();
   progress(0.5);
 
   const loader = new THREE.TextureLoader();
   const loadTex = (url, weight) => new Promise((resolve, reject) => {
-    loader.load(url, resolve, evt => {
-      if (evt.total) progress(weight * (evt.loaded / evt.total) * 0.9);
-    }, undefined, reject);
+    const attempt = n => {
+      loader.load(url, resolve, evt => {
+        if (evt.total) progress(weight * (evt.loaded / evt.total) * 0.9);
+      }, undefined, error => {
+        if (n < 2) setTimeout(() => attempt(n + 1), 900 * (n + 1));
+        else reject(error);
+      });
+    };
+    attempt(0);
   });
   const farTex = await loadTex('data/ground_far.webp', 1);
   farTex.colorSpace = THREE.SRGBColorSpace;

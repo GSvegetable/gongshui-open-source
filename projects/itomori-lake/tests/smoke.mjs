@@ -127,6 +127,7 @@ const features = [
   ['fog', 'FogExp2'],
   ['tone mapping', 'ACESFilmicToneMapping'],
   ['test hook', 'window.Itomori = {'],
+  ['weak network retry', 'async function fetchRetry'],
 ];
 const source = main + scene + controls + presets;
 for (const [name, needle] of features) {
